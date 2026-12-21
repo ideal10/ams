@@ -114,8 +114,12 @@ class RoutePermissionMap
                 $t.'ica_declarations.annul' => Permission::IcaDeclarationsAnnul,
                 $t.'ica_payment_slips.store' => Permission::IcaPaymentSlipsCreate,
                 $t.'ica_payment_slips.register_payment' => Permission::IcaPaymentSlipsRegisterPayment,
+                $t.'ica_declarations.download' => Permission::IcaDeclarationsView,
+                $t.'ica_payment_slips.download' => Permission::IcaDeclarationsView,
             ],
             self::resource($t.'ica_simple_transfers', Permission::IcaSimpleTransfersView, Permission::IcaSimpleTransfersManage, ['index'], ['store']),
+            self::resource($t.'ica_portal', Permission::IcaPortalView, Permission::IcaPortalManage, ['requests'], ['access_codes', 'revoke', 'approve', 'reject']),
+            self::resource($t.'ica_reports', Permission::IcaReportsView, Permission::IcaReportsView, ['index', 'non_filers', 'late_payers', 'income_by_activity'], []),
             self::resource($t.'ica_tax_settings', Permission::IcaTaxSettingsView, Permission::IcaTaxSettingsManage, ['index'], [
                 'year_settings.upsert', 'legacy_defaults.install', 'concepts.active_toggle', 'activities.store', 'sanction_rules.store',
                 'due_dates.store', 'due_dates.destroy', 'discounts.store', 'discounts.destroy',

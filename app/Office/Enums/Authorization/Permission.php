@@ -75,6 +75,9 @@ enum Permission: string
     case IcaPaymentSlipsRegisterPayment = 'treasury.ica_payment_slips.register_payment';
     case IcaSimpleTransfersView = 'treasury.ica_simple_transfers.view';
     case IcaSimpleTransfersManage = 'treasury.ica_simple_transfers.manage';
+    case IcaPortalView = 'treasury.ica_portal.view';
+    case IcaPortalManage = 'treasury.ica_portal.manage';
+    case IcaReportsView = 'treasury.ica_reports.view';
 
     case AuthorizedInvoicesView = 'treasury.authorized_invoices.view';
     case AuthorizedInvoicesCreate = 'treasury.authorized_invoices.create';

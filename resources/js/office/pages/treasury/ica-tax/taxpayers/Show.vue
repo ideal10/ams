@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
-import { UiBadge, UiButton, UiCheckbox, UiFormGrid, UiInput, UiPanel, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { router, useForm } from '@inertiajs/vue3';
+import { UiBadge, UiButton, UiCheckbox, UiFormGrid, UiInput, UiPanel, UiSelect, UiTable, confirm, type UiColumn } from '@ideal10/stylebook';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { index, update } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaTaxpayerController';
 import { create as createDeclaration, show as showDeclaration } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
+import { accessCode, revoke } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPortalAdminController';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
-import type { IcaOption, IcaTaxpayerRow } from '@/office/types/treasury/IcaTax';
 
 /** Amounts arrive as decimal strings from the server. */
 const formatCurrency = (value: string | number | null | undefined): string => formatNumericCurrency(value as Intl.StringNumericLiteral);
+import type { IcaOption, IcaTaxpayerRow } from '@/office/types/treasury/IcaTax';
 
 interface TaxpayerDetail extends IcaTaxpayerRow {
     is_withholding_agent: boolean;
@@ -28,6 +29,7 @@ interface TaxpayerDetail extends IcaTaxpayerRow {
         activities: { code: string; name: string; is_primary: boolean }[];
     }[];
     declarations: { id: string; number: number | null; version: number; form_type: string; fiscal_year: number; period: number | null; status_label: string; total_payable: string }[];
+    representations: { id: number; name: string; email: string; role: string; verified_by: string; approved_at: string | null; revoked_at: string | null }[];
 }
 
 const props = defineProps<{
@@ -37,6 +39,16 @@ const props = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+function issueAccessCode() {
+    router.post(accessCode(props.taxpayer.id).url, {}, { preserveScroll: true });
+}
+
+async function revokeRepresentation(id: number) {
+    if (await confirm({ title: '¿Desvincular a este representante del portal?', tone: 'danger', confirmText: 'Desvincular' })) {
+        router.post(revoke(id).url, {}, { preserveScroll: true });
+    }
+}
 
 const form = useForm({
     registration_number: props.taxpayer.registration_number ?? '',
@@ -62,6 +74,13 @@ const declarationColumns: UiColumn[] = [
     { key: 'period', label: 'Año / periodo' },
     { key: 'status_label', label: 'Estado' },
     { key: 'total_payable', label: 'Total', align: 'right' },
+    { key: 'actions', label: '', align: 'right' },
+];
+const representationColumns: UiColumn[] = [
+    { key: 'name', label: 'Usuario' },
+    { key: 'role', label: 'Calidad' },
+    { key: 'verified_by', label: 'Verificado por' },
+    { key: 'approved_at', label: 'Desde' },
     { key: 'actions', label: '', align: 'right' },
 ];
 </script>
@@ -111,6 +130,20 @@ const declarationColumns: UiColumn[] = [
                 <template #cell-period="{ row }">{{ row.fiscal_year }}<span v-if="row.period"> / {{ row.period }}</span></template>
                 <template #cell-total_payable="{ row }">{{ formatCurrency(row.total_payable) }}</template>
                 <template #cell-actions="{ row }"><UiButton size="sm" :href="showDeclaration(row.id).url">Ver</UiButton></template>
+            </UiTable>
+        </UiPanel>
+
+        <UiPanel title="Representantes en el portal" flush>
+            <template v-if="can('treasury.ica_portal.manage')" #actions>
+                <UiButton size="sm" @click="issueAccessCode">Generar código de acceso</UiButton>
+            </template>
+            <p class="px-3 py-2 text-note text-muted">Con el código de acceso, quien declara por el contribuyente lo vincula en el portal en línea. Generar uno nuevo anula el anterior.</p>
+            <UiTable :columns="representationColumns" :rows="taxpayer.representations" empty="Nadie declara por este contribuyente en el portal.">
+                <template #cell-name="{ row }"><span :class="{ 'text-muted': row.revoked_at }">{{ row.name }} <span class="text-note text-muted">{{ row.email }}</span></span></template>
+                <template #cell-approved_at="{ row }">{{ row.approved_at ?? '—' }}<span v-if="row.revoked_at"> (desvinculado {{ row.revoked_at }})</span></template>
+                <template #cell-actions="{ row }">
+                    <UiButton v-if="can('treasury.ica_portal.manage') && !row.revoked_at" variant="danger-outline" size="sm" @click="revokeRepresentation(row.id)">Desvincular</UiButton>
+                </template>
             </UiTable>
         </UiPanel>
     </Layout>

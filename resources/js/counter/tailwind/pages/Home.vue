@@ -8,6 +8,9 @@ import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 import type { RouteDefinition } from '@/wayfinder';
 import { index as propertyTaxIndex } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { index as legalNotificationsIndex } from '@/actions/App/Counter/Http/Controllers/Page/LegalNotificationController';
+import { index as icaTaxIndex, createRegistration as icaTaxRegistration } from '@/actions/App/Counter/Http/Controllers/Page/IcaTax/IcaTaxPortalController';
+
+const props = defineProps<{ icaTaxEnabled?: boolean }>();
 
 const entity = useEntity() as CurrentEntity;
 const title = 'Inicio';
@@ -50,11 +53,18 @@ const modules: Module[] = [
         icon: 'shop',
         title: 'Industria y Comercio',
         description: 'Declaraciones, obligaciones vigentes y pago del impuesto ICA.',
-        available: false,
-        upcomingItems: [
-            'Consulta de declaraciones y obligaciones vigentes.',
-            'Pago electrónico del impuesto ICA.',
-        ],
+        ...(props.icaTaxEnabled
+            ? {
+                  available: true,
+                  actions: [
+                      { icon: 'file-earmark-text', label: 'Declarar y pagar ICA', href: icaTaxIndex() },
+                      { icon: 'person-plus', label: 'Solicitar inscripción (RIT)', href: icaTaxRegistration() },
+                  ],
+              }
+            : {
+                  available: false,
+                  upcomingItems: ['Consulta de declaraciones y obligaciones vigentes.', 'Pago electrónico del impuesto ICA.'],
+              }),
     },
     {
         icon: 'car-front',

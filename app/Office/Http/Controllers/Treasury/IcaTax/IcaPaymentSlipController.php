@@ -5,11 +5,13 @@ namespace App\Office\Http\Controllers\Treasury\IcaTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
+use App\Office\Services\Treasury\IcaTax\IcaDocuments;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Payment slips of a filed ICA declaration, and the payment staff record
@@ -39,5 +41,12 @@ class IcaPaymentSlipController extends Controller
         $this->slips->recordPayment($paymentSlip, MoneyFactory::fromDecimalString((string) $data['amount']), CarbonImmutable::parse($data['paid_on']), $data['reference'], $request->user('office')?->id);
 
         return back()->with('office.success', "Pago del recibo n.° {$paymentSlip->number} registrado.");
+    }
+
+    public function download(Request $request, PaymentSlip $paymentSlip): HttpResponse
+    {
+        abort_if($paymentSlip->number === null, 404);
+
+        return app(IcaDocuments::class)->slip($paymentSlip, $request);
     }
 }

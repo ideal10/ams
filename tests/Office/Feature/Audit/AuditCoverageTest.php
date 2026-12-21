@@ -23,6 +23,8 @@ use App\Office\Models\Treasury\IcaTax\DeclarationActivity;
 use App\Office\Models\Treasury\IcaTax\DeclarationLine;
 use App\Office\Models\Treasury\IcaTax\DeclarationSanction;
 use App\Office\Models\Treasury\IcaTax\WithholdingDetail;
+use App\Office\Models\Treasury\IcaTax\AccessCode;
+use App\Office\Models\Treasury\IcaTax\DeclarationSignature;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
@@ -84,6 +86,8 @@ class AuditCoverageTest extends TestCase
         DeclarationActivity::class => 'Activities copied onto an audited ICA declaration by IcaFilingService while it is a draft.',
         DeclarationSanction::class => 'Sanctions worked out by IcaFilingService while the audited ICA declaration is a draft.',
         WithholdingDetail::class => 'Rows of a withholding return written by IcaFilingService while the audited ICA declaration is a draft.',
+        AccessCode::class => 'One-time hashed codes; issuing and redeeming them is recorded on the audited representation and by who issued them (created_by, used_by).',
+        DeclarationSignature::class => 'Write-once signature evidence (signer, IP, content hash); it is itself the audit record of a Counter filing.',
     ];
 
     /**

@@ -8,10 +8,10 @@ import { UiAlert, UiButton, UiInput, UiSelect, UiTable, type UiColumn } from '@i
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { create, index, preview, store, update } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
-import type { IcaFormLine, IcaLineResult, IcaOption, IcaTaxpayerSummary } from '@/office/types/treasury/IcaTax';
 
 /** Amounts arrive as decimal strings from the server. */
 const formatCurrency = (value: string | number | null | undefined): string => formatNumericCurrency(value as Intl.StringNumericLiteral);
+import type { IcaFormLine, IcaLineResult, IcaOption, IcaTaxpayerSummary } from '@/office/types/treasury/IcaTax';
 
 interface DeclarationDraft {
     id: string;

@@ -125,9 +125,22 @@ Route::name('treasury.')->prefix('treasury')
 
             Route::post('ica_declarations/{declaration}/payment_slips', [Treasury\IcaTax\IcaPaymentSlipController::class, 'store'])->name('ica_payment_slips.store');
             Route::post('ica_payment_slips/{paymentSlip}/payment', [Treasury\IcaTax\IcaPaymentSlipController::class, 'registerPayment'])->name('ica_payment_slips.register_payment');
+            Route::get('ica_declarations/{declaration}/pdf', [Treasury\IcaTax\IcaDeclarationController::class, 'download'])->name('ica_declarations.download');
+            Route::get('ica_payment_slips/{paymentSlip}/pdf', [Treasury\IcaTax\IcaPaymentSlipController::class, 'download'])->name('ica_payment_slips.download');
 
             Route::get('ica_simple_transfers', [Treasury\IcaTax\IcaSimpleRegimeTransferController::class, 'index'])->name('ica_simple_transfers.index');
             Route::post('ica_simple_transfers', [Treasury\IcaTax\IcaSimpleRegimeTransferController::class, 'store'])->name('ica_simple_transfers.store');
+
+            Route::get('ica_portal/requests', [Treasury\IcaTax\IcaPortalAdminController::class, 'requests'])->name('ica_portal.requests');
+            Route::post('ica_portal/requests/{registrationRequest}/approve', [Treasury\IcaTax\IcaPortalAdminController::class, 'approve'])->name('ica_portal.approve');
+            Route::post('ica_portal/requests/{registrationRequest}/reject', [Treasury\IcaTax\IcaPortalAdminController::class, 'reject'])->name('ica_portal.reject');
+            Route::post('ica_taxpayers/{taxpayer}/access_codes', [Treasury\IcaTax\IcaPortalAdminController::class, 'accessCode'])->name('ica_portal.access_codes');
+            Route::post('ica_portal/representations/{representation}/revoke', [Treasury\IcaTax\IcaPortalAdminController::class, 'revoke'])->name('ica_portal.revoke');
+
+            Route::get('ica_reports', [Treasury\IcaTax\IcaReportController::class, 'index'])->name('ica_reports.index');
+            Route::get('ica_reports/non_filers', [Treasury\IcaTax\IcaReportController::class, 'nonFilers'])->name('ica_reports.non_filers');
+            Route::get('ica_reports/late_payers', [Treasury\IcaTax\IcaReportController::class, 'latePayers'])->name('ica_reports.late_payers');
+            Route::get('ica_reports/income_by_activity', [Treasury\IcaTax\IcaReportController::class, 'incomeByActivity'])->name('ica_reports.income_by_activity');
 
             Route::get('ica_tax_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'index'])->name('ica_tax_settings.index');
             Route::post('ica_tax_settings/year_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'upsertYearSetting'])->name('ica_tax_settings.year_settings.upsert');

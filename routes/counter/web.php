@@ -3,8 +3,14 @@
 use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use App\Counter\Http\Controllers\Page\HelpController;
 use App\Counter\Http\Controllers\Page\HomeController;
+use App\Counter\Http\Controllers\Page\IcaTax\IcaTaxPortalController;
+use App\Counter\Http\Controllers\Page\IcaTax\IcaTaxPortalDeclarationController;
+use App\Counter\Http\Controllers\Page\IcaTax\IcaTaxPortalDocumentController;
+use App\Counter\Http\Controllers\Page\IcaTax\IcaTaxVerificationController;
 use App\Counter\Http\Controllers\Page\LegalNotificationController;
 use App\Counter\Http\Controllers\Page\PropertyTaxController;
+use App\Enums\TenantFeature;
+use App\Office\Http\Middleware\EnsureTenantFeature;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -28,6 +34,30 @@ Route::get('/notificaciones/lote/descargar', [LegalNotificationController::class
 Route::get('/notificaciones/{invoice}/descargar', [LegalNotificationController::class, 'download'])->name('legal-notifications.download');
 
 Route::get('/ayuda', [HelpController::class, 'index'])->name('help.index');
+
+// Industria y comercio (ICA): filed and paid in AMS only with `ica-tax` on (404 otherwise).
+Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::IcaTax->value)->prefix('industria-comercio')->name('ica.')->group(function () {
+    Route::get('/verificar/{code}', [IcaTaxVerificationController::class, 'show'])->middleware('throttle:30,1')->name('verify');
+
+    Route::middleware('auth:counter')->group(function () {
+        Route::get('/', [IcaTaxPortalController::class, 'index'])->name('index');
+        Route::post('/vincular', [IcaTaxPortalController::class, 'link'])->middleware('throttle:5,1')->name('link');
+        Route::get('/inscripcion', [IcaTaxPortalController::class, 'createRegistration'])->name('registration.create');
+        Route::post('/inscripcion', [IcaTaxPortalController::class, 'storeRegistration'])->middleware('throttle:5,1')->name('registration.store');
+        Route::get('/contribuyentes/{taxpayer}', [IcaTaxPortalController::class, 'show'])->name('taxpayers.show');
+
+        Route::get('/contribuyentes/{taxpayer}/declaraciones/nueva', [IcaTaxPortalDeclarationController::class, 'create'])->name('declarations.create');
+        Route::post('/contribuyentes/{taxpayer}/declaraciones', [IcaTaxPortalDeclarationController::class, 'store'])->middleware('throttle:20,1')->name('declarations.store');
+        Route::post('/contribuyentes/{taxpayer}/declaraciones/calcular', [IcaTaxPortalDeclarationController::class, 'preview'])->middleware('throttle:60,1')->name('declarations.preview');
+        Route::get('/declaraciones/{declaration}', [IcaTaxPortalDeclarationController::class, 'show'])->name('declarations.show');
+        Route::get('/declaraciones/{declaration}/editar', [IcaTaxPortalDeclarationController::class, 'edit'])->name('declarations.edit');
+        Route::put('/declaraciones/{declaration}', [IcaTaxPortalDeclarationController::class, 'update'])->middleware('throttle:20,1')->name('declarations.update');
+        Route::post('/declaraciones/{declaration}/firmar', [IcaTaxPortalDeclarationController::class, 'sign'])->middleware('throttle:5,1')->name('declarations.sign');
+        Route::post('/declaraciones/{declaration}/recibos', [IcaTaxPortalDeclarationController::class, 'issueSlip'])->middleware('throttle:10,1')->name('declarations.slips.store');
+        Route::get('/declaraciones/{declaration}/pdf', [IcaTaxPortalDocumentController::class, 'declaration'])->middleware('throttle:30,1')->name('declarations.pdf');
+        Route::get('/recibos/{slip}/pdf', [IcaTaxPortalDocumentController::class, 'slip'])->middleware('throttle:30,1')->name('slips.pdf');
+    });
+});
 
 // Route::get('/industria-comercio', [PageController::class, 'industryTax'])->name('industry-tax');
 // Route::get('/servicios-publicos', [PageController::class, 'publicUtilities'])->name('utilities');

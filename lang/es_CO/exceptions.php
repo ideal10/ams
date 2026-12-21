@@ -117,6 +117,12 @@ return [
             'not_withholding_agent' => 'El contribuyente no está inscrito como agente retenedor de industria y comercio.',
             'not_self_withholder' => 'El contribuyente no está inscrito como autorretenedor de industria y comercio.',
             'simple_transfer_recorded' => 'La transferencia :reference ya está registrada para ese contribuyente y período.',
+            'already_registered' => 'El tercero :identification ya está inscrito en industria y comercio.',
+            'access_code_invalid' => 'La identificación o el código de acceso no son válidos, o el código ya venció.',
+            'not_represented' => 'Usted no representa a este contribuyente.',
+            'signature_failed' => 'La contraseña no coincide; la declaración no se presentó.',
+            'request_reviewed' => 'La solicitud ya fue revisada.',
+            'request_pending' => 'Ya tiene una solicitud de inscripción pendiente para esa identificación.',
         ],
     ],
 

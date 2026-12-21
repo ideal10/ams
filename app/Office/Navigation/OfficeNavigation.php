@@ -64,6 +64,8 @@ class OfficeNavigation
                     NavigationItem::link('ica_declarations', $treasury.'ica_declarations.index'),
                     NavigationItem::link('ica_taxpayers', $treasury.'ica_taxpayers.index'),
                     NavigationItem::link('ica_simple_transfers', $treasury.'ica_simple_transfers.index'),
+                    NavigationItem::link('ica_portal', $treasury.'ica_portal.requests'),
+                    NavigationItem::link('ica_reports', $treasury.'ica_reports.index'),
                 ]),
             ] : []),
 

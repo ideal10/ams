@@ -15,10 +15,10 @@ import {
     upsertYearSetting,
 } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaTaxSettingsController';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
-import type { IcaOption } from '@/office/types/treasury/IcaTax';
 
 /** Amounts arrive as decimal strings from the server. */
 const formatCurrency = (value: string | number | null | undefined): string => formatNumericCurrency(value as Intl.StringNumericLiteral);
+import type { IcaOption } from '@/office/types/treasury/IcaTax';
 
 defineProps<{
     yearSettings: { id: number; fiscal_year: number; round_activity_tax: boolean; interest_mode: string; interest_mode_label: string; max_installments: number; notes: string | null }[];

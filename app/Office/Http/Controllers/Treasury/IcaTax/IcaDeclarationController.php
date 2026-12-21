@@ -21,6 +21,7 @@ use App\Office\Models\Treasury\IcaTax\EconomicActivity;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Models\Treasury\IcaTax\WithholdingDetail;
+use App\Office\Services\Treasury\IcaTax\IcaDocuments;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Support\Money\MoneyFactory;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -325,6 +327,11 @@ class IcaDeclarationController extends Controller
             ], $result->lines)),
             'total' => MoneyFactory::toDecimalString($result->total),
         ];
+    }
+
+    public function download(Request $request, Declaration $declaration): HttpResponse
+    {
+        return app(IcaDocuments::class)->declaration($declaration, $request);
     }
 
     /**

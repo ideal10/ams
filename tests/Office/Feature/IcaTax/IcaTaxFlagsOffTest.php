@@ -8,8 +8,11 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
+use App\Office\Models\Treasury\IcaTax\RegistrationRequest;
 use App\Office\Navigation\NavigationBuilder;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
+use Database\Factories\Counter\Models\CounterUserFactory;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Http;
 use Tests\Office\Feature\Concerns\MakesIcaTaxSetup;
@@ -51,12 +54,45 @@ class IcaTaxFlagsOffTest extends TenantTestCase
             ['post', route('office.treasury.ica_declarations.preview')],
             ['get', route('office.treasury.ica_tax_settings.index')],
             ['post', route('office.treasury.ica_tax_settings.legacy_defaults.install')],
+            ['get', route('office.treasury.ica_simple_transfers.index')],
+            ['post', route('office.treasury.ica_simple_transfers.store')],
+            ['get', route('office.treasury.ica_portal.requests')],
+            ['post', route('office.treasury.ica_portal.access_codes', $this->taxpayer)],
+            ['get', route('office.treasury.ica_reports.index')],
+            ['get', route('office.treasury.ica_reports.non_filers')],
+            ['get', route('office.treasury.ica_reports.late_payers')],
+            ['get', route('office.treasury.ica_reports.income_by_activity')],
         ] as [$method, $url]) {
             $this->actingAs($this->user, 'office')->{$method}($url)->assertNotFound();
         }
 
         $keys = array_column(app(NavigationBuilder::class)->build($this->user, 'office.treasury.invoices.index')['items'], 'key');
         $this->assertNotContains('ica_tax', $keys);
+        Http::assertNothingSent();
+    }
+
+    public function test_the_counter_portal_is_missing_and_ecollect_keeps_reading_financiero(): void
+    {
+        $this->enableAllButIcaTax();
+        $this->setUpIcaTax();
+        $citizen = CounterUserFactory::new()->create();
+
+        foreach ([
+            ['get', route('counter.ica.index')],
+            ['post', route('counter.ica.link')],
+            ['get', route('counter.ica.registration.create')],
+            ['post', route('counter.ica.registration.store')],
+            ['get', route('counter.ica.taxpayers.show', $this->taxpayer)],
+            ['get', route('counter.ica.declarations.create', $this->taxpayer)],
+            ['post', route('counter.ica.declarations.store', $this->taxpayer)],
+            ['get', route('counter.ica.verify', ['code' => str_repeat('a', 20)])],
+        ] as [$method, $url]) {
+            $this->actingAs($citizen, 'counter')->{$method}($url)->assertNotFound();
+        }
+
+        $this->get(route('counter.home'))->assertOk()->assertInertia(fn ($page) => $page->where('icaTaxEnabled', false));
+        $this->assertFalse(EcollectIcaSlipLookup::applies(), 'the ICA service code still resolves Financiero liquidations');
+        $this->assertSame(0, RegistrationRequest::count());
         Http::assertNothingSent();
     }
 

@@ -196,6 +196,7 @@ class IcaFilingService
 
             $correction = $original->replicate([
                 'number', 'status', 'filed_on', 'filed_at', 'filed_by', 'voided_at', 'voided_by', 'void_reason', 'in_force_key', 'legacy_id',
+                'verification_code', 'filed_via', 'counter_user_id',
             ]);
             $correction->fill([
                 'version' => $original->version + 1,
@@ -252,6 +253,8 @@ class IcaFilingService
                 'filed_at' => now(),
                 'filed_by' => $userId,
                 'in_force_key' => $declaration->returnKey(),
+                // What the QR on the declaration's PDF names: random, so filed declarations cannot be enumerated.
+                'verification_code' => $declaration->verification_code ?? bin2hex(random_bytes(10)),
             ]);
 
             $transaction = $this->charge($declaration, $replaced, $userId);

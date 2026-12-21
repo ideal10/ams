@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\IcaTax\ActivityType;
 use App\Office\Enums\Treasury\IcaTax\CalculationMode;
 use App\Office\Enums\Treasury\IcaTax\DeclarationStatus;
 use App\Office\Enums\Treasury\IcaTax\FormLine;
+use App\Office\Enums\Treasury\IcaTax\FiledVia;
 use App\Office\Enums\Treasury\IcaTax\FormType;
 use App\Office\Enums\Treasury\IcaTax\InterestMode;
 use App\Office\Models\OfficeUser;
@@ -49,6 +50,8 @@ use Money\Money;
  * @property CarbonInterface|null $filed_on
  * @property CarbonInterface|null $filed_at
  * @property string|null $filed_by
+ * @property FiledVia $filed_via
+ * @property string|null $counter_user_id the Counter user who prepared and signed it
  * @property CarbonInterface|null $voided_at
  * @property string|null $voided_by
  * @property string|null $void_reason
@@ -64,6 +67,7 @@ use Money\Money;
  * @property list<array{line: int, financiero_code: string|null, ledger_concept: string, amount: string, label: string}>|null $posting_components
  * @property string|null $in_force_key
  * @property string|null $legacy_id
+ * @property string|null $verification_code random code the PDF's QR links to (public verification)
  * @property Taxpayer $taxpayer
  * @property Declaration|null $replaces
  * @property Collection<int, DeclarationLine> $lines
@@ -91,6 +95,7 @@ class Declaration extends Model
             'calculation_mode' => CalculationMode::class,
             'interest_mode' => InterestMode::class,
             'activity_type' => ActivityType::class,
+            'filed_via' => FiledVia::class,
             'installments' => 'integer',
             'due_on' => 'date',
             'filed_on' => 'date',
@@ -169,6 +174,11 @@ class Declaration extends Model
     public function paymentSlips(): HasMany
     {
         return $this->hasMany(PaymentSlip::class);
+    }
+
+    public function signatures(): HasMany
+    {
+        return $this->hasMany(DeclarationSignature::class);
     }
 
     /**

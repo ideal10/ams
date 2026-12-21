@@ -11,13 +11,14 @@ use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\EconomicActivity;
 use App\Office\Models\Treasury\IcaTax\Establishment;
 use App\Office\Models\Treasury\IcaTax\EstablishmentActivity;
+use App\Office\Models\Treasury\IcaTax\Representation;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\FinancieroTerceros;
 use App\Office\Services\Parties\IdentificationNumber;
-use App\Office\Services\Parties\PartyWriter;
 use App\Office\Services\Parties\TerceroMapper;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
+use App\Office\Services\Treasury\IcaTax\TaxpayerRegistration;
 use App\Office\Support\Money\MoneyFactory;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,8 +27,6 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,17 +39,7 @@ use Inertia\Response;
  */
 class IcaTaxpayerController extends Controller
 {
-    /** The document types a taxpayer may have, as Financiero codes them (`IdType::dianCode()`). */
-    private const array IDENTIFICATION_TYPES = [
-        'nit' => 'NIT',
-        'cc' => 'Cédula de ciudadanía',
-        'ce' => 'Cédula de extranjería',
-        'ti' => 'Tarjeta de identidad',
-        'pp' => 'Pasaporte',
-        'pep' => 'Permiso especial de permanencia',
-        'die' => 'Documento de identificación extranjero',
-        'foreign_nit' => 'NIT de otro país',
-    ];
+    private const array IDENTIFICATION_TYPES = TaxpayerRegistration::IDENTIFICATION_TYPES;
 
     public function index(Request $request): Response
     {
@@ -125,100 +114,19 @@ class IcaTaxpayerController extends Controller
      * municipality, e-mail, regime): a new party needs them all; for one AMS
      * already has, the fields typed here replace the stored ones.
      */
-    public function store(Request $request, PartyWriter $parties): RedirectResponse
+    public function store(Request $request, TaxpayerRegistration $registration): RedirectResponse
     {
         IcaFilingService::assertAvailable();
 
-        $number = IdentificationNumber::normalize((string) $request->input('identification_number'));
-        $party = $number === '' ? null : Party::query()->where('identification_number', $number)->first();
-        $isNewParty = $party === null;
+        $party = TaxpayerRegistration::existingParty((string) $request->input('identification_number'));
         $isLegal = $request->input('party.person_type') === PersonType::Legal->value;
+        $data = $request->validate(TaxpayerRegistration::rules($party === null, $isLegal), [], TaxpayerRegistration::attributes());
 
-        $data = $request->validate([
-            'identification_number' => ['required', 'string', 'max:20'],
-            'party' => ['array'],
-            'party.identification_type' => [Rule::requiredIf($isNewParty), 'nullable', Rule::in(array_keys(self::IDENTIFICATION_TYPES))],
-            'party.person_type' => [Rule::requiredIf($isNewParty), 'nullable', Rule::enum(PersonType::class)],
-            'party.business_name' => [Rule::requiredIf($isNewParty && $isLegal), 'nullable', 'string', 'max:200'],
-            'party.first_name' => [Rule::requiredIf($isNewParty && ! $isLegal), 'nullable', 'string', 'max:50'],
-            'party.middle_name' => ['nullable', 'string', 'max:50'],
-            'party.first_surname' => [Rule::requiredIf($isNewParty && ! $isLegal), 'nullable', 'string', 'max:50'],
-            'party.second_surname' => ['nullable', 'string', 'max:50'],
-            'party.address' => [Rule::requiredIf($isNewParty), 'nullable', 'string', 'max:100'],
-            'party.email' => [Rule::requiredIf($isNewParty), 'nullable', 'email', 'max:80'],
-            'party.phone' => ['nullable', 'string', 'max:50'],
-            'party.mobile_phone' => ['nullable', 'string', 'max:50'],
-            'party.department_code' => [Rule::requiredIf($isNewParty), 'nullable', 'regex:/^\d{2}$/'],
-            'party.municipality_code' => [Rule::requiredIf($isNewParty), 'nullable', 'regex:/^\d{3}$/'],
-            'party.tax_regime' => [Rule::requiredIf($isNewParty), 'nullable', 'regex:/^\d{1,3}$/'],
-            'registration_number' => ['nullable', 'string', 'max:50', Rule::unique('ica_tax_taxpayers', 'registration_number')],
-            'commercial_name' => ['nullable', 'string', 'max:255'],
-            'regime' => ['required', Rule::enum(TaxpayerRegime::class)],
-            'is_withholding_agent' => ['boolean'],
-            'is_self_withholder' => ['boolean'],
-            'is_large_taxpayer' => ['boolean'],
-            'registered_on' => ['required', 'date', 'before_or_equal:today'],
-            'establishment.name' => ['required', 'string', 'max:255'],
-            'establishment.address' => ['nullable', 'string', 'max:255'],
-            'establishment.has_signs' => ['boolean'],
-            'activities' => ['required', 'array', 'min:1'],
-            'activities.*' => ['integer', Rule::exists('ica_tax_economic_activities', 'id')],
-        ], [], [
-            'identification_number' => 'identificación',
-            'party.identification_type' => 'tipo de documento',
-            'party.person_type' => 'tipo de persona',
-            'party.business_name' => 'razón social',
-            'party.first_name' => 'primer nombre',
-            'party.first_surname' => 'primer apellido',
-            'party.address' => 'dirección',
-            'party.email' => 'correo electrónico',
-            'party.department_code' => 'departamento (código DANE)',
-            'party.municipality_code' => 'municipio (código DANE)',
-            'party.tax_regime' => 'régimen tributario',
-            'registration_number' => 'número de matrícula',
-            'regime' => 'régimen',
-            'registered_on' => 'fecha de inscripción',
-            'establishment.name' => 'nombre del establecimiento',
-            'activities' => 'actividades',
-        ]);
-
-        if ($party !== null && Taxpayer::query()->where('party_id', $party->id)->exists()) {
+        if (TaxpayerRegistration::isRegistered($data['identification_number'])) {
             return back()->withErrors(['identification_number' => 'Ese tercero ya está inscrito en industria y comercio.']);
         }
 
-        $typed = array_filter(Arr::only($data['party'] ?? [], Party::SHARED), fn (mixed $value): bool => filled($value));
-        $userDocument = $request->user('office')?->identification_number;
-
-        $party = $typed === [] && $party !== null
-            ? $parties->ensureInFinanciero($party, $userDocument)
-            : $parties->save([...$typed, 'identification_number' => $number, 'is_taxpayer' => true], $party, $userDocument);
-
-        $taxpayer = DB::transaction(function () use ($data, $party): Taxpayer {
-            $taxpayer = Taxpayer::create([
-                'party_id' => $party->id,
-                'registration_number' => $data['registration_number'] ?? null,
-                'commercial_name' => $data['commercial_name'] ?? null,
-                'regime' => $data['regime'],
-                'status' => TaxpayerStatus::ACTIVE,
-                'is_withholding_agent' => $data['is_withholding_agent'] ?? false,
-                'is_self_withholder' => $data['is_self_withholder'] ?? false,
-                'is_large_taxpayer' => $data['is_large_taxpayer'] ?? false,
-                'registered_on' => $data['registered_on'],
-            ]);
-            $establishment = $taxpayer->establishments()->create([
-                'name' => $data['establishment']['name'],
-                'address' => $data['establishment']['address'] ?? null,
-                'has_signs' => $data['establishment']['has_signs'] ?? false,
-                'is_main' => true,
-                'opened_on' => $data['registered_on'],
-            ]);
-
-            foreach (array_values(array_unique($data['activities'])) as $index => $activityId) {
-                $establishment->activities()->create(['economic_activity_id' => $activityId, 'is_primary' => $index === 0, 'valid_from' => $data['registered_on']]);
-            }
-
-            return $taxpayer;
-        });
+        $taxpayer = $registration->register($data, $request->user('office')?->identification_number);
 
         return to_route('office.treasury.ica_taxpayers.show', $taxpayer)
             ->with('office.success', 'Contribuyente inscrito.');
@@ -226,7 +134,7 @@ class IcaTaxpayerController extends Controller
 
     public function show(Taxpayer $taxpayer): Response
     {
-        $taxpayer->load(['party', 'establishments.activities.activity', 'declarations' => fn ($query) => $query->latest()]);
+        $taxpayer->load(['party', 'establishments.activities.activity', 'declarations' => fn ($query) => $query->latest(), 'representations.counterUser']);
 
         return Inertia::render('treasury/ica-tax/taxpayers/Show', [
             'taxpayer' => [
@@ -258,6 +166,15 @@ class IcaTaxpayerController extends Controller
                     'period' => $declaration->period,
                     'status_label' => $declaration->status->label(),
                     'total_payable' => MoneyFactory::toDecimalString($declaration->total_payable),
+                ]),
+                'representations' => $taxpayer->representations->sortByDesc('approved_at')->values()->map(fn (Representation $representation) => [
+                    'id' => $representation->id,
+                    'name' => $representation->counterUser->name,
+                    'email' => $representation->counterUser->email,
+                    'role' => $representation->role->label(),
+                    'verified_by' => $representation->verified_by_method === 'access_code' ? 'Código de acceso' : 'Solicitud aprobada',
+                    'approved_at' => $representation->approved_at?->toDateString(),
+                    'revoked_at' => $representation->revoked_at?->toDateString(),
                 ]),
             ],
             'statuses' => array_map(fn (TaxpayerStatus $status) => ['value' => $status->value, 'label' => $status->label()], TaxpayerStatus::cases()),

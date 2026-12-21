@@ -6,13 +6,13 @@ import { UiAlert, UiButton, UiInput, UiPanel, UiTable, type UiColumn } from '@id
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
-import { annul, correct, edit, file, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
-import { registerPayment, store as issueSlip } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPaymentSlipController';
+import { annul, correct, download, edit, file, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
+import { download as downloadSlip, registerPayment, store as issueSlip } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPaymentSlipController';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
-import type { IcaDeclarationRow, IcaPaymentSlipRow } from '@/office/types/treasury/IcaTax';
 
 /** Amounts arrive as decimal strings from the server. */
 const formatCurrency = (value: string | number | null | undefined): string => formatNumericCurrency(value as Intl.StringNumericLiteral);
+import type { IcaDeclarationRow, IcaPaymentSlipRow } from '@/office/types/treasury/IcaTax';
 
 interface DeclarationDetail extends IcaDeclarationRow {
     activity_type: string;
@@ -101,6 +101,7 @@ const slipColumns: UiColumn[] = [
                 message="Se crea una nueva versión en borrador con los valores de esta. ¿Continuar?"
                 @confirm="router.post(correct.url(declaration.id))"
             ></ConfirmAction>
+            <ActionBarLink v-if="!declaration.is_draft" label="PDF" icon="pdf" :href="download.url(declaration.id)" external></ActionBarLink>
         </template>
 
         <UiAlert v-if="declaration.replacement" tone="info">
@@ -162,7 +163,10 @@ const slipColumns: UiColumn[] = [
                 <UiTable :columns="slipColumns" :rows="declaration.payment_slips">
                     <template #cell-status="{ row }">{{ row.status_label }}<span v-if="row.paid_at"> ({{ row.paid_at }})</span></template>
                     <template #cell-actions="{ row }">
-                        <UiButton v-if="row.status === 'open' && can('treasury.ica_payment_slips.register_payment')" size="sm" @click="startPayment(row)">Registrar pago</UiButton>
+                        <span class="inline-flex items-center gap-1">
+                            <UiButton v-if="row.number" as="a" size="sm" :href="downloadSlip.url(row.id)" target="_blank" rel="noopener">PDF</UiButton>
+                            <UiButton v-if="row.status === 'open' && can('treasury.ica_payment_slips.register_payment')" size="sm" @click="startPayment(row)">Registrar pago</UiButton>
+                        </span>
                     </template>
                 </UiTable>
 
