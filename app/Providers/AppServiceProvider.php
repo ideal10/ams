@@ -84,6 +84,7 @@ use App\Site\Support\SiteSsrGateway;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Ssr\Gateway;
@@ -141,9 +142,12 @@ class AppServiceProvider extends ServiceProvider
             Feature::define($module->featureName(), fn (mixed $scope): bool => true);
         }
 
-        // Unknown tenant hosts land on the Site home (central domain).
+        // Unknown tenant hosts land on the Site home (central domain), or on
+        // main's welcome page while the Site is dark (App\Site\Support\SiteDomains).
         InitializeTenancyByDomain::$onFail = function (\Exception $e) {
-            return to_route('site.home');
+            return Route::has('site.home')
+                ? to_route('site.home')
+                : to_route('admin.welcome')->with('error', 'No tenant identified for the current domain, '.$e->getMessage());
         };
     }
 

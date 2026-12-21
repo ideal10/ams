@@ -40,6 +40,8 @@ export default defineConfig({
                 'resources/js/counter.ts',
                 'resources/css/site.css',
                 'resources/js/site.ts',
+                'resources/css/welcome.scss',
+                'resources/js/welcome.ts',
             ],
             // Server-side rendering of the Site only (resources/js/ssr.ts).
             ssr: 'resources/js/ssr.ts',

@@ -10,6 +10,7 @@ use App\Site\Models\InterestLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,7 +68,8 @@ class InterestLinkController extends Controller
                 'isFile' => $isFile,
                 'active' => (bool) $interestLink->active,
                 'fileName' => $isFile ? ($interestLink->original_name ?? basename($interestLink->file)) : null,
-                'downloadUrl' => $isFile ? route('site.interest-links.download', $interestLink) : null,
+                // The download is a Site route, so there is none while the Site is dark.
+                'downloadUrl' => $isFile && Route::has('site.interest-links.download') ? route('site.interest-links.download', $interestLink) : null,
             ],
         ]);
     }

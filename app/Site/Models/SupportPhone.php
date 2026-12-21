@@ -7,6 +7,7 @@ use App\Site\Models\Concerns\HasManualOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Route;
 
 class SupportPhone extends Model
 {
@@ -43,10 +44,11 @@ class SupportPhone extends Model
     /**
      * Link for the Site: WhatsApp numbers go through the click counter
      * (WhatsappController, which then opens the chat); others dial directly.
+     * While the Site is dark there is no counter, so the chat opens directly.
      */
     public function publicHref(): string
     {
-        return $this->isWhatsapp() ? route('site.whatsapp.open', $this) : $this->href();
+        return $this->isWhatsapp() && Route::has('site.whatsapp.open') ? route('site.whatsapp.open', $this) : $this->href();
     }
 
     /** wa.me link with a message already typed in the chat box. */

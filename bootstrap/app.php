@@ -3,6 +3,7 @@
 use App\Counter\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsurePortalIsEnabled;
 use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
@@ -15,6 +16,7 @@ use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
 use App\Site\Http\Middleware\HandleInertiaRequests as SiteHandleInertiaRequests;
+use App\Site\Support\SiteDomains;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
@@ -143,7 +145,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         using: function () {
             $centralDomains = config('tenancy.central_domains', []);
-            $adminDomains = config('tenancy.admin_domains') ?? $centralDomains;
+            $adminDomains = SiteDomains::admin();
+            $siteDomains = SiteDomains::site();
 
             // Health check on every host, without middleware groups.
 
@@ -164,10 +167,19 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->name('admin.')
                     ->group(__DIR__.'/../routes/admin/web.php');
 
-                Route::middleware('site.web')
-                    ->domain($domain)
-                    ->name('site.')
-                    ->group(__DIR__.'/../routes/site/web.php');
+                // The Site lands dark (App\Site\Support\SiteDomains): until the
+                // domain is in APP_SITE_DOMAINS it keeps main's welcome page.
+                if (in_array($domain, $siteDomains, true)) {
+                    Route::middleware('site.web')
+                        ->domain($domain)
+                        ->name('site.')
+                        ->group(__DIR__.'/../routes/site/web.php');
+                } else {
+                    Route::middleware('admin.web')
+                        ->domain($domain)
+                        ->get('/', [WelcomeController::class, 'index'])
+                        ->name('admin.welcome');
+                }
             }
 
             // Central domains that do not serve Admin send their apex to the first admin domain.
@@ -295,12 +307,10 @@ return Application::configure(basePath: dirname(__DIR__))
             return back();
         });
 
-        // Pages that don't exist on an admin domain get the Site's 404 page.
+        // Pages that don't exist on a Site domain get the Site's 404 page.
 
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            $adminDomains = config('tenancy.admin_domains') ?? config('tenancy.central_domains', []);
-
-            if ($request->expectsJson() || ! in_array($request->getHost(), $adminDomains, true)) {
+            if ($request->expectsJson() || ! SiteDomains::servesSite($request->getHost())) {
                 return null;
             }
 

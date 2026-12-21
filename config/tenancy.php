@@ -48,9 +48,9 @@ return [
         ))),
 
     /*
-     * Central domains that serve Admin (and the marketing Site). Central
-     * domains left out (e.g. a tenant-only base domain) redirect their apex
-     * to the first admin domain. Null means every central domain serves Admin.
+     * Central domains that serve Admin (and the marketing Site, see
+     * `site_domains`). Central domains left out (e.g. a tenant-only base
+     * domain) redirect their apex to the first admin domain. Null means every central domain serves Admin.
      * Comma-separated in the environment.
      */
     'admin_domains' => env('APP_ADMIN_DOMAINS') === null
@@ -59,6 +59,17 @@ return [
             trim(...),
             explode(',', (string) env('APP_ADMIN_DOMAINS')),
         ))),
+
+    /*
+     * Admin domains that also serve the marketing Site (home, nosotros,
+     * contacto, entidades, ...). Empty by default: until a domain is listed,
+     * the admin domains keep the AMS welcome page at `/`, as on main, and the
+     * Site pages answer 404. Comma-separated in the environment.
+     */
+    'site_domains' => array_values(array_filter(array_map(
+        trim(...),
+        explode(',', (string) env('APP_SITE_DOMAINS', '')),
+    ))),
 
     /**
      * Tenancy bootstrappers are executed when tenancy is initialized.

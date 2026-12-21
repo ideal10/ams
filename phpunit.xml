@@ -43,6 +43,8 @@
         <!-- Tests use the plain localhost hosts, whatever the dev .env says. -->
         <env name="APP_URL" value="http://localhost"/>
         <env name="APP_DOMAIN" value="localhost"/>
+        <!-- The Site lands dark (APP_SITE_DOMAINS empty in production until cutover); the tests serve it on the test hosts. -->
+        <env name="APP_SITE_DOMAINS" value="localhost,127.0.0.1,ideal-10.com"/>
         <env name="BCRYPT_ROUNDS" value="10"/>
         <env name="BROADCAST_DRIVER" value="log"/>
         <env name="CACHE_DRIVER" value="array"/>
