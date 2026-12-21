@@ -27,8 +27,8 @@ class AuthenticatedSessionController extends Controller
         // $request->authenticate();
 
         $validated = $request->validate([
-            'email' => 'required|string',
-            'password' => 'required|string',
+            'email' => 'required|string|max:255',
+            'password' => 'required|string|max:255',
             'remember' => 'nullable|boolean',
         ]);
 
@@ -36,7 +36,7 @@ class AuthenticatedSessionController extends Controller
             'email' => $validated['email'],
             'password' => $validated['password'],
         ], $validated['remember'] ?? false)) {
-            return back()->with('counter.error', 'The provided credentials do not match our records');
+            return back()->with('counter.error', 'El correo o la contraseña no son correctos.');
         }
 
         $request->session()->regenerate();

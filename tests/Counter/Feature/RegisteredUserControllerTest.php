@@ -74,4 +74,16 @@ class RegisteredUserControllerTest extends TenantTestCase
 
         $response->assertSessionHasErrors('password');
     }
+
+    public function test_registration_needs_a_password_of_eight_characters(): void
+    {
+        $this->post(route('counter.register.store'), [
+            'name' => 'Jane Doe',
+            'email' => 'short@example.com',
+            'password' => 'pass',
+            'password_confirmation' => 'pass',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('counter_users', ['email' => 'short@example.com']);
+    }
 }

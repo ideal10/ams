@@ -60,4 +60,18 @@ class AuthenticatedSessionControllerTest extends TenantTestCase
         $this->assertGuest('counter');
         $response->assertRedirect(route('counter.home'));
     }
+
+    public function test_a_wrong_password_answers_in_spanish_and_sign_in_is_throttled(): void
+    {
+        $user = CounterUserFactory::new()->create(['email' => 'limit@example.com', 'password' => bcrypt('password')]);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('counter.login.store'), ['email' => $user->email, 'password' => 'wrong'])
+                ->assertSessionHas('counter.error', 'El correo o la contraseña no son correctos.');
+        }
+
+        $this->post(route('counter.login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'Demasiados intentos de inicio de sesión. Espere un minuto e inténtelo de nuevo.']);
+        $this->assertFalse(Auth::guard('counter')->check());
+    }
 }

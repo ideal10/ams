@@ -7,6 +7,7 @@ use App\Counter\Models\CounterUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,14 +27,14 @@ class RegisteredUserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'username' => 'nullable|string',
-            'name' => 'required|string',
-            'email' => 'required|string|email|unique:counter_users,email',
-            'phone_number' => 'nullable|string',
-            'address' => 'nullable|string',
-            'identification_type' => 'nullable|string',
-            'identification_number' => 'nullable|string',
-            'password' => 'required|string|confirmed',
+            'username' => 'nullable|string|max:255',
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:counter_users,email',
+            'phone_number' => 'nullable|string|max:50',
+            'address' => 'nullable|string|max:255',
+            'identification_type' => 'nullable|string|max:20',
+            'identification_number' => 'nullable|string|max:20',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)],
         ]);
 
         CounterUser::create([
