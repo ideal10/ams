@@ -44,7 +44,35 @@ Current responsibilities:
 - tenant domains;
 - entities (`/admin/entities`) and entity levels (`/admin/entity-levels`),
   including each entity's portal switches;
-- central admin users.
+- central admin users;
+- the command runner (`/admin/command-runs`), described below.
+
+#### Command runner
+
+Runs artisan commands and PHP scripts on the server from the browser, so
+maintenance does not need a shell on the VPS or `docker exec`.
+
+- Off unless `ADMIN_COMMAND_RUNNER_ENABLED=true`; while off, its routes
+  answer 404 and the menu hides it. `ADMIN_COMMAND_RUNNER_USERS`
+  (comma-separated usernames) limits it to some Admin users. Settings live in
+  `config/admin.php`.
+- Every run asks for the user's password and is kept, with who ran it, what,
+  its exit code and its output (cut at 1 MB), in the central
+  `admin_command_runs` table (`AdminCommandRun`). The table is the audit log.
+- Runs go through the queue (`RunAdminCommand`, never retried) and execute in
+  a separate PHP process with a timeout (`ADMIN_COMMAND_RUNNER_TIMEOUT`,
+  default 900 seconds), so a queue worker must be running. The show page
+  polls the output every second.
+- An artisan run is `php artisan <command> <arguments> --no-interaction`; the
+  arguments are split like a shell would split them, but no shell runs, so
+  they cannot chain other programs. Interactive or endless commands
+  (`tinker`, `serve`, `queue:work`, ...) are not offered.
+- A PHP run is fed on standard input to `php`, which boots the app first and,
+  if a tenant was chosen, initializes it. Nothing is written to disk and
+  nothing is `eval`ed in the web or worker process.
+- There is no raw shell, by decision (2026-12-21). Anyone who can sign in to
+  Admin with the runner enabled can still run any PHP in the app, so keep it
+  off where it is not needed and Admin passwords strong.
 
 Admin must not depend on tenant database state unless a feature explicitly
 performs cross-tenant diagnostics or maintenance. Normal tenant business logic

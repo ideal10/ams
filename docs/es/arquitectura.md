@@ -40,7 +40,33 @@ Responsabilidades actuales:
 - CRUD de tenants y dominios;
 - gestión de entidades (`/admin/entities`) y niveles de entidad
   (`/admin/entity-levels`), incluidos los interruptores de portal;
-- usuarios administradores centrales.
+- usuarios administradores centrales;
+- el ejecutor de comandos (`/admin/command-runs`).
+
+#### Ejecutor de comandos
+
+Ejecuta comandos artisan y scripts PHP en el servidor desde el navegador, sin
+entrar al VPS ni usar `docker exec`.
+
+- Apagado salvo `ADMIN_COMMAND_RUNNER_ENABLED=true`; apagado, sus rutas
+  responden 404 y el menú lo oculta. `ADMIN_COMMAND_RUNNER_USERS` (usuarios
+  separados por comas) lo limita a algunos administradores. La configuración
+  está en `config/admin.php`.
+- Cada ejecución pide la contraseña del usuario y queda guardada, con quién la
+  hizo, qué ejecutó, su código de salida y su salida (cortada en 1 MB), en la
+  tabla central `admin_command_runs`, que es su registro de auditoría.
+- Las ejecuciones pasan por la cola (`RunAdminCommand`, sin reintentos) y
+  corren en un proceso PHP aparte con un límite de tiempo
+  (`ADMIN_COMMAND_RUNNER_TIMEOUT`, 900 segundos por defecto); hace falta un
+  worker de cola.
+- Un comando artisan corre como `php artisan <comando> <argumentos>
+  --no-interaction`, sin shell. Los comandos interactivos o sin fin
+  (`tinker`, `serve`, `queue:work`, ...) no se ofrecen.
+- Un script PHP se pasa por la entrada estándar a `php`, que arranca la
+  aplicación y, si se eligió un tenant, lo inicializa.
+- No hay shell, por decisión (2026-12-21). Quien entre a Admin con el
+  ejecutor encendido puede correr cualquier PHP, así que conviene dejarlo
+  apagado donde no haga falta.
 
 Admin **no debe** depender del estado de la base de datos tenant salvo que una
 feature realice diagnósticos o mantenimiento explícito entre tenants.
