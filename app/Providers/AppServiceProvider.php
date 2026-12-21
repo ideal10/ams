@@ -37,6 +37,7 @@ use App\Office\Models\Treasury\FiscalUnit;
 use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\IcaTax;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
@@ -212,6 +213,23 @@ class AppServiceProvider extends ServiceProvider
             'help_article' => HelpArticle::class,
             'help_module' => HelpModule::class,
             'ica_payment' => IcaPayment::class,
+            'ica_tax_concept' => IcaTax\Concept::class,
+            'ica_tax_concept_rate' => IcaTax\ConceptRate::class,
+            'ica_tax_declaration' => IcaTax\Declaration::class,
+            'ica_tax_declaration_activity' => IcaTax\DeclarationActivity::class,
+            'ica_tax_declaration_line' => IcaTax\DeclarationLine::class,
+            'ica_tax_declaration_sanction' => IcaTax\DeclarationSanction::class,
+            'ica_tax_discount' => IcaTax\Discount::class,
+            'ica_tax_due_date' => IcaTax\DueDate::class,
+            'ica_tax_economic_activity' => IcaTax\EconomicActivity::class,
+            'ica_tax_economic_activity_rate' => IcaTax\EconomicActivityRate::class,
+            'ica_tax_establishment' => IcaTax\Establishment::class,
+            'ica_tax_establishment_activity' => IcaTax\EstablishmentActivity::class,
+            'ica_tax_payment_slip' => IcaTax\PaymentSlip::class,
+            'ica_tax_sanction_rule' => IcaTax\SanctionRule::class,
+            'ica_tax_taxpayer' => IcaTax\Taxpayer::class,
+            'ica_tax_taxpayer_representative' => IcaTax\TaxpayerRepresentative::class,
+            'ica_tax_year_setting' => IcaTax\YearSetting::class,
             'identity_access_request' => IdentityAccessRequest::class,
             'identity_account' => IdentityAccount::class,
             'identity_financiero_user' => IdentityFinancieroUser::class,

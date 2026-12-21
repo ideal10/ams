@@ -46,6 +46,16 @@ enum TenantFeature: string
      */
     case Parties = 'parties';
 
+    /**
+     * AMS owns industry and commerce tax (ICA): its rules, registry,
+     * declarations and payment slips, in `ica_tax_*`. Filing needs `parties`
+     * (a taxpayer is a party) and `treasury-ledger`; its bookings wait until
+     * the entity's Financiero can take them. Off, ICA stays in Financiero as
+     * before: AMS only looks up its open liquidations for eCollect and relays
+     * their payments.
+     */
+    case IcaTax = 'ica-tax';
+
     public function label(): string
     {
         return match ($this) {
@@ -53,6 +63,7 @@ enum TenantFeature: string
             self::TenantSettings => 'Datos de la entidad en su propia base de datos',
             self::CounterRestyle => 'Nuevo diseño del portal ciudadano',
             self::Parties => 'Terceros compartidos con Financiero',
+            self::IcaTax => 'Industria y comercio en AMS',
         };
     }
 

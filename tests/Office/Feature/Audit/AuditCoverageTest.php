@@ -19,6 +19,9 @@ use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
+use App\Office\Models\Treasury\IcaTax\DeclarationActivity;
+use App\Office\Models\Treasury\IcaTax\DeclarationLine;
+use App\Office\Models\Treasury\IcaTax\DeclarationSanction;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
@@ -76,6 +79,9 @@ class AuditCoverageTest extends TestCase
         OAuthClient::class => 'Registered from the console (identity:client) and holds a hashed secret; revisit when Admin screens manage clients.',
         OAuthAuthorizationCode::class => 'Single-use code that lives a minute, written on every sign-in.',
         OAuthAccessToken::class => 'Short-lived hashed token written on every sign-in.',
+        DeclarationLine::class => 'Form lines worked out by IcaFilingService while the audited ICA declaration is a draft; a filed declaration never changes.',
+        DeclarationActivity::class => 'Activities copied onto an audited ICA declaration by IcaFilingService while it is a draft.',
+        DeclarationSanction::class => 'Sanctions worked out by IcaFilingService while the audited ICA declaration is a draft.',
     ];
 
     /**
