@@ -71,15 +71,11 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     protected static function booted(): void
     {
         static::updated(function (self $tenant): void {
-            // The creation pipeline saves a new tenant again before its
-            // database exists; SeedEntitySettings copies its columns then.
-            if ($tenant->wasRecentlyCreated) {
-                return;
-            }
-
             $changes = Arr::only($tenant->getChanges(), EntitySetting::COLUMNS);
 
-            if ($changes !== []) {
+            // The creation pipeline saves a new tenant again before its
+            // database exists; SeedEntitySettings copies its columns then.
+            if ($changes !== [] && $tenant->database()->manager()->databaseExists($tenant->database()->getName())) {
                 $tenant->run(fn () => EntitySetting::stored()->forceFill($changes)->saveQuietly());
             }
         });
