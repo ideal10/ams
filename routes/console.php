@@ -17,3 +17,6 @@ Schedule::command('model:prune', ['--model' => [SiteVisit::class]])->daily()->on
 
 // Images uploaded from the Markdown editor that no record uses (also run on every upload).
 Schedule::command('site:prune-editor-images')->daily()->onOneServer();
+
+// Copy into parties what changed in Financiero's terceros.
+Schedule::command('parties:sync')->dailyAt('02:00')->timezone(config('app.user_timezone'))->onOneServer()->withoutOverlapping();
