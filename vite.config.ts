@@ -38,6 +38,8 @@ export default defineConfig({
                 'resources/js/office.ts',
                 'resources/css/counter.scss',
                 'resources/js/counter.ts',
+                'resources/css/counter-tailwind.css',
+                'resources/js/counter-tailwind.ts',
                 'resources/css/site.css',
                 'resources/js/site.ts',
                 'resources/css/welcome.scss',

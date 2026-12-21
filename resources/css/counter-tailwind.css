@@ -1,0 +1,149 @@
+/**
+ * Counter Tailwind (Tailwind 4, CSS-first): the IDEAL.10 look for the
+ * citizen portal, behind the `counter-restyle` tenant feature (Phase 6 of the
+ * site merge). Loaded by resources/views/counter-tailwind.blade.php only;
+ * tenants with the flag off keep counter.scss (Bootstrap).
+ *
+ * Like office-tailwind.css, every utility carries the `tw:` prefix
+ * (`tw:flex`, `tw:hover:bg-emerald-50`), so converted components can later
+ * be shared with Office, which still loads Bootstrap. Unlike Office, this
+ * bundle has no Bootstrap underneath, so it ships Tailwind's preflight.
+ * Icons keep the Bootstrap Icons font (`bi bi-*`), imported by
+ * resources/js/counter-tailwind.ts.
+ *
+ * The `ct-*` classes below are the few repeated patterns (cards, buttons,
+ * fields, tables) of the converted pages; everything else is utilities.
+ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../views/counter-tailwind.blade.php";
+@source "../js/counter/tailwind/**/*.vue";
+
+@layer base {
+    html,
+    body {
+        height: 100%;
+    }
+
+    body {
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        background-color: var(--tw-color-slate-50);
+        color: var(--tw-color-slate-900);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    #counter-app {
+        height: 100%;
+    }
+}
+
+@layer components {
+    /* Surfaces ------------------------------------------------------------ */
+
+    /** White card with a hairline border, the IDEAL.10 admin card. */
+    .ct-card {
+        @apply tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:p-5 tw:shadow-sm;
+    }
+
+    /** Muted card for summaries and notices. */
+    .ct-card-soft {
+        @apply tw:rounded-xl tw:border tw:border-slate-200 tw:bg-slate-50 tw:p-4;
+    }
+
+    /* Typography ---------------------------------------------------------- */
+
+    .ct-kicker {
+        @apply tw:text-xs tw:font-bold tw:uppercase tw:tracking-widest tw:text-emerald-600;
+    }
+
+    .ct-heading {
+        @apply tw:text-2xl tw:font-bold tw:tracking-tight tw:text-slate-900;
+    }
+
+    .ct-heading-card {
+        @apply tw:text-base tw:font-semibold tw:text-slate-900;
+    }
+
+    .ct-lead {
+        @apply tw:text-sm tw:text-slate-600;
+    }
+
+    .ct-link {
+        @apply tw:font-medium tw:text-emerald-700 tw:hover:text-emerald-800 tw:hover:underline;
+    }
+
+    /* Buttons ------------------------------------------------------------- */
+
+    .ct-btn {
+        @apply tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-lg tw:px-4 tw:py-2 tw:text-sm tw:font-semibold tw:transition-colors tw:disabled:cursor-not-allowed tw:disabled:opacity-60;
+    }
+
+    .ct-btn-primary {
+        @apply tw:bg-emerald-600 tw:text-white tw:shadow-sm tw:hover:bg-emerald-700;
+    }
+
+    .ct-btn-outline {
+        @apply tw:border tw:border-emerald-600 tw:bg-white tw:text-emerald-700 tw:hover:bg-emerald-50;
+    }
+
+    .ct-btn-neutral {
+        @apply tw:border tw:border-slate-200 tw:bg-white tw:text-slate-700 tw:hover:bg-slate-50;
+    }
+
+    .ct-btn-sm {
+        @apply tw:px-3 tw:py-1.5 tw:text-xs;
+    }
+
+    /* Forms --------------------------------------------------------------- */
+
+    .ct-label {
+        @apply tw:mb-1 tw:block tw:text-xs tw:font-semibold tw:uppercase tw:tracking-wide tw:text-slate-500;
+    }
+
+    .ct-input {
+        @apply tw:block tw:w-full tw:rounded-lg tw:border tw:border-slate-300 tw:bg-white tw:px-3 tw:py-2 tw:text-sm tw:text-slate-900 tw:placeholder:text-slate-400 tw:focus:border-emerald-500 tw:focus:ring-2 tw:focus:ring-emerald-500/20 tw:focus:outline-none;
+    }
+
+    .ct-input-invalid {
+        @apply tw:border-red-400 tw:focus:border-red-500 tw:focus:ring-red-500/20;
+    }
+
+    .ct-field-error {
+        @apply tw:mt-1 tw:text-xs tw:text-red-600;
+    }
+
+    .ct-help {
+        @apply tw:mt-1 tw:text-xs tw:text-slate-500;
+    }
+
+    .ct-checkbox {
+        @apply tw:size-4 tw:rounded tw:border-slate-300 tw:accent-emerald-600;
+    }
+
+    /* Tables -------------------------------------------------------------- */
+
+    .ct-table-wrapper {
+        @apply tw:overflow-x-auto tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:shadow-sm;
+    }
+
+    .ct-table {
+        @apply tw:w-full tw:text-left tw:text-sm;
+    }
+
+    .ct-table thead th {
+        @apply tw:border-b tw:border-slate-200 tw:bg-slate-50 tw:px-4 tw:py-2.5 tw:text-xs tw:font-semibold tw:uppercase tw:tracking-wide tw:whitespace-nowrap tw:text-slate-500;
+    }
+
+    .ct-table tbody td {
+        @apply tw:border-b tw:border-slate-100 tw:px-4 tw:py-2.5 tw:align-middle;
+    }
+
+    .ct-table tbody tr:last-child td {
+        @apply tw:border-b-0;
+    }
+}

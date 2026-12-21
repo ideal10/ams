@@ -29,11 +29,19 @@ enum TenantFeature: string
      */
     case TenantSettings = 'tenant-settings';
 
+    /**
+     * Shows the Counter (citizen portal) in the IDEAL.10 Tailwind design: the
+     * `counter-tailwind` root view and bundle. Off, it keeps the Bootstrap
+     * layout and pages, as before.
+     */
+    case CounterRestyle = 'counter-restyle';
+
     public function label(): string
     {
         return match ($this) {
             self::TreasuryLedger => 'Registro de cuenta del contribuyente',
             self::TenantSettings => 'Datos de la entidad en su propia base de datos',
+            self::CounterRestyle => 'Nuevo diseño del portal ciudadano',
         };
     }
 
