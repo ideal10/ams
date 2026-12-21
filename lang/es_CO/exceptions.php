@@ -98,6 +98,22 @@ return [
             'financiero_rejected' => 'Financiero no aceptó el tercero :number: :reason',
             'identification_taken' => 'Ya existe un tercero con la identificación :number.',
         ],
+
+        'ica_tax' => [
+            'feature_off' => 'Industria y comercio en AMS no está activo para esta entidad.',
+            'needs_feature' => 'Industria y comercio en AMS necesita que esté activo: :feature.',
+            'not_a_draft' => 'Solo se puede modificar una declaración en borrador.',
+            'not_in_force' => 'Solo se puede corregir, anular o pagar la declaración vigente.',
+            'already_in_force' => 'Ya hay una declaración vigente para este contribuyente, formulario, año y período; corríjala en lugar de presentar otra.',
+            'draft_exists' => 'Ya hay un borrador para este contribuyente, formulario, año y período.',
+            'has_payments' => 'La declaración tiene pagos registrados; no se puede anular.',
+            'nothing_to_pay' => 'La declaración no tiene saldo por pagar.',
+            'slip_not_open' => 'El recibo :number no está vigente.',
+            'slip_amount_mismatch' => 'El valor pagado (:paid) no coincide con el del recibo :number (:expected).',
+            'taxpayer_cancelled' => 'El contribuyente está cancelado en el registro de industria y comercio.',
+            'period_required' => 'El formulario :form se presenta por período; indique el período.',
+            'too_many_installments' => 'La declaración admite como máximo :max cuotas para el año :year.',
+        ],
     ],
 
     'generic' => [
