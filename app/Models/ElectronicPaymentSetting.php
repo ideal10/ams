@@ -1,19 +1,27 @@
 <?php
 
-namespace App\Office\Models\Treasury;
+namespace App\Models;
 
 use App\Models\Concerns\AuditsChanges;
+use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Traits\TrashedAttribute;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Electronic Payment Setting
  *
- * The entity's gateway settings (eCollect, Wompi), kept in its tenant database.
+ * The central row Admin edits. Every save, delete and restore is copied to
+ * the tenant database under the same id ({@see EntityElectronicPaymentSetting}),
+ * which is what the payment code reads once the tenant turns on
+ * `tenant-settings`; until then it reads these central rows, as before.
  *
  * @property int $id
+ * @property string|null $tenant_id
  * @property string $type The type of the payment service (e.g., 'ecollect')
  * @property bool $is_active Whether this setting is available for use
  * @property bool $test_mode Indicates if the settings are for test mode
@@ -45,7 +53,14 @@ class ElectronicPaymentSetting extends Model
 
     protected $table = 'electronic_payment_settings';
 
-    protected $fillable = ['type', 'is_active', 'settings'];
+    /**
+     * The columns the tenant database's copy has (all but `tenant_id`).
+     *
+     * @var list<string>
+     */
+    private const COPIED_COLUMNS = ['id', 'type', 'is_active', 'settings', 'deleted_at', 'created_at', 'updated_at'];
+
+    protected $fillable = ['tenant_id', 'type', 'is_active', 'settings'];
 
     public function propertyTaxServiceCode(): string
     {
@@ -71,6 +86,11 @@ class ElectronicPaymentSetting extends Model
             : self::DEFAULT_OTHER_COLLECTIONS_SERVICE_CODE;
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
     protected function casts(): array
     {
         return [
@@ -79,6 +99,7 @@ class ElectronicPaymentSetting extends Model
             'deleted_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
+            'tenant_id' => 'string',
         ];
     }
 
@@ -110,11 +131,6 @@ class ElectronicPaymentSetting extends Model
         return parent::setAttribute($key, $value);
     }
 
-    public function auditLogName(): string
-    {
-        return 'settings';
-    }
-
     /**
      * Gateway credentials live in `settings` and are never audited as
      * values: an update that touches them is recorded as its own activity
@@ -122,6 +138,16 @@ class ElectronicPaymentSetting extends Model
      */
     protected static function booted(): void
     {
+        $copy = function (self $setting): void {
+            if (! $setting instanceof EntityElectronicPaymentSetting) {
+                $setting->copyToEntityDatabase();
+            }
+        };
+
+        static::saved($copy);
+        static::deleted($copy);
+        static::restored($copy);
+
         static::updated(function (self $setting): void {
             if (! $setting->wasChanged('settings')) {
                 return;
@@ -139,5 +165,44 @@ class ElectronicPaymentSetting extends Model
                 )))])
                 ->log('updated');
         });
+    }
+
+    /**
+     * Writes this row into its tenant's database under the same id, or
+     * removes it there once it is force deleted. A row moved to another
+     * tenant is removed from the previous one.
+     */
+    public function copyToEntityDatabase(): void
+    {
+        $previousTenantId = $this->getOriginal('tenant_id');
+
+        if ($this->wasChanged('tenant_id') && $previousTenantId !== null) {
+            Tenant::find($previousTenantId)?->run(fn () => DB::table('electronic_payment_settings')->where('id', $this->id)->delete());
+        }
+
+        $tenant = $this->tenant_id === null ? null : Tenant::find($this->tenant_id);
+
+        if ($tenant === null) {
+            return;
+        }
+
+        if (! $this->exists) {
+            $tenant->run(fn () => DB::table('electronic_payment_settings')->where('id', $this->id)->delete());
+
+            return;
+        }
+
+        // The stored row, so database defaults (`is_active`) are copied too.
+        $row = (array) DB::connection(config('tenancy.database.central_connection'))->table($this->getTable())->where('id', $this->id)->first();
+
+        if ($row === []) {
+            return;
+        }
+
+        $tenant->run(fn () => DB::table('electronic_payment_settings')->upsert(
+            [Arr::only($row, self::COPIED_COLUMNS)],
+            ['id'],
+            array_values(array_diff(self::COPIED_COLUMNS, ['id'])),
+        ));
     }
 }

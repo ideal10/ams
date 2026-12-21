@@ -6,6 +6,7 @@ use App\Counter\Models\CounterUser;
 use App\Enums\OfficeModule;
 use App\Enums\TenantFeature;
 use App\Models\AdminUser;
+use App\Models\ElectronicPaymentSetting;
 use App\Models\Entity;
 use App\Models\EntityLevel;
 use App\Models\FinancieroServicePrincipal;
@@ -18,6 +19,7 @@ use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Models\Treasury\FiscalUnit;
 use App\Office\Models\Treasury\FiscalUnitRange;
 use App\Office\Models\Treasury\FiscalUnitValue;
@@ -47,7 +49,6 @@ use App\Office\Models\Treasury\PropertyTax\ConceptRate;
 use App\Office\Models\Treasury\PropertyTax\ConceptRateFilter;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\IncentiveDiscount;
@@ -144,6 +145,7 @@ class AppServiceProvider extends ServiceProvider
             'economic_destination' => EconomicDestination::class,
             'electronic_payment' => ElectronicPayment::class,
             'electronic_payment_setting' => ElectronicPaymentSetting::class,
+            'entity_electronic_payment_setting' => EntityElectronicPaymentSetting::class,
             'entity' => Entity::class,
             'entity_level' => EntityLevel::class,
             'entity_setting' => EntitySetting::class,

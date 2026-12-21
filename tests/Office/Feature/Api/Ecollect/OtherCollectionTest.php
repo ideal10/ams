@@ -2,11 +2,11 @@
 
 namespace Tests\Office\Feature\Api\Ecollect;
 
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
@@ -149,11 +149,13 @@ class OtherCollectionTest extends TenantTestCase
 
     public function test_the_service_code_can_be_overridden_in_the_setting(): void
     {
-        ElectronicPaymentSetting::create([
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'other_collections_service_code' => '13'],
-        ]);
+        ]));
         $this->fakeFinanciero([$this->collection()]);
 
         $data = $this->queryGateway(['Reference2' => '130000017000000000']);

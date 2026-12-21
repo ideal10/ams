@@ -3,6 +3,7 @@
 namespace Tests\Office\Feature;
 
 use App\Console\Commands\CopyTenantSettings;
+use App\Enums\TenantFeature;
 use App\Office\Models\EntitySetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -217,5 +218,19 @@ class CopyTenantSettingsTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
         $this->assertSame(0, DB::table('electronic_payment_settings')->count());
+    }
+
+    public function test_turning_tenant_settings_on_copies_the_settings_first(): void
+    {
+        $this->fillCentralTenant();
+        $id = $this->createCentralPayment();
+
+        $this->artisan('tenants:feature', ['feature' => TenantFeature::TenantSettings->value, '--tenant' => [$this->tenant->id], '--on' => true])->assertExitCode(0);
+        tenancy()->initialize($this->tenant);
+
+        $this->assertTrue(TenantFeature::TenantSettings->active($this->tenant));
+        $this->assertSame('12345', EntitySetting::stored()->bank_account);
+        $this->assertSame('12345', EntitySetting::current()->bank_account);
+        $this->assertTrue(DB::table('electronic_payment_settings')->where('id', $id)->exists());
     }
 }

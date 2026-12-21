@@ -2,8 +2,8 @@
 
 namespace Tests\Office\Feature\Api\Ecollect;
 
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
@@ -145,7 +145,9 @@ class InvoiceQueryTest extends TenantTestCase
 
     private function configureEcollect(?string $icaServiceCode = '2002'): void
     {
-        ElectronicPaymentSetting::create([
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => array_filter([
@@ -154,7 +156,7 @@ class InvoiceQueryTest extends TenantTestCase
                 'service_code' => '1001',
                 'ica_service_code' => $icaServiceCode,
             ]),
-        ]);
+        ]));
     }
 
     private function fakeIcaLiquidations(array $liquidations): void
@@ -278,9 +280,9 @@ class InvoiceQueryTest extends TenantTestCase
     public function test_property_tax_records_carry_the_overridden_service_code(): void
     {
         $this->configureEcollect();
-        ElectronicPaymentSetting::query()->update(['settings' => json_encode([
+        tenancy()->central(fn () => ElectronicPaymentSetting::query()->update(['settings' => json_encode([
             'test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'property_tax_service_code' => '11',
-        ])]);
+        ])]));
         $this->makeInvoice('900555111', 1012);
 
         $request = Request::create('/', 'POST', ['ReferenceArray' => [['Reference2' => '1012', 'ServiceCode' => '11']]]);

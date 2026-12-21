@@ -2,20 +2,27 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
+use App\Enums\TenantFeature;
+use App\Models\ElectronicPaymentSetting;
+use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 /**
  * Electronic Payment Orchestrator
  *
- * Surfaces the active payment settings of the current tenant's database and resolves
- * the correct concrete payment service for a given setting.
+ * Surfaces the active payment settings for the current tenant and resolves
+ * the correct concrete payment service for a given setting. The settings are
+ * the central rows until the tenant turns on `tenant-settings`, and the
+ * tenant database's copy of them after that.
  */
 class ElectronicPaymentService
 {
     public function availableSettings(): Collection
     {
-        return ElectronicPaymentSetting::where('is_active', true)
+        return $this->settings()
+            ->where('is_active', true)
             ->latest()
             ->get()
             ->unique('type')
@@ -24,10 +31,21 @@ class ElectronicPaymentService
 
     public function latestSettingForType(string $type): ?ElectronicPaymentSetting
     {
-        return ElectronicPaymentSetting::where('type', $type)
+        return $this->settings()
+            ->where('type', $type)
             ->where('is_active', true)
             ->latest()
             ->first();
+    }
+
+    /**
+     * @return Builder<EntityElectronicPaymentSetting>|HasMany<ElectronicPaymentSetting, \App\Models\Tenant>
+     */
+    private function settings(): Builder|HasMany
+    {
+        return TenantFeature::TenantSettings->active()
+            ? EntityElectronicPaymentSetting::query()
+            : tenant()->electronicPaymentSettings();
     }
 
     public function resolveService(ElectronicPaymentSetting $setting): ElectronicPaymentGateway

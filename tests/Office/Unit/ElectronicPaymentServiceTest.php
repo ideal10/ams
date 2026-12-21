@@ -2,9 +2,11 @@
 
 namespace Tests\Office\Unit;
 
+use App\Enums\TenantFeature;
+use App\Models\ElectronicPaymentSetting;
+use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
@@ -17,6 +19,7 @@ use Carbon\Carbon;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -296,9 +299,12 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_available_settings_returns_active_only(): void
     {
+        $tenantId = tenant()->id;
 
-        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
-        ElectronicPaymentSetting::create(['type' => 'wompi', 'is_active' => false, 'settings' => []]);
+        tenancy()->central(function () use ($tenantId) {
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'wompi', 'is_active' => false, 'settings' => []]);
+        });
 
         $settings = app(ElectronicPaymentService::class)->availableSettings();
 
@@ -308,9 +314,12 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_available_settings_deduplicates_by_type(): void
     {
+        $tenantId = tenant()->id;
 
-        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
-        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+        tenancy()->central(function () use ($tenantId) {
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+            ElectronicPaymentSetting::create(['tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => []]);
+        });
 
         $settings = app(ElectronicPaymentService::class)->availableSettings();
 
@@ -319,13 +328,59 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_orchestrator_latest_setting_for_type_returns_null_when_inactive(): void
     {
+        $tenantId = tenant()->id;
 
-        ElectronicPaymentSetting::create(['type' => 'ecollect', 'is_active' => false, 'settings' => [],
-        ]);
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => false, 'settings' => [],
+        ]));
 
         $result = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
 
         $this->assertNull($result);
+    }
+
+    public function test_central_writes_are_copied_into_the_tenant_database(): void
+    {
+        $tenantId = tenant()->id;
+
+        $setting = tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => ['entity_code' => 'E1'],
+        ]));
+
+        $copy = DB::table('electronic_payment_settings')->where('id', $setting->id)->first();
+        $this->assertSame('ecollect', $copy->type);
+        $this->assertSame(['entity_code' => 'E1'], json_decode($copy->settings, true));
+
+        tenancy()->central(fn () => $setting->update(['is_active' => false]));
+        $this->assertSame(0, (int) DB::table('electronic_payment_settings')->where('id', $setting->id)->value('is_active'));
+
+        tenancy()->central(fn () => $setting->delete());
+        $this->assertNotNull(DB::table('electronic_payment_settings')->where('id', $setting->id)->value('deleted_at'));
+
+        tenancy()->central(fn () => $setting->restore());
+        $this->assertNull(DB::table('electronic_payment_settings')->where('id', $setting->id)->value('deleted_at'));
+
+        tenancy()->central(fn () => $setting->forceDelete());
+        $this->assertFalse(DB::table('electronic_payment_settings')->where('id', $setting->id)->exists());
+    }
+
+    public function test_the_orchestrator_reads_the_tenant_copy_once_tenant_settings_is_on(): void
+    {
+        $tenantId = tenant()->id;
+        $setting = tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId, 'type' => 'ecollect', 'is_active' => true, 'settings' => ['entity_code' => 'CENTRAL'],
+        ]));
+        // Make the copies differ, to see which one is read.
+        DB::table('electronic_payment_settings')->where('id', $setting->id)->update(['settings' => json_encode(['entity_code' => 'TENANT'])]);
+
+        $this->assertSame('CENTRAL', app(ElectronicPaymentService::class)->latestSettingForType('ecollect')->entity_code);
+
+        $this->enableTenantFeatures(TenantFeature::TenantSettings);
+
+        $read = app(ElectronicPaymentService::class)->latestSettingForType('ecollect');
+        $this->assertInstanceOf(EntityElectronicPaymentSetting::class, $read);
+        $this->assertSame('TENANT', $read->entity_code);
+        $this->assertSame('TENANT', app(ElectronicPaymentService::class)->availableSettings()->sole()->entity_code);
     }
 
     public function test_orchestrator_resolve_service_returns_ecollect_instance(): void

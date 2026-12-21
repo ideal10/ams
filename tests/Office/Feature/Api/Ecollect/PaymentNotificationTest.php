@@ -2,12 +2,12 @@
 
 namespace Tests\Office\Feature\Api\Ecollect;
 
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
@@ -30,7 +30,10 @@ class PaymentNotificationTest extends TenantTestCase
         parent::setUp();
 
         Queue::fake();
-        ElectronicPaymentSetting::create([
+
+        $tenantId = tenant()->id;
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => [
@@ -38,7 +41,7 @@ class PaymentNotificationTest extends TenantTestCase
                 'api_key' => 'TEST_KEY',
                 'service_code' => '1001',
             ],
-        ]);
+        ]));
     }
 
     private function succeededPayments(): int
@@ -254,7 +257,7 @@ class PaymentNotificationTest extends TenantTestCase
 
     public function test_a_tenant_without_an_ecollect_setting_still_pays_by_the_default_service_codes(): void
     {
-        ElectronicPaymentSetting::query()->delete();
+        tenancy()->central(fn () => ElectronicPaymentSetting::query()->delete());
         $this->fakeFinanciero([$this->icaLiquidation()]);
         $invoice = $this->makeInvoice('900123456', 2018);
 
@@ -330,9 +333,9 @@ class PaymentNotificationTest extends TenantTestCase
 
     public function test_the_ica_service_code_can_be_overridden_in_the_setting(): void
     {
-        ElectronicPaymentSetting::query()->update(['settings' => json_encode([
+        tenancy()->central(fn () => ElectronicPaymentSetting::sole()->update(['settings' => [
             'test_mode' => true, 'api_key' => 'TEST_KEY', 'service_code' => '1001', 'ica_service_code' => '2002',
-        ])]);
+        ]]));
         $this->fakeFinanciero([$this->icaLiquidation()]);
 
         $request = $this->notifyRequest('TICKET-ICA-006', '900555111', '700001', 1000000, [

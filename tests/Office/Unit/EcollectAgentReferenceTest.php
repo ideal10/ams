@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Unit;
 
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Services\Treasury\EcollectAgentReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;

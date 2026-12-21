@@ -8,7 +8,8 @@ use Illuminate\Console\Command;
 
 /**
  * Shows and switches the features of `TenantFeature` per tenant. Every feature
- * is off until it is turned on here.
+ * is off until it is turned on here. Turning on `tenant-settings` first runs
+ * `tenants:copy-settings` for the tenant.
  */
 class ManageTenantFeatures extends Command
 {
@@ -59,6 +60,15 @@ class ManageTenantFeatures extends Command
         }
 
         foreach ($tenants as $tenant) {
+            // The tenant database's copy must be complete before it is read;
+            // the copy only fills values the tenant does not have yet.
+            if ($this->option('on') && $feature === TenantFeature::TenantSettings
+                && $this->call('tenants:copy-settings', ['--tenant' => [$tenant->id]]) !== self::SUCCESS) {
+                $this->error("{$tenant->id}: settings could not be copied, {$feature->value} left off");
+
+                return self::FAILURE;
+            }
+
             $this->option('on') ? $feature->activate($tenant) : $feature->deactivate($tenant);
 
             $this->info("{$tenant->id}: {$feature->value} ".($this->option('on') ? 'on' : 'off'));

@@ -3,7 +3,7 @@
 namespace App\Office\Http\Controllers\Api\Ecollect;
 
 use App\Http\Controllers\Controller;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;

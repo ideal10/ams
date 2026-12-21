@@ -3,10 +3,10 @@
 namespace Tests\Office\Feature\Audit;
 
 use App\Models\AdminUser;
+use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Office\Models\OfficeUser;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
@@ -119,16 +119,20 @@ class AuditTrailTest extends TenantTestCase
         $this->assertContains('name', (new AdminUser)->auditedAttributes());
     }
 
-    public function test_payment_settings_are_audited_in_the_tenant_database_without_secrets(): void
+    public function test_central_models_are_audited_in_the_central_database_without_secrets(): void
     {
+        // Admin requests run without tenancy, so central writes hit the central database.
+        tenancy()->end();
+
         $setting = ElectronicPaymentSetting::create([
+            'tenant_id' => $this->tenantId,
             'type' => 'ecollect',
             'is_active' => true,
             'settings' => ['api_key' => 'super-secret', 'entity_code' => '1'],
         ]);
         $setting->update(['settings' => ['api_key' => 'rotated-secret', 'entity_code' => '1']]);
 
-        $activity = DB::table('activity_log')
+        $activity = DB::connection('mysql')->table('activity_log')
             ->where('subject_type', (new ElectronicPaymentSetting)->getMorphClass())
             ->where('event', 'updated')
             ->first();

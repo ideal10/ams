@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Models\EntitySetting;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -125,6 +126,11 @@ class Tenant extends BaseTenant implements TenantWithDatabase
         $this->setRelation('entityRecord', $entity);
 
         return $entity;
+    }
+
+    public function electronicPaymentSettings(): HasMany
+    {
+        return $this->hasMany(ElectronicPaymentSetting::class);
     }
 
     /**
