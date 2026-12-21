@@ -51,7 +51,7 @@ return new class extends Migration
             $table->decimal('rate_per_mil', 8, 3);
             $table->timestamps();
 
-            $table->index(['economic_activity_id', 'valid_from_year']);
+            $table->index(['economic_activity_id', 'valid_from_year'], 'ica_tax_activity_rates_activity_year_index');
         });
 
         Schema::create('ica_tax_concepts', function (Blueprint $table) {
@@ -222,7 +222,7 @@ return new class extends Migration
             $table->string('legacy_id')->nullable()->unique();
             $table->timestamps();
 
-            $table->index(['taxpayer_id', 'form_type', 'fiscal_year', 'period']);
+            $table->index(['taxpayer_id', 'form_type', 'fiscal_year', 'period'], 'ica_tax_declarations_return_index');
             $table->index(['status', 'fiscal_year']);
         });
 
