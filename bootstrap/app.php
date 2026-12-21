@@ -16,6 +16,7 @@ use App\Http\Middleware\SetUserLocale;
 use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
+use App\Services\Identity\IssuerSettings;
 use App\Site\Http\Middleware\HandleInertiaRequests as SiteHandleInertiaRequests;
 use App\Site\Support\SiteDomains;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -156,6 +157,25 @@ return Application::configure(basePath: dirname(__DIR__))
             // Health check on every host, without middleware groups.
 
             Route::get('/up', HealthCheckController::class)->name('health');
+
+            // Identity issuer (OpenID Connect for Financiero and the other
+            // products). Dark until IDENTITY_ISSUER_ENABLED and
+            // IDENTITY_ISSUER_URL are set; registered first so its host's
+            // routes win over the apex redirects and the Counter.
+
+            if (IssuerSettings::enabled()) {
+                Route::middleware('api')
+                    ->domain(IssuerSettings::host())
+                    ->prefix(IssuerSettings::pathPrefix())
+                    ->name('identity.')
+                    ->group(__DIR__.'/../routes/identity/api.php');
+
+                Route::middleware('web')
+                    ->domain(IssuerSettings::host())
+                    ->prefix(IssuerSettings::pathPrefix())
+                    ->name('identity.')
+                    ->group(__DIR__.'/../routes/identity/web.php');
+            }
 
             // Admin
 
