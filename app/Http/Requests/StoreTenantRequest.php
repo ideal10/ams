@@ -11,15 +11,20 @@ class StoreTenantRequest extends FormRequest
         return true;
     }
 
-    /**
-     * Only what Admin owns. The entity's legal name, tax identification and
-     * contact details are edited by its staff in Office (`entity_settings`),
-     * and so are the PDF letterhead logo and signature images.
-     */
     public function rules(): array
     {
         return [
             'name' => 'required|string',
+            'entity' => 'required|string',
+            'department' => 'required|string',
+            'identification_number' => 'required|string', // regex:/^\d{9}(-\d)?$/
+            'slogan' => 'required|string',
+            'image_file' => 'nullable|file|mimes:png,jpg,jpeg',
+            'signature_file' => 'nullable|file|mimes:png,jpg,jpeg',
+            'address' => 'required|string',
+            'email' => 'required|email',
+            'website' => 'required|url',
+            'phone_number' => 'nullable|string',
 
             'domains' => 'array',
 

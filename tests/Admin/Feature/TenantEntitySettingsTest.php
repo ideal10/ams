@@ -2,6 +2,7 @@
 
 namespace Tests\Admin\Feature;
 
+use App\Enums\TenantFeature;
 use App\Jobs\SeedEntitySettings;
 use App\Models\AdminUser;
 use App\Models\Tenant;
@@ -13,6 +14,21 @@ use Tests\TestCase;
 class TenantEntitySettingsTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * What Admin's tenant form asks for while it edits the business data.
+     *
+     * @var array<string, string>
+     */
+    private const BUSINESS_DATA = [
+        'entity' => 'Municipio de Prueba',
+        'department' => 'Meta',
+        'identification_number' => '800000000-1',
+        'slogan' => 'Progreso',
+        'address' => 'Calle 1',
+        'email' => 'alcaldia@example.test',
+        'website' => 'https://example.test',
+    ];
 
     /** @var list<string> */
     private array $tenantIds = [];
@@ -54,16 +70,14 @@ class TenantEntitySettingsTest extends TestCase
         $this->assertSame(1, $tenant->run(fn () => EntitySetting::count()));
     }
 
-    public function test_creating_a_tenant_in_admin_ignores_the_moved_fields(): void
+    public function test_creating_a_tenant_in_admin_copies_its_business_data_into_the_tenant_row(): void
     {
         $this->actingAs(AdminUser::factory()->create(), 'admin');
 
         $this->post(route('admin.tenants.store'), [
             'name' => 'Alcaldía Nueva',
             'domains' => [['domain' => 'nueva-settings']],
-            'entity' => 'Nombre legal que Admin ya no edita',
-            'bank_account' => '999',
-            'department' => 'Meta',
+            ...self::BUSINESS_DATA,
         ])->assertRedirect(route('admin.tenants.index'));
 
         $tenant = Tenant::where('name', 'Alcaldía Nueva')->firstOrFail();
@@ -71,26 +85,58 @@ class TenantEntitySettingsTest extends TestCase
 
         $settings = $tenant->run(fn () => EntitySetting::sole());
 
-        $this->assertSame('Alcaldía Nueva', $settings->entity);
-        $this->assertNull($settings->bank_account);
-        $this->assertNull($settings->department);
-        $this->assertNull(Tenant::find($tenant->id)->bank_account);
+        foreach (self::BUSINESS_DATA as $column => $value) {
+            $this->assertSame($value, $settings->{$column}, $column);
+            $this->assertSame($value, $tenant->{$column}, $column);
+        }
     }
 
-    public function test_updating_a_tenant_in_admin_leaves_the_entity_settings_alone(): void
+    public function test_updating_a_tenant_in_admin_copies_its_business_data_into_the_tenant_row(): void
     {
         $this->actingAs(AdminUser::factory()->create(), 'admin');
         $tenant = $this->makeTenant();
-        $tenant->run(fn () => EntitySetting::current()->update(['bank_account' => '12345']));
 
         $this->put(route('admin.tenants.update', $tenant), [
             'name' => 'Nombre nuevo',
             'domains' => [],
-            'bank_account' => '999',
+            ...self::BUSINESS_DATA,
+            'slogan' => 'Nuevo lema',
         ])->assertRedirect(route('admin.tenants.index'));
 
+        $this->assertSame('Nuevo lema', Tenant::find($tenant->id)->slogan);
+        $this->assertSame('Nuevo lema', $tenant->run(fn () => EntitySetting::stored()->slogan));
+    }
+
+    public function test_admin_leaves_the_business_data_alone_once_tenant_settings_is_on(): void
+    {
+        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $tenant = $this->makeTenant();
+        TenantFeature::TenantSettings->activate($tenant);
+        $tenant->run(fn () => EntitySetting::write(['slogan' => 'Desde Office']));
+
+        $this->put(route('admin.tenants.update', $tenant), [
+            'name' => 'Nombre nuevo',
+            'domains' => [],
+            'slogan' => 'Desde Admin',
+        ])->assertRedirect(route('admin.tenants.index'))->assertSessionHasNoErrors();
+
         $this->assertSame('Nombre nuevo', Tenant::find($tenant->id)->name);
-        $this->assertSame('12345', $tenant->run(fn () => EntitySetting::current()->bank_account));
+        $this->assertSame('Desde Office', $tenant->run(fn () => EntitySetting::stored()->slogan));
+        $this->assertSame('Desde Office', Tenant::find($tenant->id)->slogan);
+    }
+
+    public function test_the_edit_page_says_whether_it_edits_the_business_data(): void
+    {
+        $this->actingAs(AdminUser::factory()->create(), 'admin');
+        $tenant = $this->makeTenant();
+
+        $this->get(route('admin.tenants.edit', $tenant))
+            ->assertInertia(fn ($page) => $page->where('managesEntitySettings', true));
+
+        TenantFeature::TenantSettings->activate($tenant);
+
+        $this->get(route('admin.tenants.edit', $tenant))
+            ->assertInertia(fn ($page) => $page->where('managesEntitySettings', false));
     }
 
     public function test_the_tenant_list_searches_by_name_and_domain(): void

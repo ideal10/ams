@@ -92,6 +92,13 @@ class ProvisionTenantEntityTest extends TestCase
 
         $this->post(route('admin.tenants.store'), [
             'name' => 'Alcaldía Nueva',
+            'entity' => 'Municipio',
+            'department' => 'Meta',
+            'identification_number' => '800000000-1',
+            'slogan' => 'Slogan',
+            'address' => 'Calle 1',
+            'email' => 'tenant@example.test',
+            'website' => 'https://example.test',
             'domains' => [['domain' => 'nueva']],
         ])->assertRedirect(route('admin.tenants.index'));
 

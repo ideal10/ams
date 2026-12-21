@@ -9,6 +9,15 @@ import tenantsRoutes from '@/routes/admin/tenants';
 
 const form = useForm<Tenant>({
     name: '',
+    entity: '',
+    department: '',
+    identification_number: '',
+    slogan: '',
+    address: '',
+    email: '',
+    website: '',
+    phone_number: '',
+    bank_account: '',
     domains: [{ domain: '' }],
 });
 </script>
