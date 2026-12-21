@@ -12,6 +12,11 @@ use App\Models\Entity;
 use App\Models\EntityLevel;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
+use App\Models\IdentityAccount;
+use App\Models\IdentityMembership;
+use App\Models\OAuthAccessToken;
+use App\Models\OAuthAuthorizationCode;
+use App\Models\OAuthClient;
 use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
@@ -204,6 +209,8 @@ class AppServiceProvider extends ServiceProvider
             'help_article' => HelpArticle::class,
             'help_module' => HelpModule::class,
             'ica_payment' => IcaPayment::class,
+            'identity_account' => IdentityAccount::class,
+            'identity_membership' => IdentityMembership::class,
             'incentive_discount' => IncentiveDiscount::class,
             'interest_discount' => InterestDiscount::class,
             'interest_rate' => InterestRate::class,
@@ -211,6 +218,9 @@ class AppServiceProvider extends ServiceProvider
             'invoice' => Invoice::class,
             'ledger_event' => LedgerEvent::class,
             'mass_account_statement_generation' => MassAccountStatementGeneration::class,
+            'oauth_access_token' => OAuthAccessToken::class,
+            'oauth_authorization_code' => OAuthAuthorizationCode::class,
+            'oauth_client' => OAuthClient::class,
             'office_user' => OfficeUser::class,
             'payment_receipt' => PaymentReceipt::class,
             'payroll_sheet' => PayrollSheet::class,

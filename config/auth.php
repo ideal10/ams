@@ -1,9 +1,10 @@
 <?php
 
+use App\Counter\Models\CounterUser;
 use App\Models\AdminUser;
 use App\Models\FinancieroServicePrincipal;
+use App\Models\IdentityAccount;
 use App\Office\Models\OfficeUser;
-use App\Counter\Models\CounterUser;
 
 return [
 
@@ -56,6 +57,12 @@ return [
             'provider' => 'counter_users',
         ],
 
+        // Central accounts signing in on the OpenID Connect issuer (config/identity.php).
+        'identity' => [
+            'driver' => 'session',
+            'provider' => 'identity_accounts',
+        ],
+
         'financiero_service' => [
             'driver' => 'financiero_sanctum',
             'provider' => 'financiero_service_principals',
@@ -93,6 +100,11 @@ return [
         'counter_users' => [
             'driver' => 'eloquent',
             'model' => CounterUser::class,
+        ],
+
+        'identity_accounts' => [
+            'driver' => 'eloquent',
+            'model' => IdentityAccount::class,
         ],
 
         'financiero_service_principals' => [
