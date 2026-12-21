@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\EntityLevel;
@@ -40,7 +41,10 @@ use Spatie\Permission\PermissionRegistrar;
  * - `permission`: the section's key in the roles matrix, with the `actions`
  *   it offers (view, create, update and delete by default); an item with
  *   `superAdmin` => true is for the Super admin only and stays out of the
- *   matrix.
+ *   matrix;
+ * - `available` (instead of `permission`): closure deciding who may open the
+ *   item, for a section gated by configuration rather than by role (the
+ *   command runner); it stays out of the matrix.
  */
 class AdminNavigation
 {
@@ -89,6 +93,8 @@ class AdminNavigation
                     ['label' => __('Roles'), 'icon' => 'key', 'index' => 'admin.roles.index', 'pattern' => 'admin.roles.*', 'model' => app(PermissionRegistrar::class)->getRoleClass(), 'recent' => false, 'permission' => 'roles'],
                     ['label' => __('Auditoría'), 'icon' => 'clipboard', 'index' => 'admin.audit-logs.index', 'pattern' => 'admin.audit-logs.*', 'model' => Activity::class, 'recent' => false, 'permission' => 'audit-logs', 'actions' => ['view']],
                     ['label' => __('Monitoreo'), 'icon' => 'chart-bar', 'index' => 'pulse', 'pattern' => ['pulse', 'telescope'], 'external' => true, 'permission' => 'monitoring', 'actions' => ['view']],
+                    // Off unless ADMIN_COMMAND_RUNNER_ENABLED, and limited to ADMIN_COMMAND_RUNNER_USERS (config/admin.php).
+                    ['label' => __('Ejecutar comandos'), 'icon' => 'command-line', 'index' => 'admin.command-runs.index', 'pattern' => 'admin.command-runs.*', 'available' => fn (AdminUser $user): bool => EnsureCommandRunnerIsAvailable::allows($user)],
                 ],
             ],
         ];
@@ -117,6 +123,10 @@ class AdminNavigation
     {
         if ($user === null) {
             return false;
+        }
+
+        if (($item['available'] ?? null) instanceof Closure) {
+            return ($item['available'])($user);
         }
 
         return ($item['superAdmin'] ?? false)

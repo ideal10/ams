@@ -37,7 +37,15 @@ class AdminCommandRunTest extends TestCase
     public function test_the_runner_is_on_by_default_for_every_admin_user(): void
     {
         $this->get(route('admin.command-runs.index'))->assertOk();
-        $this->get(route('admin.entities.index'))->assertInertia(fn ($page) => $page->where('commandRunnerAvailable', true));
+        $this->get(route('admin.dashboard'))->assertInertia(fn ($page) => $page->where('adminNav.groups', fn ($groups): bool => $this->navLinksTo($groups, route('admin.command-runs.index'))));
+    }
+
+    /**
+     * @param  iterable<array{items: list<array{href: string}>}>  $groups
+     */
+    private function navLinksTo(iterable $groups, string $href): bool
+    {
+        return collect($groups)->pluck('items')->flatten(1)->contains('href', $href);
     }
 
     public function test_the_runner_is_limited_to_the_listed_users(): void
@@ -45,6 +53,7 @@ class AdminCommandRunTest extends TestCase
         config(['admin.command_runner.users' => ['someone-else']]);
 
         $this->get(route('admin.command-runs.index'))->assertNotFound();
+        $this->get(route('admin.dashboard'))->assertInertia(fn ($page) => $page->where('adminNav.groups', fn ($groups): bool => ! $this->navLinksTo($groups, route('admin.command-runs.index'))));
 
         config(['admin.command_runner.users' => ['someone-else', 'operator']]);
 
@@ -66,7 +75,7 @@ class AdminCommandRunTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('command-runs/Index', false)
-                ->where('commandRunnerAvailable', true)
+                ->where('adminNav.groups', fn ($groups): bool => $this->navLinksTo($groups, route('admin.command-runs.index')))
                 ->has('runs.data', 1)
                 ->where('runs.data.0.summary', 'artisan about')
                 ->where('commands', fn ($commands) => collect($commands)->contains('name', 'tenants:feature')

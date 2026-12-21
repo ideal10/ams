@@ -60,6 +60,4 @@ export interface AdminPageProps extends SharedPageProps {
     /** The sidebar; null on the guest pages. */
     adminNav: AdminNav | null;
     temporaryPassword: TemporaryPasswordFlash | null;
-    /** The command runner is enabled and this user may use it (EnsureCommandRunnerIsAvailable). */
-    commandRunnerAvailable: boolean;
 }

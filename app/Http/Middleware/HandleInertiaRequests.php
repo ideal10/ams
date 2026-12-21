@@ -50,7 +50,6 @@ class HandleInertiaRequests extends Middleware
             'adminNav' => fn (): ?array => $request->user('admin') ? $this->adminNav($request, $request->user('admin')) : null,
             // Shown once after creating a user or generating their temporary password.
             'temporaryPassword' => fn () => $request->session()->get('admin.temporaryPassword'),
-            'commandRunnerAvailable' => fn (): bool => EnsureCommandRunnerIsAvailable::allows($request->user('admin')),
         ]);
     }
 
