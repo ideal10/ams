@@ -32,6 +32,9 @@ class DocumentLedgerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);
         PropertyOwnerFactory::new()->create(['property_id' => $property->id, 'fiscal_year' => 2024, 'is_main' => true, 'identification_number' => '800200']);
         $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);

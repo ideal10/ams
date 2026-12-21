@@ -67,7 +67,7 @@ class FinancieroElectronicPaymentVoucher
 
         return self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher', [
             ...$this->buildPayload($payment, $payable),
-            'booking_cycle' => $bookingCycle,
+            ...FinancieroApiClient::mainLineFields(['booking_cycle' => $bookingCycle]),
         ]));
     }
 

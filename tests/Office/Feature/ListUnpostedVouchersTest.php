@@ -3,14 +3,22 @@
 namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
 
 class ListUnpostedVouchersTest extends TenantTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+    }
+
     private function succeededInvoicePayment(): ElectronicPayment
     {
         $invoice = Invoice::create([

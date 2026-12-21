@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Financiero;
 
+use App\Enums\TenantFeature;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -66,5 +67,22 @@ class FinancieroApiClient
     public function get(string $path, array $query = []): array
     {
         return $this->http()->get($path, $query)->throw()->json();
+    }
+
+    /**
+     * Fields only Financiero's `main` line reads (the booking cycle, the staff
+     * document), sent only when the tenant's Financiero is on that line
+     * (`TenantFeature::FinancieroMainLine`). Null values are left out.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    public static function mainLineFields(array $fields): array
+    {
+        if (! TenantFeature::FinancieroMainLine->active()) {
+            return [];
+        }
+
+        return array_filter($fields, fn (mixed $value): bool => $value !== null && $value !== '');
     }
 }

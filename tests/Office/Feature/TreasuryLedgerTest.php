@@ -40,6 +40,9 @@ class TreasuryLedgerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->ledger = app(TreasuryLedger::class);
         $this->account = TaxpayerAccountFactory::new()->create();
         $this->source = Agreement::create(['consecutive' => 1, 'total_amount' => 150, 'years' => [2024], 'agreed_at' => now()]);

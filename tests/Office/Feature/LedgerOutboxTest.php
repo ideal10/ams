@@ -43,6 +43,9 @@ class LedgerOutboxTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         Http::fake(['*' => Http::response(['ok' => true])]);
 
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);

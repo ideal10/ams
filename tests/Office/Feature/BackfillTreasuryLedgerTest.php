@@ -34,6 +34,9 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
         Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);

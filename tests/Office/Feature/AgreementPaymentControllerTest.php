@@ -39,6 +39,9 @@ class AgreementPaymentControllerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         Http::fake();
 
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);

@@ -28,6 +28,9 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
         $property = PropertyFactory::new()->create(['cadastral_code' => '01-02-03']);

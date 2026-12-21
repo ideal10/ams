@@ -2,10 +2,8 @@
 
 namespace Tests\Office\Unit;
 
-use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
-use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
+use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -13,6 +11,8 @@ use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Http\Client\RequestException;
@@ -21,6 +21,14 @@ use Tests\TenantTestCase;
 
 class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+    }
+
     public function test_posts_a_self_contained_payload_for_the_invoice(): void
     {
         Http::fake(['*' => Http::response(['ok' => true])]);

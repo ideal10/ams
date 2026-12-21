@@ -24,11 +24,11 @@ class FinancieroAgreementPaymentVoucher
      *
      * @throws RequestException
      */
-    public function post(AgreementPayment $payment, string $userDocument): array
+    public function post(AgreementPayment $payment, ?string $userDocument = null): array
     {
         return app(FinancieroApiClient::class)->post('/agreement-payment-voucher', [
             ...$this->buildPayload($payment),
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
         ]);
     }
 
@@ -38,11 +38,11 @@ class FinancieroAgreementPaymentVoucher
      *
      * @throws RequestException
      */
-    public function reverse(AgreementPayment $payment, string $userDocument): array
+    public function reverse(AgreementPayment $payment, ?string $userDocument = null): array
     {
         return app(FinancieroApiClient::class)->post('/agreement-payment-voucher-reversal', [
             'payment_consecutive' => $payment->consecutive,
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
         ]);
     }
 

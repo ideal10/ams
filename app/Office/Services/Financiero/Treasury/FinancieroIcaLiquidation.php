@@ -59,7 +59,7 @@ class FinancieroIcaLiquidation
             'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
             'debit_account' => EntitySetting::current()->bank_account,
             'debit_account' => tenant()->bank_account,
-            'booking_cycle' => $bookingCycle,
+            ...FinancieroApiClient::mainLineFields(['booking_cycle' => $bookingCycle]),
         ]);
     }
 }

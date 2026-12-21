@@ -12,6 +12,14 @@ use Tests\TenantTestCase;
 
 class DashboardTest extends TenantTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+    }
+
     public function test_dashboard_shows_the_modules_the_user_can_open(): void
     {
         $this->actingAs(OfficeUser::factory()->withRole(RoleName::BillingClerk)->create(), 'office')

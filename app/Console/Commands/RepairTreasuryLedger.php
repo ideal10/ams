@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\TenantFeature;
 use App\Models\Tenant;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
@@ -31,6 +32,12 @@ class RepairTreasuryLedger extends Command
         $incomplete = false;
 
         foreach ($tenants as $tenant) {
+            if (! TenantFeature::TreasuryLedger->active($tenant)) {
+                $this->line("{$tenant->id}: skipped, ".TenantFeature::TreasuryLedger->value.' is off');
+
+                continue;
+            }
+
             try {
                 tenancy()->initialize($tenant);
 

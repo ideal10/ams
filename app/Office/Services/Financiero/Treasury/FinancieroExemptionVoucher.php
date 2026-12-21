@@ -23,7 +23,7 @@ class FinancieroExemptionVoucher
      *
      * @throws RequestException
      */
-    public function post(Exemption $exemption, string $userDocument): array
+    public function post(Exemption $exemption, ?string $userDocument = null): array
     {
         $property = $exemption->property;
         $amount = $exemption->amount ?? MoneyFactory::zero();
@@ -32,7 +32,7 @@ class FinancieroExemptionVoucher
             'kind' => $exemption->kind->value,
             'voucher_type' => $exemption->kind->voucherType(),
             'exemption_consecutive' => $exemption->consecutive,
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
             'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first()?->identification_number,
             'date' => $exemption->created_at->format('Y-m-d'),
@@ -52,12 +52,12 @@ class FinancieroExemptionVoucher
      *
      * @throws RequestException
      */
-    public function reverse(Exemption $exemption, string $userDocument): array
+    public function reverse(Exemption $exemption, ?string $userDocument = null): array
     {
         return app(FinancieroApiClient::class)->post('/exemption-voucher-reversal', [
             'kind' => $exemption->kind->value,
             'exemption_consecutive' => $exemption->consecutive,
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
         ]);
     }
 }

@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\TenantFeature;
 use App\Office\Http\Controllers\ModuleIndexController;
 use App\Office\Http\Controllers\Treasury;
 use App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Office\Http\Middleware\EnsurePersuasiveInvoiceGenerationMode;
+use App\Office\Http\Middleware\EnsureTenantFeature;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -93,19 +95,23 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('agreement_installment_payments', [PropertyTax\AgreementInstallmentPaymentController::class, 'index'])
             ->name('agreement_installment_payments.index');
 
-        Route::get('financiero_postings', [Treasury\FinancieroPostingController::class, 'index'])
-            ->name('financiero_postings.index');
-        Route::get('financiero_postings/{financiero_posting}', [Treasury\FinancieroPostingController::class, 'show'])
-            ->name('financiero_postings.show');
-        Route::post('financiero_postings/{financiero_posting}/retry', [Treasury\FinancieroPostingController::class, 'retry'])
-            ->name('financiero_postings.retry');
-        Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
-            ->name('financiero_postings.resolve');
+        Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::FinancieroPostingLog->value)->group(function () {
+            Route::get('financiero_postings', [Treasury\FinancieroPostingController::class, 'index'])
+                ->name('financiero_postings.index');
+            Route::get('financiero_postings/{financiero_posting}', [Treasury\FinancieroPostingController::class, 'show'])
+                ->name('financiero_postings.show');
+            Route::post('financiero_postings/{financiero_posting}/retry', [Treasury\FinancieroPostingController::class, 'retry'])
+                ->name('financiero_postings.retry');
+            Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
+                ->name('financiero_postings.resolve');
+        });
 
-        Route::get('taxpayer_accounts', [Treasury\TaxpayerAccountController::class, 'index'])
-            ->name('taxpayer_accounts.index');
-        Route::get('taxpayer_accounts/{taxpayer_account}', [Treasury\TaxpayerAccountController::class, 'show'])
-            ->name('taxpayer_accounts.show');
+        Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::TreasuryLedger->value)->group(function () {
+            Route::get('taxpayer_accounts', [Treasury\TaxpayerAccountController::class, 'index'])
+                ->name('taxpayer_accounts.index');
+            Route::get('taxpayer_accounts/{taxpayer_account}', [Treasury\TaxpayerAccountController::class, 'show'])
+                ->name('taxpayer_accounts.show');
+        });
 
         Route::resource('authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
             ->withTrashed()

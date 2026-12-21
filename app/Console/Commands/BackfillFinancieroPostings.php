@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\TenantFeature;
 use App\Models\Tenant;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
@@ -56,6 +57,12 @@ class BackfillFinancieroPostings extends Command
         $failed = 0;
 
         foreach ($tenants as $tenant) {
+            if (! TenantFeature::FinancieroPostingLog->active($tenant)) {
+                $this->line("{$tenant->id}: skipped, ".TenantFeature::FinancieroPostingLog->value.' is off');
+
+                continue;
+            }
+
             try {
                 tenancy()->initialize($tenant);
 

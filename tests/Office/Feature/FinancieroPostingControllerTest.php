@@ -30,6 +30,9 @@ class FinancieroPostingControllerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         Http::fake(fn () => $this->financieroUnreachable
             ? Http::response(null, 500)

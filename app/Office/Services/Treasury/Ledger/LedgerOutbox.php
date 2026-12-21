@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Treasury\Ledger;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
@@ -41,7 +42,8 @@ class LedgerOutbox
 
     /**
      * Saves what the ledger must record, and records it after the current
-     * transaction commits.
+     * transaction commits. Records nothing while the tenant has the ledger
+     * off (`TenantFeature::TreasuryLedger`).
      *
      * @param  FinancieroPosting|null  $posting  linked to the ledger transaction once it exists
      * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation
@@ -53,7 +55,11 @@ class LedgerOutbox
         ?string $createdBy = null,
         ?FinancieroPosting $posting = null,
         ?array $allocation = null,
-    ): LedgerEvent {
+    ): ?LedgerEvent {
+        if (! TenantFeature::TreasuryLedger->active()) {
+            return null;
+        }
+
         $event = LedgerEvent::query()->create([
             'stream' => self::stream($source),
             'kind' => $kind,

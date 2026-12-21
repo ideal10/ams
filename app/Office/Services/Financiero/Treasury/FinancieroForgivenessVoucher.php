@@ -22,14 +22,14 @@ class FinancieroForgivenessVoucher
      *
      * @throws RequestException
      */
-    public function post(Forgiveness $forgiveness, string $userDocument): array
+    public function post(Forgiveness $forgiveness, ?string $userDocument = null): array
     {
         $property = $forgiveness->property;
         $amount = $forgiveness->amount ?? MoneyFactory::zero();
 
         return app(FinancieroApiClient::class)->post('/forgiveness-vouchers', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
             'cadastral_code' => $property?->cadastral_code,
             'owner_identification' => $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first()?->identification_number,
             'date' => $forgiveness->created_at->format('Y-m-d'),
@@ -49,11 +49,11 @@ class FinancieroForgivenessVoucher
      *
      * @throws RequestException
      */
-    public function reverse(Forgiveness $forgiveness, string $userDocument): array
+    public function reverse(Forgiveness $forgiveness, ?string $userDocument = null): array
     {
         return app(FinancieroApiClient::class)->post('/forgiveness-voucher-reversal', [
             'forgiveness_consecutive' => $forgiveness->consecutive,
-            'user_document' => $userDocument,
+            ...FinancieroApiClient::mainLineFields(['user_document' => $userDocument]),
         ]);
     }
 }

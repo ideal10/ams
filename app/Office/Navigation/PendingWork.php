@@ -2,6 +2,7 @@
 
 namespace App\Office\Navigation;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\PropertyMutationStatus;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
@@ -43,6 +44,10 @@ class PendingWork
                 continue;
             }
 
+            if (isset($definition['feature']) && ! $definition['feature']->active()) {
+                continue;
+            }
+
             if (! $this->navigation->canReach($user, $definition['route'])) {
                 continue;
             }
@@ -60,7 +65,7 @@ class PendingWork
     }
 
     /**
-     * @return list<array{key: string, module: string, route: string, query: array<string, string>, count: Closure(): int}>
+     * @return list<array{key: string, module: string, route: string, query: array<string, string>, count: Closure(): int, feature?: TenantFeature}>
      */
     private function definitions(): array
     {
@@ -102,6 +107,7 @@ class PendingWork
                 'key' => 'financiero_postings_needing_attention',
                 'module' => 'treasury',
                 'route' => $treasury.'financiero_postings.index',
+                'feature' => TenantFeature::FinancieroPostingLog,
                 'query' => ['attention' => '1'],
                 'count' => fn (): int => FinancieroPosting::query()->needingAttention()->count(),
             ],
@@ -109,6 +115,7 @@ class PendingWork
                 'key' => 'unrecorded_ledger_events',
                 'module' => 'treasury',
                 'route' => $treasury.'taxpayer_accounts.index',
+                'feature' => TenantFeature::TreasuryLedger,
                 'query' => [],
                 'count' => fn (): int => LedgerEvent::query()->overdue()->count(),
             ],

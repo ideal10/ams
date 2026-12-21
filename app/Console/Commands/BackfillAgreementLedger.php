@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\TenantFeature;
 use App\Models\Tenant;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
@@ -35,6 +36,12 @@ class BackfillAgreementLedger extends Command
         $failed = 0;
 
         foreach ($tenants as $tenant) {
+            if (! TenantFeature::TreasuryLedger->active($tenant)) {
+                $this->line("{$tenant->id}: skipped, ".TenantFeature::TreasuryLedger->value.' is off');
+
+                continue;
+            }
+
             try {
                 tenancy()->initialize($tenant);
 

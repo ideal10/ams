@@ -2,14 +2,23 @@
 
 namespace App\Office\Services\Treasury\Financiero;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
+use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Jobs\Treasury\PostSettlementVoucher;
+use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Writes the Financiero posting log. Called inside the transaction that
@@ -24,15 +33,34 @@ use Illuminate\Support\Facades\DB;
  * posting, while a voucher after a reversal (a restored settlement, a payment
  * that succeeds again) gets a new one. `FinancieroPostingOrder` keeps them in
  * order on their way out.
+ *
+ * While the tenant has the posting log off (`TenantFeature::FinancieroPostingLog`)
+ * nothing is written: bookings go out through the per-document jobs, as they
+ * did before the log, and the methods return null. While its Financiero is not
+ * on the `main` line (`TenantFeature::FinancieroMainLine`), the bookings that
+ * line alone can take (reversing an electronic payment, booking one again after
+ * that) are left to staff as manual bookings.
  */
 class FinancieroPostingRecorder
 {
     /**
      * A booking AMS sends: queued, then sent by `ProcessFinancieroPosting`.
      */
-    public function queue(Model $postable, FinancieroPostingOperation $operation, ?Transaction $transaction = null): FinancieroPosting
+    public function queue(Model $postable, FinancieroPostingOperation $operation, ?Transaction $transaction = null): ?FinancieroPosting
     {
-        $posting = $this->firstOrCreate($postable, $operation, $this->nextCycle($postable, $operation), [
+        if (! TenantFeature::FinancieroPostingLog->active()) {
+            $this->dispatchLegacyJob($postable, $operation);
+
+            return null;
+        }
+
+        $cycle = $this->nextCycle($postable, $operation);
+
+        if ($this->needsMainLine($postable, $operation, $cycle)) {
+            return $this->manual($postable, $operation->value.':'.$cycle, ['booking_cycle' => $cycle], $transaction);
+        }
+
+        $posting = $this->firstOrCreate($postable, $operation, $cycle, [
             'status' => FinancieroPostingStatus::PENDING,
             'transaction_id' => $transaction?->id,
         ]);
@@ -61,6 +89,14 @@ class FinancieroPostingRecorder
      */
     public function withdraw(Model $postable, bool $bookedBeforeLog = false): ?FinancieroPosting
     {
+        if (! TenantFeature::FinancieroPostingLog->active()) {
+            if ($bookedBeforeLog) {
+                $this->dispatchLegacyJob($postable, FinancieroPostingOperation::VOUCHER_REVERSAL);
+            }
+
+            return null;
+        }
+
         return DB::transaction(function () use ($postable, $bookedBeforeLog): ?FinancieroPosting {
             $voucher = $this->latest($postable, FinancieroPostingOperation::VOUCHER);
 
@@ -93,7 +129,7 @@ class FinancieroPostingRecorder
      * know the job was still to run; such a posting has no attempts on record,
      * and is sent whatever status it was given.
      */
-    public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): FinancieroPosting
+    public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): ?FinancieroPosting
     {
         $rebuilt = DB::transaction(function () use ($postable, $operation): ?FinancieroPosting {
             $posting = $this->latest($postable, $operation);
@@ -124,8 +160,12 @@ class FinancieroPostingRecorder
      *
      * @param  array<string, mixed>  $reference
      */
-    public function external(Model $postable, array $reference, ?Transaction $transaction = null): FinancieroPosting
+    public function external(Model $postable, array $reference, ?Transaction $transaction = null): ?FinancieroPosting
     {
+        if (! TenantFeature::FinancieroPostingLog->active()) {
+            return null;
+        }
+
         return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER, $this->nextCycle($postable, FinancieroPostingOperation::VOUCHER), [
             'status' => FinancieroPostingStatus::EXTERNAL,
             'transaction_id' => $transaction?->id,
@@ -140,8 +180,12 @@ class FinancieroPostingRecorder
      * @param  string  $purpose  what must be booked, e.g. `booking`; part of the key
      * @param  array<string, mixed>  $reference  what staff need to find it in Financiero
      */
-    public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): FinancieroPosting
+    public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): ?FinancieroPosting
     {
+        if (! TenantFeature::FinancieroPostingLog->active()) {
+            return null;
+        }
+
         $key = sprintf('%s:%s:%s:%s', $postable->getMorphClass(), $postable->getKey(), FinancieroPostingOperation::MANUAL_BOOKING->value, $purpose);
 
         return $this->firstOrCreate($postable, FinancieroPostingOperation::MANUAL_BOOKING, 0, [
@@ -174,6 +218,38 @@ class FinancieroPostingRecorder
             ->orderByDesc('booking_cycle')
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Whether the booking needs a Financiero on its `main` line, which the
+     * tenant's is not: an electronic payment's reversal, or its voucher again
+     * after one (Financiero `master` would answer it as already booked).
+     */
+    private function needsMainLine(Model $postable, FinancieroPostingOperation $operation, int $cycle): bool
+    {
+        return $postable instanceof ElectronicPayment
+            && ($operation === FinancieroPostingOperation::VOUCHER_REVERSAL || $cycle > 0)
+            && ! TenantFeature::FinancieroMainLine->active();
+    }
+
+    /**
+     * Books the way AMS did before the posting log: one job per document,
+     * with its outcome kept on the document's own columns. An electronic
+     * payment's reversal had no job; it is only logged, as it was then.
+     */
+    private function dispatchLegacyJob(Model $postable, FinancieroPostingOperation $operation): void
+    {
+        $reversal = $operation === FinancieroPostingOperation::VOUCHER_REVERSAL;
+
+        match (true) {
+            $postable instanceof ElectronicPayment && $reversal => Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher is not reversed.', [
+                'electronic_payment_id' => $postable->id,
+            ]),
+            $postable instanceof ElectronicPayment => PostElectronicPaymentVoucher::dispatch($postable)->afterCommit(),
+            $postable instanceof AgreementPayment => PostAgreementPaymentVoucher::dispatch($postable, reversal: $reversal)->afterCommit(),
+            $postable instanceof Forgiveness, $postable instanceof Exemption => PostSettlementVoucher::dispatch($postable, reversal: $reversal)->afterCommit(),
+            default => null,
+        };
     }
 
     /**

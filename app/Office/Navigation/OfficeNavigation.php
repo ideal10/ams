@@ -57,9 +57,15 @@ class OfficeNavigation
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
-                NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
+                ...(self::featureActive(TenantFeature::FinancieroPostingLog) || self::featureActive(TenantFeature::TreasuryLedger) ? [
+                    NavigationItem::divider(),
+                ] : []),
+                ...(self::featureActive(TenantFeature::FinancieroPostingLog) ? [
+                    NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
+                ] : []),
+                ...(self::featureActive(TenantFeature::TreasuryLedger) ? [
+                    NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
+                ] : []),
             ]),
 
             // What is not of one tax only.
@@ -100,6 +106,15 @@ class OfficeNavigation
                 ]),
             ] : []),
         ]);
+    }
+
+    /**
+     * Whether the tenant turned the feature on (Pennant caches it for the
+     * request). Outside a tenant there is nothing to read, so the link stays.
+     */
+    private static function featureActive(TenantFeature $feature): bool
+    {
+        return ! tenancy()->initialized || $feature->active();
     }
 
     /**
@@ -147,14 +162,5 @@ class OfficeNavigation
                 NavigationItem::link('activity_log', 'office.audit.activity_log.index'),
             ],
         );
-    }
-
-    /**
-     * Whether the tenant turned the feature on (Pennant caches it for the
-     * request). Outside a tenant there is nothing to read, so the link stays.
-     */
-    private static function featureActive(TenantFeature $feature): bool
-    {
-        return ! tenancy()->initialized || $feature->active();
     }
 }

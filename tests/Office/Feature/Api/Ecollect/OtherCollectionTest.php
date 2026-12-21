@@ -3,17 +3,17 @@
 namespace Tests\Office\Feature\Api\Ecollect;
 
 use App\Models\ElectronicPaymentSetting;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use App\Office\Enums\Treasury\FinancieroPostingStatus;
-use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use Tests\TenantTestCase;
 
 /**
@@ -29,6 +29,9 @@ class OtherCollectionTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
 
         Queue::fake();
     }

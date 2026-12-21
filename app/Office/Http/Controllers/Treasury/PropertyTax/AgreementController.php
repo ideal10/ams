@@ -2,6 +2,7 @@
 
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
+use App\Enums\TenantFeature;
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exports\Treasury\AgreementReportExport;
@@ -142,14 +143,15 @@ class AgreementController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'agreement' => $agreement,
-            'progress' => array_map(fn (array $row): array => [
+            // Null while the tenant has the ledger off: the page then leaves the progress card out.
+            'progress' => ! TenantFeature::TreasuryLedger->active() ? null : array_map(fn (array $row): array => [
                 'fiscal_year' => $row['fiscal_year'],
                 'concept' => $row['concept']->label(),
                 'charged' => MoneyFactory::toDecimalString($row['charged']),
                 'paid' => MoneyFactory::toDecimalString($row['paid']),
                 'outstanding' => MoneyFactory::toDecimalString($row['outstanding']),
             ], app(AgreementLedger::class)->progress($agreement)),
-            'postings' => $this->latestPostings($agreement),
+            'postings' => TenantFeature::FinancieroPostingLog->active() ? $this->latestPostings($agreement) : [],
         ]);
     }
 

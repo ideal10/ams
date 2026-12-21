@@ -31,6 +31,9 @@ class AgreementControllerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
 

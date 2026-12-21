@@ -24,6 +24,9 @@ class PaymentReceiptControllerTest extends TenantTestCase
     {
         parent::setUp();
 
+        // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
+        $this->enableTenantFeatures();
+
         $this->setUpPrincipal();
     }
 
