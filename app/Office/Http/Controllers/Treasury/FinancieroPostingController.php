@@ -140,7 +140,7 @@ class FinancieroPostingController extends Controller
         });
 
         if (! $retried) {
-            return back()->withErrors(['error' => 'Solo se puede reintentar una contabilización fallida o detenida.']);
+            return back()->with('office.error', 'Solo se puede reintentar una contabilización fallida o detenida.');
         }
 
         ProcessFinancieroPosting::dispatch($financieroPosting->fresh(), $request->user('office')->id);
@@ -176,7 +176,7 @@ class FinancieroPostingController extends Controller
         });
 
         if (! $resolved) {
-            return back()->withErrors(['error' => 'Solo se puede marcar como registrada una contabilización que requiere registro manual.']);
+            return back()->with('office.error', 'Solo se puede marcar como registrada una contabilización que requiere registro manual.');
         }
 
         return back()->with('office.success', 'Contabilización marcada como registrada en Financiero.');

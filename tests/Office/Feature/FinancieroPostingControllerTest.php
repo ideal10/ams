@@ -147,7 +147,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.financiero_postings.retry', $posting))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         Queue::assertNotPushed(ProcessFinancieroPosting::class);
     }
@@ -195,7 +195,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.financiero_postings.resolve', $posting))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('office.error');
 
         $this->assertSame(FinancieroPostingStatus::FAILED, $posting->fresh()->status);
     }
