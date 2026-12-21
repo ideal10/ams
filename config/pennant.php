@@ -36,7 +36,7 @@ return [
 
         'database' => [
             'driver' => 'database',
-            // Entity-scoped flags live centrally, also while a tenant is initialized.
+            // Tenant- and entity-scoped flags live centrally, also while a tenant is initialized.
             'connection' => env('DB_CONNECTION', 'mysql'),
             'table' => 'features',
         ],

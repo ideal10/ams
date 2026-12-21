@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Counter\Models\CounterUser;
 use App\Enums\OfficeModule;
+use App\Enums\TenantFeature;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Models\AdminUser;
 use App\Models\ElectronicPaymentSetting;
@@ -90,6 +91,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventSilentlyDiscardingAttributes(app()->isLocal() || app()->runningUnitTests());
+
+        TenantFeature::define();
 
         Relation::enforceMorphMap(self::morphMap());
 

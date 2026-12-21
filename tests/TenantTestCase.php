@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Enums\TenantFeature;
 use App\Jobs\DeleteTenantStorage;
 use App\Models\Tenant;
 use Database\Factories\EntityFactory;
@@ -57,6 +58,16 @@ class TenantTestCase extends TestCase
         parent::setUp();
 
         $this->initializeTenancy();
+    }
+
+    /**
+     * Turns features on for the test's tenant; every feature when none is named.
+     */
+    protected function enableTenantFeatures(TenantFeature ...$features): void
+    {
+        foreach ($features === [] ? TenantFeature::cases() : $features as $feature) {
+            $feature->activate($this->tenant);
+        }
     }
 
     protected function tearDown(): void
