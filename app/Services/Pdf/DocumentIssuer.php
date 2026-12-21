@@ -2,12 +2,14 @@
 
 namespace App\Services\Pdf;
 
-use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 
 /**
  * The entity that issues a PDF document: the name, NIT, entity and contact
  * details that the document header and footer print. Mirrors financiero's
- * App\Pdf\Issuer, reading the current tenant instead of `configbasica`.
+ * App\Pdf\Issuer, reading the tenant's name and its entity settings
+ * (EntitySetting::current(), so the tenant-settings flag picks the copy)
+ * instead of `configbasica`.
  */
 final readonly class DocumentIssuer
 {
@@ -25,15 +27,15 @@ final readonly class DocumentIssuer
     {
         $tenant = tenant();
 
-        return $tenant ? self::fromTenant($tenant) : new self('', '');
+        return $tenant ? self::fromSettings((string) $tenant->name, EntitySetting::current()) : new self('', '');
     }
 
-    public static function fromTenant(Tenant $tenant): self
+    public static function fromSettings(string $name, EntitySetting $settings): self
     {
-        $text = fn (string $attribute): string => trim((string) ($tenant->{$attribute} ?? ''));
+        $text = fn (string $attribute): string => trim((string) ($settings->{$attribute} ?? ''));
 
         return new self(
-            $text('name'),
+            trim($name),
             $text('identification_number'),
             $text('entity'),
             $text('address'),

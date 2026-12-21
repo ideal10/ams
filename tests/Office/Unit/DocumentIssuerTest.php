@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Unit;
 
-use App\Models\Tenant;
+use App\Office\Models\EntitySetting;
 use App\Services\Pdf\DocumentDate;
 use App\Services\Pdf\DocumentIssuer;
 use Illuminate\Support\Carbon;
@@ -10,10 +10,9 @@ use Tests\TestCase;
 
 class DocumentIssuerTest extends TestCase
 {
-    public function test_it_reads_the_issuer_from_the_tenant(): void
+    public function test_it_reads_the_issuer_from_the_entity_settings(): void
     {
-        $issuer = DocumentIssuer::fromTenant(new Tenant([
-            'name' => ' Municipio de Prueba ',
+        $issuer = DocumentIssuer::fromSettings(' Municipio de Prueba ', (new EntitySetting)->forceFill([
             'identification_number' => '892000501-4',
             'entity' => 'Secretaría de Hacienda',
             'address' => 'Carrera 6 No. 5-40',
@@ -35,8 +34,7 @@ class DocumentIssuerTest extends TestCase
 
     public function test_contact_lines_skip_empty_details(): void
     {
-        $issuer = DocumentIssuer::fromTenant(new Tenant([
-            'name' => 'Municipio de Prueba',
+        $issuer = DocumentIssuer::fromSettings('Municipio de Prueba', (new EntitySetting)->forceFill([
             'identification_number' => '1',
             'address' => '',
             'phone_number' => null,
