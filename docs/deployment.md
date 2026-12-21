@@ -222,6 +222,19 @@ if real-time features are active:
 | `FINANCIERO_DB_USERNAME` | Financiero DB user |
 | `FINANCIERO_DB_PASSWORD` | Financiero DB password |
 
+### Identity Issuer (SSO, off by default)
+
+AMS can be the one OpenID Connect issuer that signs staff in to Financiero and the other products (`docs/plans/ideal10-oauth-sso.md`). It lands dark: with `IDENTITY_ISSUER_ENABLED` unset no issuer route exists.
+
+| Variable | Notes |
+|---|---|
+| `IDENTITY_ISSUER_ENABLED` | `true` serves the issuer. Default `false` |
+| `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/cuentas` also works). Add the host to `APP_CENTRAL_DOMAINS` |
+| `IDENTITY_ISSUER_PRIVATE_KEY` | RSA private key (PEM, `\n` for line breaks) that signs ID tokens. Without it the key is read from `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (default `storage/app/private/identity/issuer-private.pem`, written by `php artisan identity:keys`) |
+| `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Seconds an authorization code (default 60) and an access/ID token (default 3600) live |
+
+Clients: `php artisan identity:client {entity}` registers the entity's Financiero and prints its `IDENTITY_*` settings; `php artisan identity:link-office-users {entity}` gives the entity's Office users central accounts.
+
 ---
 
 ## Node Types

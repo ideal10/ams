@@ -212,6 +212,19 @@ Requerido si las funcionalidades en tiempo real están activas:
 | `FINANCIERO_DB_USERNAME` | Usuario de la BD de Financiero |
 | `FINANCIERO_DB_PASSWORD` | Contraseña de la BD de Financiero |
 
+### Emisor de identidad (SSO, apagado por defecto)
+
+AMS puede ser el único emisor OpenID Connect que inicia la sesión del personal en Financiero y los demás productos (`docs/plans/ideal10-oauth-sso.md`). Llega apagado: sin `IDENTITY_ISSUER_ENABLED` no existe ninguna ruta del emisor.
+
+| Variable | Notas |
+|---|---|
+| `IDENTITY_ISSUER_ENABLED` | `true` sirve el emisor. Por defecto `false` |
+| `IDENTITY_ISSUER_URL` | Identificador del emisor y dónde se sirve, p. ej. `https://accounts.ideal-10.com` (también sirve una ruta como `https://ideal-10.com/cuentas`). Agregue el host a `APP_CENTRAL_DOMAINS` |
+| `IDENTITY_ISSUER_PRIVATE_KEY` | Llave privada RSA (PEM, `\n` para los saltos de línea) que firma los ID tokens. Sin ella se lee de `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (por defecto `storage/app/private/identity/issuer-private.pem`, que escribe `php artisan identity:keys`) |
+| `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Segundos que viven un código de autorización (60 por defecto) y un token de acceso/ID (3600 por defecto) |
+
+Clientes: `php artisan identity:client {entidad}` registra el Financiero de la entidad e imprime sus valores `IDENTITY_*`; `php artisan identity:link-office-users {entidad}` crea cuentas centrales para los usuarios de Office de la entidad.
+
 ---
 
 ## Tipos de Nodo
