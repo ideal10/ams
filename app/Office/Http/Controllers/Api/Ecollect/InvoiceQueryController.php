@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Api\Ecollect;
 use App\Http\Controllers\Controller;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
@@ -12,6 +13,7 @@ use App\Office\Services\Treasury\EcollectAgentIcaLookupService;
 use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Office\Services\Treasury\EcollectAgentReference;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
@@ -107,6 +109,12 @@ class InvoiceQueryController extends Controller
                 ->map(fn (array $collection) => $this->toOtherCollectionRecord($collection, $reference['Reference2'] ?? null, $setting));
         }
 
+        if ($kind === 'ica' && EcollectIcaSlipLookup::applies()) {
+            return app(EcollectIcaSlipLookup::class)
+                ->resolve($reference['Reference1'] ?? null, $reference2)
+                ->map(fn (PaymentSlip $slip) => $this->toIcaSlipRecord($slip, $reference['Reference2'] ?? null, $setting));
+        }
+
         if ($kind === 'ica') {
             return $this->icaPayments
                 ->resolve($reference['Reference1'] ?? null, $reference2, $reference['Reference3'] ?? null)
@@ -170,6 +178,29 @@ class InvoiceQueryController extends Controller
                 'ItemValue' => $value,
             ]],
             'MaxDateArray' => [$this->endOfThisYear()],
+            'ValueDateArray' => [$value],
+            'SrvCurrency' => 'COP',
+        ];
+    }
+
+    /**
+     * An AMS ICA payment slip: payable for its total until it expires.
+     */
+    private function toIcaSlipRecord(PaymentSlip $slip, ?string $rawReference2, ?ElectronicPaymentSetting $setting): array
+    {
+        $value = MoneyFactory::toWholeUnitDecimalString($slip->total);
+        $declaration = $slip->declaration;
+
+        return [
+            ...$this->recordFields($setting?->icaServiceCode() ?? ElectronicPaymentSetting::DEFAULT_ICA_SERVICE_CODE),
+            'ReferenceArray' => [$declaration->taxpayer_identification, $rawReference2 ?? (string) $slip->number],
+            'ItemArray' => [[
+                'ItemCode' => '00',
+                'ItemDesc' => "Industria y Comercio {$declaration->fiscal_year} recibo {$slip->number}",
+                'FlagDbCr' => '0',
+                'ItemValue' => $value,
+            ]],
+            'MaxDateArray' => [$slip->expires_on->format('Y-m-d').'T23:59:59'],
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];

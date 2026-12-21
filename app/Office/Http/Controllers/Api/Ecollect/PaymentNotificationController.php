@@ -3,11 +3,15 @@
 namespace App\Office\Http\Controllers\Api\Ecollect;
 
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Treasury\EcollectAgentIcaLookupService;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
+use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Office\Services\Treasury\EcollectAgentReference;
@@ -104,6 +108,10 @@ class PaymentNotificationController extends Controller
 
                 if ($payables->contains(fn (Model|array $payable) => is_array($payable))) {
                     return $this->recordAgreementInstallment($payables, $attempt, (string) $validated['TransValue']);
+                }
+
+                if ($payables->contains(fn (Model|array $payable) => $payable instanceof PaymentSlip)) {
+                    return $this->recordIcaSlip($payables, $attempt, $validated);
                 }
 
                 // Each invoice was quoted in whole pesos, so the ticket is the sum of those.
@@ -236,6 +244,40 @@ class PaymentNotificationController extends Controller
     }
 
     /**
+     * Records an accepted ICA slip payment: the slip is paid through
+     * `PaymentSlipService` (ledger payment, Financiero receipt queued), and
+     * the attempt's row is marked succeeded with no payable, like an
+     * agreement installment. A slip already paid by another ticket, expired
+     * or for another amount is refused and the ticket rejected.
+     *
+     * @param  Collection<int, Model|array<string, mixed>>  $documents
+     * @param  array<string, mixed>  $validated
+     */
+    private function recordIcaSlip(Collection $documents, ElectronicPayment $attempt, array $validated): string
+    {
+        if ($documents->count() !== 1) {
+            throw new RuntimeException('An ICA payment slip must be the only document of its ticket.');
+        }
+
+        /** @var PaymentSlip $slip */
+        $slip = $documents->first();
+        $amount = MoneyFactory::fromDecimalString(number_format((float) $validated['TransValue'], 2, '.', ''));
+        $this->assertPaidAmountMatches($slip->total, (string) $validated['TransValue']);
+
+        app(PaymentSlipService::class)->recordPayment($slip, $amount, CarbonImmutable::today(), 'eCollect '.$validated['TicketId']);
+
+        $payment = ElectronicPayment::findOrFail($attempt->id);
+        $payment->amount = $slip->total;
+        $payment->external_reference = EcollectIcaSlipLookup::externalReference($slip);
+        $payment->status = TransactionStatus::SUCCEEDED;
+        $payment->processed_at = now();
+        $payment->insertServiceData('ica_payment_slip', ['slip_id' => $slip->id, 'number' => $slip->number, 'declaration_id' => $slip->declaration_id]);
+        $payment->save();
+
+        return 'SUCCESS';
+    }
+
+    /**
      * Records an accepted other collection payment on the attempt's row, the
      * way `recordAgreementInstallment()` does: no payable to mark paid and no
      * Financiero voucher to post, since Financiero stays the source of truth
@@ -308,6 +350,11 @@ class PaymentNotificationController extends Controller
         if ($kind === 'agreement_installment') {
             return $this->agreementInstallments->resolve($reference1, $reference2, $reference3)->first()
                 ?? throw new RuntimeException("No agreement installment due for reference [{$reference1}, {$reference2}, {$reference3}].");
+        }
+
+        if ($kind === 'ica' && EcollectIcaSlipLookup::applies()) {
+            return app(EcollectIcaSlipLookup::class)->resolve($reference1, $reference2)->first()
+                ?? throw new RuntimeException("No open ICA payment slip for reference [{$reference1}, {$rawReference2}].");
         }
 
         if ($kind === 'ica') {

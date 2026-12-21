@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Ecollect;
 
+use App\Enums\TenantFeature;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
@@ -37,6 +38,8 @@ class PaymentNotificationTest extends TenantTestCase
 
         // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
         $this->enableTenantFeatures();
+        // These ICA cases are Financiero liquidations; with `ica-tax` on, AMS slips are paid instead (IcaEcollectSlipTest).
+        TenantFeature::IcaTax->deactivate($this->tenant);
 
         Queue::fake();
 
