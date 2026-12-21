@@ -149,9 +149,15 @@ Backend:
 - middleware group: `counter.web`;
 - auth guard: `counter`;
 - tenancy middleware: enabled;
-- root Inertia view: `resources/views/counter.blade.php`;
-- frontend entry: `resources/js/counter.ts`;
-- frontend tree: `resources/js/counter`.
+- root Inertia view: `resources/views/counter.blade.php`, or
+  `resources/views/counter-tailwind.blade.php` for tenants with the
+  `counter-restyle` feature on (chosen per request by the Counter Inertia
+  middleware);
+- frontend entry: `resources/js/counter.ts` (Bootstrap) or
+  `resources/js/counter-tailwind.ts` (IDEAL.10 Tailwind design);
+- frontend tree: `resources/js/counter` (the Tailwind pages, layout and
+  components are under `resources/js/counter/tailwind`; see
+  `docs/frontend-guide.md`).
 
 Current responsibilities:
 
@@ -172,6 +178,15 @@ transformers where necessary.
 Site is the IDEAL.10 marketing website, served on the admin domains
 (`tenancy.admin_domains`, `ideal-10.com` in production) next to Admin. It
 replaced the standalone ideal-10.com app (see `docs/plans/ideal10-site-merge.md`).
+
+The Site lands dark: its routes are registered only on admin domains also
+listed in `APP_SITE_DOMAINS` (`tenancy.site_domains`, empty by default;
+`App\Site\Support\SiteDomains`). The other admin domains keep main's AMS
+welcome page at `/` (`App\Http\Controllers\WelcomeController`, route
+`admin.welcome`), unknown URLs get the framework 404 instead of the Site's,
+and code outside the Site that links to Site routes falls back (unknown
+tenant hosts go to the welcome page, mail footers link it, WhatsApp links
+open the chat directly).
 
 Backend:
 

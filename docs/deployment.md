@@ -115,6 +115,7 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `APP_KEY` | Generate with `php artisan key:generate --show` |
 | `APP_URL` | Full URL with scheme: `https://ams.example.com` |
 | `APP_DOMAIN` | **Bare domain, no scheme:** `ams.example.com` — this is the tenancy central domain. Tenant subdomains are derived from it. Comma-separate several central domains; restrict subdomain tenancy with `APP_SUBDOMAIN_TENANCY_DOMAINS` (default: all) and Admin/Site hosting with `APP_ADMIN_DOMAINS` (default: all; other central domains redirect their apex to the first admin domain). |
+| `APP_SITE_DOMAINS` | Admin domains that also serve the IDEAL.10 marketing Site (home, `/nosotros`, `/contacto`, `/entidades`, ...). **Leave unset until the ideal-10.com cutover:** the admin domains then keep the AMS welcome page at `/`, and Site URLs answer 404. Comma-separated. |
 | `DB_HOST` | MariaDB host |
 | `DB_PORT` | `3306` |
 | `DB_DATABASE` | Central database name |
@@ -310,7 +311,8 @@ and Coolify reports the failed deploy.
 incoming request host against `config('tenancy.central_domains')`, which is
 derived from `APP_DOMAIN`.
 
-- Requests to `APP_DOMAIN` → Admin and central routes.
+- Requests to `APP_DOMAIN` → Admin and central routes. `/` is the AMS welcome
+  page, or the IDEAL.10 Site home once the domain is in `APP_SITE_DOMAINS`.
 - Requests to `*.APP_DOMAIN` subdomains → tenant Office (`/office/...`) and
   Counter (`/`) routes.
 

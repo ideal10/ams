@@ -116,7 +116,8 @@ de la app corre `php artisan config:cache` al arrancar usando estos valores.
 | `APP_DEBUG` | `false` |
 | `APP_KEY` | Generar con `php artisan key:generate --show` |
 | `APP_URL` | URL completa con esquema: `https://ams.ejemplo.com` |
-| `APP_DOMAIN` | **Dominio sin esquema:** `ams.ejemplo.com` — es el dominio central de tenancy. Los subdominios tenant se derivan de este. |
+| `APP_DOMAIN` | **Dominio sin esquema:** `ams.ejemplo.com` — es el dominio central de tenancy. Los subdominios tenant se derivan de este. Se pueden separar varios dominios centrales con comas; `APP_SUBDOMAIN_TENANCY_DOMAINS` limita los que resuelven tenants y `APP_ADMIN_DOMAINS` los que sirven Admin (por defecto todos; los demás redirigen su raíz al primer dominio de Admin). |
+| `APP_SITE_DOMAINS` | Dominios de Admin que además sirven el sitio IDEAL.10 (inicio, `/nosotros`, `/contacto`, `/entidades`, ...). **Dejar sin definir hasta el cambio desde ideal-10.com:** mientras tanto los dominios de Admin conservan la página de bienvenida de AMS en `/` y las URL del sitio responden 404. Separados por comas. |
 | `DB_HOST` | Host de MariaDB |
 | `DB_PORT` | `3306` |
 | `DB_DATABASE` | Nombre de la base de datos central |
@@ -298,7 +299,9 @@ reporta el despliegue fallido.
 de la request entrante contra `config('tenancy.central_domains')`, que se
 deriva de `APP_DOMAIN`.
 
-- Requests a `APP_DOMAIN` → rutas Admin y centrales.
+- Requests a `APP_DOMAIN` → rutas Admin y centrales. `/` es la página de
+  bienvenida de AMS, o el inicio del sitio IDEAL.10 cuando el dominio está en
+  `APP_SITE_DOMAINS`.
 - Requests a subdominios de `APP_DOMAIN` → rutas del portal Office
   (funcionarios, bajo `/office/...`) y del portal Counter (ciudadanía, sin
   prefijo) del tenant.

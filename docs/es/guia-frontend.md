@@ -12,7 +12,14 @@ Vite construye bundles separados:
 
 - Admin: `resources/js/admin.ts` y `resources/css/admin.css` (Tailwind);
 - Office: `resources/js/office.ts` y `resources/css/office-tailwind.css` (Tailwind y el stylebook);
-- Counter: `resources/js/counter.ts` y `resources/css/counter.scss`.
+- Counter: `resources/js/counter.ts` y `resources/css/counter.scss`
+  (Bootstrap), o `resources/js/counter-tailwind.ts` y
+  `resources/css/counter-tailwind.css` (Tailwind) para los tenants con
+  `counter-restyle` activo;
+- Sitio IDEAL.10: `resources/js/site.ts` y `resources/css/site.css`
+  (Tailwind, con SSR), solo en los dominios de `APP_SITE_DOMAINS`;
+- Bienvenida de AMS: `resources/js/welcome.ts` y `resources/css/welcome.scss`,
+  en `/` de los dominios de Admin mientras el sitio no está activo.
 
 Cada entry se monta a través de una raíz Blade separada:
 
@@ -305,9 +312,32 @@ Usar archivos de entrada SCSS por portal:
 - estilos compartidos importados donde corresponda.
 
 Office no usa Bootstrap: es Tailwind 4 con el stylebook de Ideal 10
-(`@ideal10/stylebook`, ver `docs/frontend-guide.md`). No reintroducir Tailwind
-en Admin ni en Counter a menos que el proyecto decida explícitamente cambiar
-de sistema de diseño.
+(`@ideal10/stylebook`, ver `docs/frontend-guide.md`). El sitio y el
+Admin nuevo usan Tailwind 4 con el diseño IDEAL.10; Counter se convierte aparte
+(fase 6 de la fusión con ideal-10.com, ver
+`docs/frontend-guide.md`).
+
+### Counter con Tailwind (`counter-restyle`)
+
+El Counter tiene dos diseños completos, elegidos en cada request por la
+funcionalidad de tenant `counter-restyle` (apagada por defecto;
+`php artisan tenants:feature counter-restyle --tenant=<id> --on`):
+
+- apagada: `counter.blade.php`, `counter.ts`, `counter.scss` y las páginas
+  Bootstrap de `resources/js/counter/{pages,components,layouts}`, como antes;
+- encendida: `counter-tailwind.blade.php`, `counter-tailwind.ts`,
+  `counter-tailwind.css` y las páginas IDEAL.10 de
+  `resources/js/counter/tailwind/{pages,components,layouts}`.
+
+El middleware Inertia del Counter elige la vista raíz y agrega `-restyle` a la
+versión de assets, así que cambiar la funcionalidad recarga las páginas
+abiertas. Los controladores renderizan los mismos nombres de página en ambos
+casos: **una página Counter nueva o modificada necesita las dos versiones**
+(`tests/Counter/Unit/CounterRestylePagesTest` lo verifica). Las utilidades
+llevan el prefijo `tw:`; la entrada incluye preflight y unas
+pocas clases `ct-*` (tarjetas, botones, campos, tablas). Los íconos siguen con
+Bootstrap Icons. Cuando todos los tenants la tengan encendida, borrar el
+diseño Bootstrap y la funcionalidad.
 
 ## Disciplina de Datos Públicos
 

@@ -388,7 +388,7 @@ mount themselves.
   keep their props; icons are the stylebook's (`UiIcon`), and
   `shared/stylebookIcon.ts` translates a Bootstrap Icons name.
 
-## Tailwind (site and new Admin)
+## Tailwind (site, new Admin, restyled Counter)
 
 Tailwind 4 (`@tailwindcss/vite`, `@tailwindcss/typography`) is installed with
 CSS-first config. Each Tailwind surface has its own entry that imports
@@ -397,6 +397,44 @@ CSS-first config. Each Tailwind surface has its own entry that imports
 for Admin (which also imports `ideal10/admin-shell.css`). The Bootstrap surfaces keep their
 SCSS entries untouched until they are converted, so Tailwind's preflight never
 touches them.
+
+### Tailwind in Counter (`counter-restyle`)
+
+The Counter has two complete designs, picked per request by the
+`counter-restyle` tenant feature (off by default;
+`php artisan tenants:feature counter-restyle --tenant=<id> --on`):
+
+- off: `resources/views/counter.blade.php`, `resources/js/counter.ts`,
+  `resources/css/counter.scss` and the Bootstrap pages under
+  `resources/js/counter/{pages,components,layouts}`, as before;
+- on: `resources/views/counter-tailwind.blade.php`,
+  `resources/js/counter-tailwind.ts`, `resources/css/counter-tailwind.css` and
+  the IDEAL.10 pages under `resources/js/counter/tailwind/{pages,components,layouts}`.
+
+`App\Counter\Http\Middleware\HandleInertiaRequests` chooses the root view and
+adds `-restyle` to the asset version, so flipping the flag reloads open pages.
+Controllers render the same page names either way, so **a new or changed
+Counter page needs both versions**; `tests/Counter/Unit/CounterRestylePagesTest`
+fails when the page sets differ or a Tailwind page imports a Bootstrap one.
+The Tailwind entry uses the `tw:` prefix, ships preflight (no Bootstrap
+underneath) and a few `ct-*` component classes (cards, buttons,
+fields, tables). Icons stay on the Bootstrap Icons font. When every tenant has
+the flag on, delete the Bootstrap set and the flag.
+
+### AMS welcome page while the Site is dark
+
+Until a domain is listed in `APP_SITE_DOMAINS`, `/` on the admin domains is
+main's welcome page (`App\Http\Controllers\WelcomeController`), with its own
+Bootstrap bundle: `resources/views/welcome.blade.php`, `resources/js/welcome.ts`,
+`resources/css/welcome.scss` and `resources/js/welcome/pages/Welcome.vue`. It
+links to Admin with a plain link (full page load), since Admin is another
+bundle. Delete it after the Site cutover.
+
+`resources/js/office/components/tailwind/Modal.vue` is the Office Tailwind
+dialog (ported from the Admin modal; `v-model`, `title`, `size`
+`md|lg|wide`, `subtitle`/`toolbar`/`footer` slots). Its height is capped at the
+viewport and only the body scrolls. `PropertyPickerModal` is its first user,
+covered by `tests/Visual/office-property-picker.spec.ts`.
 
 ### Admin conventions
 

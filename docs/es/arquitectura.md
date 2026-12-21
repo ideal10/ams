@@ -136,9 +136,9 @@ cada municipio.
 | Grupo de middleware | `counter.web` |
 | Guard de auth | `counter` |
 | Middleware de tenancy | habilitado |
-| Vista raíz de Inertia | `resources/views/counter.blade.php` |
-| Entry de frontend | `resources/js/counter.ts` |
-| Árbol de frontend | `resources/js/counter` |
+| Vista raíz de Inertia | `resources/views/counter.blade.php`, o `counter-tailwind.blade.php` con `counter-restyle` activo |
+| Entry de frontend | `resources/js/counter.ts` (Bootstrap) o `resources/js/counter-tailwind.ts` (Tailwind IDEAL.10) |
+| Árbol de frontend | `resources/js/counter` (el diseño Tailwind en `resources/js/counter/tailwind`) |
 
 Responsabilidades actuales:
 
