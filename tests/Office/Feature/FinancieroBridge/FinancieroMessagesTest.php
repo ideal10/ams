@@ -53,7 +53,7 @@ class FinancieroMessagesTest extends TenantTestCase
         parent::setUp();
 
         $this->enableTenantFeatures();
-        $this->financieroSpeaks();
+        $this->financieroSpeaks(capabilities: self::example('health_financiero')['answers'][0]['body']['capabilities']);
         $this->updateEntitySettings(['bank_account' => '11100501']);
         $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
     }

@@ -10,11 +10,15 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
+use App\Office\Services\Financiero\Bridge\Messages\IcaTaxPosting;
+use App\Office\Services\Financiero\Bridge\Messages\IcaTaxPostingReceipt;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSync;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSyncDeleted;
 use App\Office\Services\Financiero\Bridge\Messages\PayrollSheetAudit;
@@ -494,12 +498,15 @@ class FinancieroPostingRecorder
 
     /**
      * The message's name in the contract. An electronic payment of an ICA
-     * liquidation has its own voucher, and shares the reversal.
+     * liquidation has its own voucher, and shares the reversal. What an ICA
+     * declaration books, corrects or voids is one message.
      */
     private function type(Model $postable, FinancieroPostingOperation $operation): string
     {
         return match (true) {
             $postable instanceof PaymentReceipt => 'payment_receipt',
+            $postable instanceof Declaration => IcaTaxPosting::TYPE,
+            $postable instanceof PaymentSlip => IcaTaxPostingReceipt::TYPE,
             $operation === FinancieroPostingOperation::VOUCHER
                 && $postable instanceof ElectronicPayment
                 && $postable->payable_type === (new IcaPayment)->getMorphClass() => IcaElectronicPaymentVoucher::TYPE,

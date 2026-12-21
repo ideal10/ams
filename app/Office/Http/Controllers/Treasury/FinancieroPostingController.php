@@ -10,6 +10,8 @@ use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -47,6 +49,8 @@ class FinancieroPostingController extends Controller
         'invoice' => Invoice::class,
         'authorized_invoice' => AuthorizedInvoice::class,
         'payroll_sheet' => PayrollSheet::class,
+        'ica_tax_declaration' => Declaration::class,
+        'ica_tax_payment_slip' => PaymentSlip::class,
     ];
 
     private const SOURCE_LABELS = [
@@ -58,6 +62,8 @@ class FinancieroPostingController extends Controller
         'invoice' => 'Factura predial',
         'authorized_invoice' => 'Factura autorizada',
         'payroll_sheet' => 'Planilla de seguridad social',
+        'ica_tax_declaration' => 'Declaración de industria y comercio',
+        'ica_tax_payment_slip' => 'Recibo de industria y comercio',
     ];
 
     public function index(Request $request): Response
@@ -222,6 +228,8 @@ class FinancieroPostingController extends Controller
             $postable instanceof ElectronicPayment => trim(($postable->provider ?? '').' '.($postable->service_transaction_id ?? $postable->external_reference ?? $postable->id)).' — '.MoneyFactory::toPesosLabel($postable->amount),
             $postable instanceof Forgiveness, $postable instanceof Exemption, $postable instanceof PaymentReceipt, $postable instanceof Invoice, $postable instanceof AuthorizedInvoice => "Nro. {$postable->consecutive}",
             $postable instanceof PayrollSheet => "{$postable->filename} ({$postable->month}/{$postable->fiscal_year})",
+            $postable instanceof Declaration => "Nro. {$postable->number} (versión {$postable->version}) — {$postable->taxpayer_identification}",
+            $postable instanceof PaymentSlip => "Recibo Nro. {$postable->number} — ".MoneyFactory::toDecimalString($postable->total),
             default => (string) $postable->getKey(),
         };
     }

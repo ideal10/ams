@@ -5,6 +5,8 @@ namespace App\Office\Services\Treasury\Financiero;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
@@ -58,6 +60,8 @@ class FinancieroPostingUser
 
         return match (true) {
             $document === null => null,
+            $document instanceof Declaration => OfficeUser::query()->find($posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? $document->voided_by : $document->filed_by),
+            $document instanceof PaymentSlip => OfficeUser::query()->find($document->created_by),
             $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL => $this->whoWithdrew($document),
             $document instanceof AgreementPayment => $document->officeUser,
             $document instanceof Forgiveness, $document instanceof Exemption => $document->creator,

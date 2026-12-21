@@ -413,6 +413,8 @@ Written by `financiero:refresh-contract`: change the message classes or the exam
 | `exemption_voucher` | `/exemption-vouchers` | `booked` | `booking_cycles` from the second cycle on | yes |
 | `exemption_voucher_reversal` | `/exemption-voucher-reversal` | `reversed`, `nothing_to_reverse` | — | no |
 | `payroll_sheet_audit` | `/payroll-sheet-audit` | `recorded` | — | no |
+| `ica_tax_posting` | `/ica-tax-posting` | `booked` | `ica_tax_posting` | yes |
+| `ica_tax_posting_receipt` | `/ica-tax-posting` | `booked` | `ica_tax_posting` | yes |
 
 Their fields, in order (`?` may be empty):
 
@@ -428,6 +430,8 @@ Their fields, in order (`?` may be empty):
 - `exemption_voucher`: `kind` string, `voucher_type` int, `exemption_consecutive` int, `booking_cycle` int, `cadastral_code` ?string, `owner_identification` ?string, `date` string, `amount` string, `assessments` array, `user_document` ?string.
 - `exemption_voucher_reversal`: `kind` string, `exemption_consecutive` int, `booking_cycle` int, `user_document` ?string.
 - `payroll_sheet_audit`: `accion` string, `payroll_sheet_id` int, `username` string, `ip` string, `occurred_at` string.
+- `ica_tax_posting`: `posting_key` string, `operation` string, `date` string, `tercero` string, `declaration` array, `replaces_number` ?int, `lines` array, `rounding_adjustment` string, `favor_balance` string, `total` string, `user_document` ?string.
+- `ica_tax_posting_receipt`: `posting_key` string, `operation` string, `date` string, `tercero` string, `declaration` array, `slip` array, `debit_account` ?string, `lines` array, `rounding_adjustment` string, `total` string, `user_document` ?string.
 
 #### What AMS reads, and what Financiero sends or reads
 
@@ -440,9 +444,7 @@ Their fields, in order (`?` may be empty):
 | `document` | Financiero | `GET /office/api/financiero/property-tax/documents/1201` |
 | `health_ams` | Financiero | `GET /office/api/financiero/health` |
 | `health_financiero` | AMS | `GET /api/health` |
-| `ica_tax_posting` | AMS | `POST /api/ica-tax-posting` |
 | `ica_tax_posting_favor` | AMS | `POST /api/ica-tax-posting` |
-| `ica_tax_posting_receipt` | AMS | `POST /api/ica-tax-posting` |
 | `invoice_annulment` | Financiero | `POST /office/api/financiero/property-tax/invoice-annulments` |
 | `open_years` | AMS | `GET /api/open-years` |
 | `outbox_flush` | AMS | `POST /api/ams-outbox-flush` |

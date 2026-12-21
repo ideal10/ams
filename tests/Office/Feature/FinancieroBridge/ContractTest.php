@@ -4,6 +4,7 @@ namespace Tests\Office\Feature\FinancieroBridge;
 
 use App\Office\Services\Financiero\Bridge\BridgeMessage;
 use App\Office\Services\Financiero\Bridge\Contract;
+use App\Office\Services\Financiero\Bridge\Messages\IcaTaxPosting;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,8 +19,8 @@ class ContractTest extends TestCase
 {
     use ReadsBridgeExamples;
 
-    /** Messages written with the branch that needs them. */
-    private const array NOT_YET = ['ica_tax_posting', 'ica_tax_posting_favor', 'ica_tax_posting_receipt'];
+    /** Example files that show another case of a message. */
+    private const array MORE_EXAMPLES = ['ica_tax_posting_favor' => IcaTaxPosting::class];
 
     public function test_the_example_files_are_the_ones_agreed_on(): void
     {
@@ -69,10 +70,9 @@ class ContractTest extends TestCase
             ->pluck('message')
             ->all();
 
-        $this->assertEqualsCanonicalizing($sent, [...array_map(fn (string $message): string => $message::TYPE, Contract::MESSAGES), ...self::NOT_YET]);
+        $this->assertEqualsCanonicalizing($sent, [...array_map(fn (string $message): string => $message::TYPE, Contract::MESSAGES), ...array_keys(self::MORE_EXAMPLES)]);
 
-        foreach (self::NOT_YET as $message) {
-            $this->assertArrayHasKey('since', self::example($message));
+        foreach (array_keys(self::MORE_EXAMPLES) as $message) {
             $this->assertNull(Contract::message($message));
         }
     }
@@ -83,7 +83,17 @@ class ContractTest extends TestCase
     #[DataProvider('messages')]
     public function test_a_message_is_its_example(string $class): void
     {
-        $example = self::example($class::TYPE);
+        foreach ([$class::TYPE, ...array_keys(self::MORE_EXAMPLES, $class, true)] as $name) {
+            $this->assertIsItsExample($class, self::example($name));
+        }
+    }
+
+    /**
+     * @param  class-string<BridgeMessage>  $class
+     * @param  array<string, mixed>  $example
+     */
+    private function assertIsItsExample(string $class, array $example): void
+    {
         $arguments = collect($example['request'])->mapWithKeys(fn (mixed $value, string $key): array => [Str::camel($key) => $value])->all();
         $message = new $class(...$arguments);
 
@@ -139,5 +149,7 @@ class ContractTest extends TestCase
         $this->assertSame('booking_cycles', $needs('exemption_voucher', 2));
         $this->assertSame('electronic_reversal', $needs('electronic_payment_voucher_reversal', 0));
         $this->assertNull($needs('agreement_payment_voucher_reversal', 0));
+        $this->assertSame('ica_tax_posting', $needs('ica_tax_posting', 0));
+        $this->assertSame('ica_tax_posting', $needs('ica_tax_posting_receipt', 1));
     }
 }

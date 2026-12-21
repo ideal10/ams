@@ -11,6 +11,8 @@ use App\Office\Services\Financiero\Bridge\Messages\ExemptionVoucherReversal;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucherReversal;
 use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
+use App\Office\Services\Financiero\Bridge\Messages\IcaTaxPosting;
+use App\Office\Services\Financiero\Bridge\Messages\IcaTaxPostingReceipt;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSync;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSyncDeleted;
 use App\Office\Services\Financiero\Bridge\Messages\PayrollSheetAudit;
@@ -55,6 +57,8 @@ final class Contract
         ExemptionVoucher::class,
         ExemptionVoucherReversal::class,
         PayrollSheetAudit::class,
+        IcaTaxPosting::class,
+        IcaTaxPostingReceipt::class,
     ];
 
     /**
