@@ -106,7 +106,9 @@ HTTP, ese cliente o `Tenant::legacyDatabase()`, y lista las excepciones.
 
 - **Los mensajes** cambian algo allá. Cada uno es una clase de `Bridge/Messages` y una fila
   del registro de contabilizaciones, y lo envía `FinancieroApiClient::send()`, que nunca
-  lanza una excepción por lo que Financiero responda.
+  lanza una excepción por lo que Financiero responda. `TercerosSave` es la excepción: el
+  funcionario espera la respuesta y se le dice si el tercero no se guardó, así que no deja
+  una fila que se envíe otra vez después.
 - **Las consultas** usan `get()`. Fallan rápido (5 s para conectar, 10 s en total) y lanzan
   una excepción con todo lo que no sea un 2xx con JSON. Cada una dice qué pasa sin
   respuesta: `FinancieroBankAccounts` ofrece la cuenta de la entidad; `FinancieroPayroll`

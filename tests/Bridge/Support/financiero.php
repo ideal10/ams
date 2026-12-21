@@ -21,6 +21,7 @@ use Modules\Tesoreria\ReciboCaja\ReciboCajaAnnulment;
 use Modules\Tesoreria\ReciboCaja\ReciboCajaCatalog;
 use Modules\Tesoreria\ReciboCaja\ReciboCajaRecorder;
 use Tests\Unit\Modules\Tesoreria\ReciboCaja\PredialChart;
+use Tests\Unit\Modules\Tesoreria\Tercero\TerceroDatabase;
 
 $_SERVER['HTTP_HOST'] = 'testing.localhost';
 
@@ -181,6 +182,31 @@ final class FinancieroDesk
     }
 }
 
-[, $action, $arguments] = $argv;
+final class FinancieroThirdParties
+{
+    use TerceroDatabase;
 
-echo json_encode((new FinancieroDesk)->{$action}(...json_decode($arguments, true, flags: JSON_THROW_ON_ERROR)), JSON_THROW_ON_ERROR), "\n";
+    /**
+     * A throwaway database with the tables of the third party screens, from
+     * Financiero's own tests.
+     *
+     * @return array{database: string}
+     */
+    public function createThirdParties(): array
+    {
+        try {
+            $this->terceroDatabase();
+        } catch (Throwable $e) {
+            $this->tearDown();
+
+            throw $e;
+        }
+
+        return ['database' => (string) $this->database];
+    }
+}
+
+[, $action, $arguments] = $argv;
+$desk = $action === 'createThirdParties' ? new FinancieroThirdParties : new FinancieroDesk;
+
+echo json_encode($desk->{$action}(...json_decode($arguments, true, flags: JSON_THROW_ON_ERROR)), JSON_THROW_ON_ERROR), "\n";

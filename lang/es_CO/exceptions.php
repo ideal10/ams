@@ -90,6 +90,14 @@ return [
                 ],
             ],
         ],
+        'parties' => [
+            'feature_off' => 'Los terceros compartidos no están activos para esta entidad.',
+            'financiero_without_terceros' => 'El Financiero de esta entidad aún no recibe terceros desde AMS.',
+            'financiero_unreachable' => 'No fue posible guardar el tercero porque Financiero no responde. Intente más tarde; la consulta de terceros sigue disponible.',
+            'financiero_changed' => 'El tercero :number cambió en Financiero; se actualizó la copia de AMS. Revise los datos y guarde de nuevo.',
+            'financiero_rejected' => 'Financiero no aceptó el tercero :number: :reason',
+            'identification_taken' => 'Ya existe un tercero con la identificación :number.',
+        ],
     ],
 
     'generic' => [

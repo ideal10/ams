@@ -55,7 +55,7 @@ abstract class BridgeTestCase extends TenantTestCase
         $this->actingAs($this->user, 'office');
         $this->updateEntitySettings(['bank_account' => '111005']);
 
-        $this->financiero = new FinancieroApp;
+        $this->financiero = $this->financiero();
         $this->ams = LocalServer::start(
             ['-S', '127.0.0.1:{port}', '-t', public_path(), base_path('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')],
             public_path(),
@@ -91,6 +91,11 @@ abstract class BridgeTestCase extends TenantTestCase
         }
 
         parent::tearDown();
+    }
+
+    protected function financiero(): FinancieroApp
+    {
+        return new FinancieroApp;
     }
 
     /**

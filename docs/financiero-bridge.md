@@ -97,7 +97,8 @@ Everything that talks to Financiero is in `app/Office/Services/Financiero`, over
 
 - **Messages** change something there. Each is a class in `Bridge/Messages` and a row
   in the posting log, sent by `FinancieroApiClient::send()`, which never throws for what
-  Financiero answers.
+  Financiero answers. `TercerosSave` is the exception: staff wait for its answer and are
+  told when a third party was not saved, so it leaves no row to be sent again later.
 - **Reads** use `get()`. They fail fast (5 s to connect, 10 s in all) and throw for
   anything that is not a 2xx with JSON. Each says what happens without an answer:
   `FinancieroBankAccounts` offers the entity's own account; `FinancieroPayroll` lets a

@@ -34,13 +34,16 @@ final class FinancieroApp
     /** @var array<string, string> */
     private array $settings;
 
-    public function __construct()
+    /**
+     * @param  string  $create  the action of `financiero.php` that makes its database
+     */
+    public function __construct(string $create = 'create')
     {
         $this->settings = array_map(
             fn (string $name): string => getenv($name) ?: self::SERVER[$name],
             array_combine(array_keys(self::SERVER), array_keys(self::SERVER)),
         );
-        $this->database = $this->run('create')['database'];
+        $this->database = $this->run($create)['database'];
         Assert::assertMatchesRegularExpression('/^property_tax_test_[0-9a-f]+$/', $this->database);
         $this->sessions = sys_get_temp_dir()."/bridge-sessions-{$this->database}";
         mkdir($this->sessions);
