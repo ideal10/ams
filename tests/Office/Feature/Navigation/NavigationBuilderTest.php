@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Navigation;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceGenerationMode;
@@ -89,7 +90,7 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame('human_resources', $builder->build($user, 'office.payroll_sheets.index')['module']['key']);
         $this->assertSame(['home', 'payroll_sheets'], array_column($builder->build($user, 'office.payroll_sheets.index')['items'], 'key'));
         $this->assertSame('administration', $builder->build($user, 'office.audit.activity_log.index')['module']['key']);
-        $this->assertSame(['home', 'roles', 'users', 'entity_settings', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
+        $this->assertSame(['home', 'roles', 'users', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
 
         $dashboard = $builder->build($user, 'office.root');
         $this->assertNull($dashboard['module']);
@@ -245,5 +246,17 @@ class NavigationBuilderTest extends TenantTestCase
         DocumentSettingFactory::new()->create(['persuasive_invoice_generation_mode' => PersuasiveInvoiceGenerationMode::MANUAL]);
 
         $this->assertNotContains('persuasive_invoice_generations', $this->keys($this->treasuryItemsFor($user)));
+    }
+
+    public function test_the_entity_settings_link_follows_tenant_settings(): void
+    {
+        $user = OfficeUser::factory()->create();
+        $builder = app(NavigationBuilder::class);
+
+        $this->assertNotContains('entity_settings', array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
+
+        $this->enableTenantFeatures(TenantFeature::TenantSettings);
+
+        $this->assertSame(['home', 'roles', 'users', 'entity_settings', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
     }
 }

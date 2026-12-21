@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Helpers\Treasury\TreasuryLogoHelper;
 use App\Office\Helpers\Treasury\TreasurySignatureHelper;
@@ -19,6 +20,9 @@ class EntitySettingControllerTest extends TenantTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // The Office editor only exists with tenant-settings on.
+        $this->enableTenantFeatures(TenantFeature::TenantSettings);
 
         $this->user = OfficeUserFactory::new()->withPermissions(Permission::EntitySettingsView, Permission::EntitySettingsManage)->create();
     }
@@ -316,5 +320,18 @@ class EntitySettingControllerTest extends TenantTestCase
     public function test_guests_are_redirected_to_login(): void
     {
         $this->get(route('office.authorization.entity_settings.edit'))->assertRedirect();
+    }
+
+    public function test_the_editor_does_not_exist_while_tenant_settings_is_off(): void
+    {
+        TenantFeature::TenantSettings->deactivate($this->tenant);
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.authorization.entity_settings.edit'))
+            ->assertNotFound();
+
+        $this->actingAs($this->user, 'office')
+            ->patch(route('office.authorization.entity_settings.update'), $this->payload())
+            ->assertNotFound();
     }
 }

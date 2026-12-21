@@ -133,7 +133,9 @@ class OfficeNavigation
                 NavigationItem::link('home', 'office.administration.index'),
                 NavigationItem::link('roles', 'office.authorization.roles.index'),
                 NavigationItem::link('users', 'office.authorization.users.index'),
-                NavigationItem::link('entity_settings', 'office.authorization.entity_settings.edit'),
+                ...(self::featureActive(TenantFeature::TenantSettings) ? [
+                    NavigationItem::link('entity_settings', 'office.authorization.entity_settings.edit'),
+                ] : []),
                 NavigationItem::link('activity_log', 'office.audit.activity_log.index'),
             ],
         );

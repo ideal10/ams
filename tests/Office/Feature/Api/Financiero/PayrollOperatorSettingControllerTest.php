@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
+use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Models\EntitySetting;
 use Database\Factories\Office\Models\OfficeUserFactory;
@@ -62,6 +63,7 @@ class PayrollOperatorSettingControllerTest extends TenantTestCase
      */
     public function test_the_api_reads_the_operator_set_in_office(): void
     {
+        $this->enableTenantFeatures(TenantFeature::TenantSettings);
         $staff = OfficeUserFactory::new()->withPermissions(Permission::EntitySettingsView, Permission::EntitySettingsManage)->create();
 
         $this->actingAs($staff, 'office')
@@ -77,6 +79,7 @@ class PayrollOperatorSettingControllerTest extends TenantTestCase
 
     public function test_office_shows_the_operator_set_by_the_api(): void
     {
+        $this->enableTenantFeatures(TenantFeature::TenantSettings);
         $this->actAsFinanciero(['payroll:write']);
         $this->putJson(route('office.api.financiero.payroll.operator-setting.update'), ['payroll_operator' => 'SOI'])->assertOk();
 
