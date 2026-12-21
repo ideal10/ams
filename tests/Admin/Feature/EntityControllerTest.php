@@ -257,8 +257,8 @@ class EntityControllerTest extends TestCase
                 ->where('tenants', [['id' => $tenantId, 'name' => 'Propio']])
                 ->where('parents', [['id' => $other->id, 'name' => $other->name]])
                 ->where('tenant', ['id' => $tenantId, 'name' => 'Propio', 'domains' => ['propio']])
-                // The tenant row has no database here: its payment settings cannot be read.
-                ->where('integrations.paymentSettings', null)
+                // Payment settings are kept centrally, so a tenant without a database still has a count.
+                ->where('integrations.paymentSettings', ['total' => 0, 'active' => 0])
                 ->where('integrations.financiero', ['hasApiToken' => false, 'hasServiceToken' => false])
                 ->missing('entity.branding')
             );

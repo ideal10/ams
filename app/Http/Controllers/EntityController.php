@@ -6,11 +6,11 @@ use App\Enums\EntityLinkKind;
 use App\Enums\OfficeModule;
 use App\Http\Requests\StoreEntityRequest;
 use App\Http\Requests\UpdateEntityRequest;
+use App\Models\ElectronicPaymentSetting;
 use App\Models\Entity;
 use App\Models\EntityLevel;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
-use App\Office\Models\Treasury\ElectronicPaymentSetting;
 use App\Site\Models\Client;
 use App\Site\Models\EntityLink;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Pennant\Feature;
-use Throwable;
 
 /**
  * Creating (the wizard), editing and deleting entities; they are listed in
@@ -288,23 +287,17 @@ class EntityController extends Controller
 
     /**
      * What the side panel says about the tenant's integrations: how many
-     * electronic payment settings it has (null when its database cannot be
-     * read) and whether the Financiero bridge is configured.
+     * electronic payment settings it has (kept centrally, as on main) and
+     * whether the Financiero bridge is configured.
      *
      * @return array{paymentSettings: array{total: int, active: int}|null, financiero: array{hasApiToken: bool, hasServiceToken: bool}}
      */
     private function integrations(Tenant $tenant): array
     {
-        try {
-            $paymentSettings = $tenant->run(fn (): array => [
-                'total' => ElectronicPaymentSetting::count(),
-                'active' => ElectronicPaymentSetting::where('is_active', true)->count(),
-            ]);
-        } catch (Throwable) {
-            // run() does not end tenancy when the callback throws.
-            tenancy()->end();
-            $paymentSettings = null;
-        }
+        $paymentSettings = [
+            'total' => ElectronicPaymentSetting::where('tenant_id', $tenant->id)->count(),
+            'active' => ElectronicPaymentSetting::where('tenant_id', $tenant->id)->where('is_active', true)->count(),
+        ];
 
         return [
             'paymentSettings' => $paymentSettings,
