@@ -552,6 +552,16 @@ introduced by financiero commit `81422ebd` (`App\Pdf\Palette`, `App\Pdf\Issuer`,
   `App\Office\Helpers\Treasury\AssessmentLiquidationTable`.
 - `signatures`: centred signature lines, three per row.
 
+The kit is per tenant, behind the `pdf-document-restyle` feature (off by
+default, `tenants:feature pdf-document-restyle --tenant=<id> --on`). While it
+is off, the controllers render, through `App\Services\Pdf\DocumentView::name()`,
+the v0.1 copy of each kit document kept under `resources/views/pdf/classic/`
+(same path after `pdf.`, with the old `tenant-header`, `tenant-footer` and
+`liquidation-table` partials). Wrap any new `Pdf::view()` of a kit document
+in `DocumentView::name()`. `ClassicDocumentPdfRenderingTest` renders every
+classic document. Delete `pdf/classic` and `DocumentView` once every tenant
+has the feature on.
+
 Format dates with `App\Services\Pdf\DocumentDate` (`app.user_timezone`),
 not a hardcoded timezone. Columns cast as `date` (midnight UTC, such as an
 installment's `due_date`) go through `DocumentDate::day()`, which prints them

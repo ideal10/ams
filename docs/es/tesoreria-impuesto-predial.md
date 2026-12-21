@@ -490,11 +490,24 @@ esta prioridad:
    del descuento.
 3. **Sin descuento:** último día antes de que empiece `interest_start_month`.
 
-### Plantillas PDF (Apariencia v0.1)
+### Plantillas PDF (kit de documentos y apariencia v0.1)
 
-Los documentos PDF de cara al ciudadano/funcionario mantienen el diseño
-visual oficial v0.1. Los bloques compartidos viven en
-`resources/views/pdf/treasury/partials/`:
+Desde 2026-12 los PDF de Tesorería, salvo las facturas persuasivas y las
+notificaciones que se arman con ellas, usan el kit de documentos de
+`resources/views/pdf/document/` (ver la versión en inglés de esta guía). El
+kit va por tenant, detrás de la función `pdf-document-restyle` (apagada por
+defecto; `tenants:feature pdf-document-restyle --tenant=<id> --on`).
+Apagada, los controladores renderizan, mediante
+`App\Services\Pdf\DocumentView::name()`, la copia v0.1 de cada documento
+que se guarda en `resources/views/pdf/classic/` (la misma ruta después de
+`pdf.`). Todo `Pdf::view()` nuevo de un documento del kit debe pasar por
+`DocumentView::name()`. Cuando todos los tenants la tengan encendida, se
+borran `pdf/classic` y `DocumentView`.
+
+La apariencia v0.1 (las copias de `pdf/classic` y las facturas persuasivas)
+se describe a continuación. Los bloques compartidos viven en
+`resources/views/pdf/treasury/partials/` (`tenant-header`, `tenant-footer` y
+`liquidation-table` ahora están en `resources/views/pdf/classic/treasury/partials/`):
 
 - `styles` — el CSS v0.1 (banners azul claro `#b5d8fc`, tablas con bordes,
   pie de página fijo, marca de agua "anulado", tamaño de código de barras);
