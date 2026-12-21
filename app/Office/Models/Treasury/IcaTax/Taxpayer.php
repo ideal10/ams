@@ -75,4 +75,9 @@ class Taxpayer extends Model
     {
         return $this->hasMany(Declaration::class);
     }
+
+    public function simpleRegimeTransfers(): HasMany
+    {
+        return $this->hasMany(SimpleRegimeTransfer::class);
+    }
 }

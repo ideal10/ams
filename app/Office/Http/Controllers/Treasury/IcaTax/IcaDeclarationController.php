@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationInput;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationResult;
 use App\Office\Calculators\Treasury\IcaTax\LineResult;
+use App\Office\Calculators\Treasury\IcaTax\WithholdingInput;
 use App\Office\Enums\Treasury\IcaTax\ActivityType;
 use App\Office\Enums\Treasury\IcaTax\CalculationMode;
 use App\Office\Enums\Treasury\IcaTax\DeclarationStatus;
@@ -19,6 +20,7 @@ use App\Office\Models\Treasury\IcaTax\DeclarationSanction;
 use App\Office\Models\Treasury\IcaTax\EconomicActivity;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
+use App\Office\Models\Treasury\IcaTax\WithholdingDetail;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Support\Money\MoneyFactory;
@@ -111,7 +113,8 @@ class IcaDeclarationController extends Controller
 
     public function show(Declaration $declaration): Response
     {
-        $declaration->load(['taxpayer.party', 'lines', 'activities', 'sanctions', 'paymentSlips', 'filer', 'replaces', 'replacement']);
+        $declaration->load(['taxpayer.party', 'lines', 'activities', 'sanctions', 'paymentSlips', 'filer', 'replaces', 'replacement', 'withholdingDetails']);
+        $input = DeclarationInput::fromArray($declaration->inputs ?? []);
 
         return Inertia::render('treasury/ica-tax/declarations/Show', [
             'declaration' => [
@@ -131,13 +134,26 @@ class IcaDeclarationController extends Controller
                 'replacement' => $declaration->replacement === null ? null : ['id' => $declaration->replacement->id, 'version' => $declaration->replacement->version],
                 'lines' => $declaration->lines->map(fn (DeclarationLine $line) => [
                     'line' => $line->line->value,
-                    'label' => $line->line->label(),
+                    'label' => $declaration->form_type->lineLabel($line->line),
                     'calculated_amount' => MoneyFactory::toDecimalString($line->calculated_amount),
                     'amount' => MoneyFactory::toDecimalString($line->amount),
                     'is_override' => $line->is_override,
                     'override_reason' => $line->override_reason,
                     'explanation' => $line->explanation,
                 ]),
+                'withholdings' => $declaration->withholdingDetails->map(fn (WithholdingDetail $row) => [
+                    'identification' => $row->identification,
+                    'name' => $row->name,
+                    'base' => $row->base === null ? null : MoneyFactory::toDecimalString($row->base),
+                    'rate_per_mil' => $row->rate_per_mil,
+                    'amount' => MoneyFactory::toDecimalString($row->amount),
+                ]),
+                'edited_prefills' => collect($input->editedPrefills())->map(fn (array $edited, int $line) => [
+                    'line' => $line,
+                    'label' => FormLine::from($line)->label(),
+                    'found' => MoneyFactory::toDecimalString($edited['found']),
+                    'declared' => MoneyFactory::toDecimalString($edited['declared']),
+                ])->values(),
                 'sanctions' => $declaration->sanctions->map(fn (DeclarationSanction $sanction) => [
                     'kind' => $sanction->kind->label(),
                     'amount' => MoneyFactory::toDecimalString($sanction->amount),
@@ -190,6 +206,7 @@ class IcaDeclarationController extends Controller
                 'overrides' => array_map(fn (array $override) => ['amount' => MoneyFactory::toDecimalString($override['amount']), 'reason' => $override['reason']], $input->overrides),
                 'discount_percentage' => $input->discountPercentage,
                 'interest_percentage' => $input->interestPercentage,
+                'withholdings' => array_map(fn (WithholdingInput $row) => $row->toArray(), $input->withholdings),
             ],
             'taxpayer' => $this->taxpayer($declaration->taxpayer),
             ...$this->formOptions(),
@@ -280,7 +297,8 @@ class IcaDeclarationController extends Controller
         return [
             'taxpayers' => Taxpayer::query()->with('party')->where('status', TaxpayerStatus::ACTIVE)->limit(500)->get()->map(fn (Taxpayer $taxpayer) => $this->taxpayer($taxpayer)),
             'activities' => EconomicActivity::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name'])->map(fn (EconomicActivity $activity) => ['id' => $activity->id, 'code' => $activity->code, 'name' => $activity->name]),
-            'formTypes' => $this->options(FormType::cases()),
+            'formTypes' => $this->options(FormType::fileable()),
+            'withholdingLines' => array_map(fn (FormLine $line) => $line->value, FormType::WITHHOLDING->lines() ?? []),
             'activityTypes' => $this->options(ActivityType::cases()),
             'calculationModes' => $this->options(CalculationMode::cases()),
             'lines' => array_map(fn (FormLine $line) => [

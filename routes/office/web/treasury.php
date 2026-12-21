@@ -126,6 +126,9 @@ Route::name('treasury.')->prefix('treasury')
             Route::post('ica_declarations/{declaration}/payment_slips', [Treasury\IcaTax\IcaPaymentSlipController::class, 'store'])->name('ica_payment_slips.store');
             Route::post('ica_payment_slips/{paymentSlip}/payment', [Treasury\IcaTax\IcaPaymentSlipController::class, 'registerPayment'])->name('ica_payment_slips.register_payment');
 
+            Route::get('ica_simple_transfers', [Treasury\IcaTax\IcaSimpleRegimeTransferController::class, 'index'])->name('ica_simple_transfers.index');
+            Route::post('ica_simple_transfers', [Treasury\IcaTax\IcaSimpleRegimeTransferController::class, 'store'])->name('ica_simple_transfers.store');
+
             Route::get('ica_tax_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'index'])->name('ica_tax_settings.index');
             Route::post('ica_tax_settings/year_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'upsertYearSetting'])->name('ica_tax_settings.year_settings.upsert');
             Route::post('ica_tax_settings/legacy_defaults', [Treasury\IcaTax\IcaTaxSettingsController::class, 'installLegacyDefaults'])->name('ica_tax_settings.legacy_defaults.install');

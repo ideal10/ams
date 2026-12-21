@@ -113,6 +113,10 @@ return [
             'taxpayer_cancelled' => 'El contribuyente está cancelado en el registro de industria y comercio.',
             'period_required' => 'El formulario :form se presenta por período; indique el período.',
             'too_many_installments' => 'La declaración admite como máximo :max cuotas para el año :year.',
+            'simple_through_dian' => 'El régimen SIMPLE se paga a la DIAN; registre la transferencia en lugar de una declaración.',
+            'not_withholding_agent' => 'El contribuyente no está inscrito como agente retenedor de industria y comercio.',
+            'not_self_withholder' => 'El contribuyente no está inscrito como autorretenedor de industria y comercio.',
+            'simple_transfer_recorded' => 'La transferencia :reference ya está registrada para ese contribuyente y período.',
         ],
     ],
 

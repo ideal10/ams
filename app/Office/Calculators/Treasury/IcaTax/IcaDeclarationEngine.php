@@ -33,8 +33,18 @@ use Money\Money;
  */
 class IcaDeclarationEngine
 {
+    /** Financiero's concept for ICA withheld (`tesoingresos_ica_det`), as the ReteICA screen books it. */
+    public const string WITHHELD_FINANCIERO_CODE = 'P11';
+
+    /** Financiero's concept for ICA interest, which the ReteICA screen books its interest to. */
+    public const string INTEREST_FINANCIERO_CODE = 'P16';
+
     public function calculate(DeclarationInput $input, RuleSet $rules): DeclarationResult
     {
+        if ($rules->formType->isWithholding()) {
+            return $this->calculateWithholding($input, $rules);
+        }
+
         $lines = [];
         $set = function (FormLine $line, Money $amount, array $explanation = [], ?int $conceptId = null) use (&$lines, $input): Money {
             $override = $input->overrides[$line->value] ?? null;
@@ -504,16 +514,7 @@ class IcaDeclarationEngine
 
         $posting[] = new PostingComponent(FormLine::NEXT_ADVANCE, FormLine::NEXT_ADVANCE->defaultFinancieroCode(), LedgerConcept::ICA, $lines[FormLine::NEXT_ADVANCE->value]->amount, FormLine::NEXT_ADVANCE->label());
 
-        $sanctionTotal = $lines[FormLine::SANCTIONS->value];
-        $sanctionAmounts = $this->sharedOverride($sanctionTotal->amount, array_map(fn (SanctionResult $sanction): Money => $sanction->amount, $sanctions));
-
-        foreach ($sanctions as $index => $sanction) {
-            $posting[] = new PostingComponent(FormLine::SANCTIONS, $sanction->financieroCode ?? FormLine::SANCTIONS->defaultFinancieroCode(), LedgerConcept::ICA_SANCTION, $sanctionAmounts[$index], (string) ($sanction->explanation['rule'] ?? 'Sanción'));
-        }
-
-        if ($sanctions === [] && $sanctionTotal->amount->isPositive()) {
-            $posting[] = new PostingComponent(FormLine::SANCTIONS, FormLine::SANCTIONS->defaultFinancieroCode(), LedgerConcept::ICA_SANCTION, $sanctionTotal->amount, FormLine::SANCTIONS->label());
-        }
+        $posting = [...$posting, ...$this->sanctionComponents($lines, $sanctions)];
 
         foreach ($this->partsWithOverride($discountParts, $discount, $components, 'applies_discount') as $part) {
             $posting[] = new PostingComponent(FormLine::DISCOUNT, $part['concept']->discount_financiero_code, LedgerConcept::ICA, $part['amount']->negative(), 'Descuento '.$part['concept']->name, $part['concept']->financiero_code);
@@ -526,6 +527,124 @@ class IcaDeclarationEngine
         $posting[] = new PostingComponent(FormLine::VOLUNTARY_PAYMENT, FormLine::VOLUNTARY_PAYMENT->defaultFinancieroCode(), LedgerConcept::ICA, $lines[FormLine::VOLUNTARY_PAYMENT->value]->amount, FormLine::VOLUNTARY_PAYMENT->label());
 
         return array_values(array_filter($posting, fn (PostingComponent $component): bool => ! $component->amount->isZero()));
+    }
+
+    /**
+     * Each sanction as booked; when staff typed another line 31 total, it is
+     * shared between them.
+     *
+     * @param  array<int, LineResult>  $lines
+     * @param  list<SanctionResult>  $sanctions
+     * @return list<PostingComponent>
+     */
+    private function sanctionComponents(array $lines, array $sanctions): array
+    {
+        $posting = [];
+        $sanctionTotal = $lines[FormLine::SANCTIONS->value];
+        $sanctionAmounts = $this->sharedOverride($sanctionTotal->amount, array_map(fn (SanctionResult $sanction): Money => $sanction->amount, $sanctions));
+
+        foreach ($sanctions as $index => $sanction) {
+            $posting[] = new PostingComponent(FormLine::SANCTIONS, $sanction->financieroCode ?? FormLine::SANCTIONS->defaultFinancieroCode(), LedgerConcept::ICA_SANCTION, $sanctionAmounts[$index], (string) ($sanction->explanation['rule'] ?? 'Sanción'));
+        }
+
+        if ($sanctions === [] && $sanctionTotal->amount->isPositive()) {
+            $posting[] = new PostingComponent(FormLine::SANCTIONS, FormLine::SANCTIONS->defaultFinancieroCode(), LedgerConcept::ICA_SANCTION, $sanctionTotal->amount, FormLine::SANCTIONS->label());
+        }
+
+        return $posting;
+    }
+
+    /**
+     * A withholding or self-withholding return: what was withheld (line
+     * 25, the sum of its rows), sanctions on it (31), what is owed (33 and
+     * 35), late interest (37) and the total rounded as on the annual form
+     * (38 and 40). No discount applies. It is booked as Financiero's ReteICA
+     * screen books it: the amount withheld under P11, sanctions under their
+     * code, interest under P16.
+     */
+    private function calculateWithholding(DeclarationInput $input, RuleSet $rules): DeclarationResult
+    {
+        $lines = [];
+        $set = function (FormLine $line, Money $amount, array $explanation = []) use (&$lines, $input): Money {
+            $override = $input->overrides[$line->value] ?? null;
+            $lines[$line->value] = new LineResult($line, $amount, $override['amount'] ?? $amount, $explanation, $override['reason'] ?? null);
+
+            return $lines[$line->value]->amount;
+        };
+
+        // The annual lines the sanction rules read are zero on these returns.
+        foreach (FormLine::inputs() as $line) {
+            $set($line, MoneyFactory::zero());
+        }
+
+        $withheld = $set(FormLine::TOTAL_TAX, $input->totalWithheld(), ['formula' => 'Σ retenciones', 'rows' => count($input->withholdings)]);
+
+        $sanctions = $this->sanctions($input, $rules, $withheld, $lines);
+        $sanctionTotal = $set(FormLine::SANCTIONS, array_reduce($sanctions, fn (Money $carry, SanctionResult $sanction): Money => $carry->add($sanction->amount), MoneyFactory::zero()), ['sanctions' => count($sanctions)]);
+
+        $balanceDue = $set(FormLine::BALANCE_DUE, $withheld->add($sanctionTotal), ['formula' => '25 + 31']);
+        $set(FormLine::FAVOR_BALANCE, MoneyFactory::zero());
+        $amountToPay = $set(FormLine::AMOUNT_TO_PAY, $balanceDue, ['formula' => '33']);
+
+        [$interest, $explanation] = $this->withholdingInterest($input, $rules, $withheld, $amountToPay);
+        $interest = $set(FormLine::INTEREST, $interest, $explanation);
+
+        $beforeRounding = $amountToPay->add($interest);
+        $totalToPay = LegacyRounding::toNearestThousandHalfUp($beforeRounding);
+        $totalToPay = $totalToPay->isNegative() ? MoneyFactory::zero() : $totalToPay;
+        $set(FormLine::TOTAL_TO_PAY, $totalToPay, ['formula' => 'round(35 + 37, -3)']);
+        $total = $set(FormLine::TOTAL_WITH_VOLUNTARY, $totalToPay, ['formula' => '38']);
+
+        $components = [
+            new PostingComponent(FormLine::TOTAL_TAX, self::WITHHELD_FINANCIERO_CODE, LedgerConcept::ICA, $lines[FormLine::TOTAL_TAX->value]->amount, $rules->formType->lineLabel(FormLine::TOTAL_TAX)),
+            ...$this->sanctionComponents($lines, $sanctions),
+            new PostingComponent(FormLine::INTEREST, self::INTEREST_FINANCIERO_CODE, LedgerConcept::ICA_INTEREST, $interest, 'Intereses de mora', self::WITHHELD_FINANCIERO_CODE),
+        ];
+
+        $kept = array_map(fn (FormLine $line): int => $line->value, $rules->formType->lines() ?? FormLine::cases());
+        $lines = array_intersect_key($lines, array_flip($kept));
+        ksort($lines);
+
+        return new DeclarationResult(
+            lines: $lines,
+            activities: [],
+            sanctions: $sanctions,
+            components: array_values(array_filter($components, fn (PostingComponent $component): bool => ! $component->amount->isZero())),
+            roundingAdjustment: $totalToPay->subtract($beforeRounding),
+            total: $total,
+        );
+    }
+
+    /**
+     * Line 37 of a withholding return: the typed percentage of what was
+     * withheld, or late interest on it from the due date to the payment
+     * date.
+     *
+     * @return array{0: Money, 1: array<string, mixed>}
+     */
+    private function withholdingInterest(DeclarationInput $input, RuleSet $rules, Money $withheld, Money $amountToPay): array
+    {
+        if (! $withheld->isPositive() || ! $amountToPay->isPositive()) {
+            return [MoneyFactory::zero(), []];
+        }
+
+        if ($rules->interestMode === InterestMode::PERCENTAGE) {
+            $percentage = $input->interestPercentage;
+
+            return $percentage === null || (float) $percentage === 0.0
+                ? [MoneyFactory::zero(), []]
+                : [LegacyRounding::ratio($withheld, $percentage, 100), ['percentage' => $percentage]];
+        }
+
+        $paidOn = $input->paymentDate();
+
+        if ($rules->interestMode === InterestMode::FROZEN || $input->dueOn === null || ! $paidOn->greaterThan($input->dueOn)) {
+            return [MoneyFactory::zero(), []];
+        }
+
+        $interest = ($rules->lateInterest)(Money::min($withheld, $amountToPay), $input->dueOn, $paidOn);
+
+        return [$interest['amount'], $interest['explanation']];
     }
 
     /**

@@ -31,6 +31,15 @@ interface DeclarationDraft {
     overrides: Record<number, { amount: string; reason: string }>;
     discount_percentage: string | null;
     interest_percentage: string | null;
+    withholdings: WithholdingRow[];
+}
+
+interface WithholdingRow {
+    identification: string;
+    name: string;
+    base: string;
+    rate_per_mil: string;
+    amount: string;
 }
 
 const props = defineProps<{
@@ -42,6 +51,7 @@ const props = defineProps<{
     activityTypes: IcaOption[];
     calculationModes: IcaOption[];
     lines: IcaFormLine[];
+    withholdingLines: number[];
 }>();
 
 const draft = props.declaration;
@@ -63,7 +73,15 @@ const form = useForm({
     overrides: { ...(draft?.overrides ?? {}) } as Record<number, { amount: string; reason: string }>,
     discount_percentage: draft?.discount_percentage ?? '',
     interest_percentage: draft?.interest_percentage ?? '',
+    withholdings: (draft?.withholdings ?? []).map((row) => ({ ...row, base: row.base ?? '', rate_per_mil: row.rate_per_mil ?? '', amount: row.amount ?? '' })) as WithholdingRow[],
 });
+
+const isWithholding = computed(() => form.form_type === 'withholding' || form.form_type === 'self_withholding');
+const visibleLines = computed(() => (isWithholding.value ? props.lines.filter((line) => props.withholdingLines.includes(line.line)) : props.lines));
+
+function addWithholding(): void {
+    form.withholdings.push({ identification: '', name: '', base: '', rate_per_mil: '', amount: '' });
+}
 
 const results = ref<Record<number, IcaLineResult>>({});
 const previewError = ref<string | null>(null);
@@ -73,6 +91,12 @@ function payload(): Record<string, unknown> {
     const data = form.data() as Record<string, unknown>;
     data.activities = form.activities.filter((activity) => activity.economic_activity_id !== null);
     data.overrides = Object.fromEntries(Object.entries(form.overrides).filter(([, override]) => override.amount !== '' && override.amount !== null));
+    data.withholdings = isWithholding.value ? form.withholdings.filter((row) => row.identification !== '') : [];
+
+    if (isWithholding.value) {
+        data.activities = [];
+        data.amounts = {};
+    }
 
     if (draft !== null) {
         delete data.taxpayer_id;
@@ -202,7 +226,25 @@ function submit(): void {
             </FormField>
         </FormSection>
 
-        <FormSection title="Actividades gravadas">
+        <FormSection v-if="isWithholding" :title="form.form_type === 'withholding' ? 'Retenciones practicadas' : 'Autorretenciones'">
+            <div class="ui-span-full flex flex-col gap-2">
+                <div v-for="(row, position) in form.withholdings" :key="position" class="grid grid-cols-12 items-center gap-2">
+                    <UiInput v-model="row.identification" class="col-span-2" placeholder="Identificación" :aria-label="`Identificación ${position + 1}`"></UiInput>
+                    <UiInput v-model="row.name" class="col-span-4" placeholder="Nombre" :aria-label="`Nombre ${position + 1}`"></UiInput>
+                    <UiInput v-model="row.base" type="number" min="0" class="col-span-2" placeholder="Base" :aria-label="`Base ${position + 1}`"></UiInput>
+                    <UiInput v-model="row.rate_per_mil" type="number" min="0" step="0.001" class="col-span-1" placeholder="‰" :aria-label="`Tarifa ${position + 1}`"></UiInput>
+                    <UiInput v-model="row.amount" type="number" min="0" class="col-span-2" placeholder="Valor retenido" :aria-label="`Valor retenido ${position + 1}`"></UiInput>
+                    <UiButton variant="danger-outline" size="sm" class="col-span-1" @click="form.withholdings.splice(position, 1)">Quitar</UiButton>
+                </div>
+                <p v-if="form.errors.withholdings" class="text-note text-danger-text">{{ form.errors.withholdings }}</p>
+                <div>
+                    <UiButton size="sm" @click="addWithholding">Agregar fila</UiButton>
+                </div>
+                <p class="text-note text-muted">Sin valor retenido, se calcula como base × tarifa por mil.</p>
+            </div>
+        </FormSection>
+
+        <FormSection v-else title="Actividades gravadas">
             <div class="ui-span-full flex flex-col gap-2">
                 <div v-for="(activity, position) in form.activities" :key="position" class="grid grid-cols-12 items-center gap-2">
                     <UiSelect
@@ -224,12 +266,12 @@ function submit(): void {
 
         <UiAlert v-if="previewError" tone="warning">{{ previewError }}</UiAlert>
 
-        <UiTable :columns="lineColumns" :rows="lines" row-key="line">
+        <UiTable :columns="lineColumns" :rows="visibleLines" row-key="line">
             <template #cell-label="{ row }">
                 <span class="text-muted">{{ row.line }}.</span> {{ row.label }}
             </template>
             <template #cell-amount="{ row }">
-                <UiInput v-if="row.input" v-model="form.amounts[row.line]" type="number" min="0" step="1" class="text-right" :aria-label="`Renglón ${row.line}`"></UiInput>
+                <UiInput v-if="row.input && !isWithholding" v-model="form.amounts[row.line]" type="number" min="0" step="1" class="text-right" :aria-label="`Renglón ${row.line}`"></UiInput>
                 <UiInput v-else-if="row.concept && manual" v-model="form.manual_amounts[row.line]" type="number" min="0" step="1" class="text-right" :aria-label="`Renglón ${row.line}`"></UiInput>
                 <span v-else>{{ results[row.line] ? formatCurrency(results[row.line].amount) : '—' }}</span>
             </template>

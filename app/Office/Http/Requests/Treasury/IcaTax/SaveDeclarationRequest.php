@@ -5,6 +5,7 @@ namespace App\Office\Http\Requests\Treasury\IcaTax;
 use App\Office\Calculators\Treasury\IcaTax\ActivityInput;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationInput;
 use App\Office\Calculators\Treasury\IcaTax\TaxpayerProfile;
+use App\Office\Calculators\Treasury\IcaTax\WithholdingInput;
 use App\Office\Enums\Treasury\IcaTax\ActivityType;
 use App\Office\Enums\Treasury\IcaTax\CalculationMode;
 use App\Office\Enums\Treasury\IcaTax\FormLine;
@@ -32,7 +33,7 @@ class SaveDeclarationRequest extends FormRequest
 
         return [
             'taxpayer_id' => [$creating ? 'required' : 'prohibited', 'string', Rule::exists('ica_tax_taxpayers', 'id')],
-            'form_type' => [$creating ? 'required' : 'prohibited', Rule::enum(FormType::class)],
+            'form_type' => [$creating ? 'required' : 'prohibited', Rule::enum(FormType::class)->only(FormType::fileable())],
             'fiscal_year' => [$creating ? 'required' : 'prohibited', 'integer', 'min:2000', 'max:'.((int) now()->format('Y'))],
             'period' => ['nullable', 'integer', 'min:1', 'max:12'],
             'activity_type' => ['required', Rule::enum(ActivityType::class)],
@@ -53,6 +54,12 @@ class SaveDeclarationRequest extends FormRequest
             'overrides.*.reason' => ['required', 'string', 'max:500'],
             'discount_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'interest_percentage' => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'withholdings' => ['array', 'max:5000'],
+            'withholdings.*.identification' => ['required', 'string', 'max:20', 'regex:/^[0-9A-Za-z.\-\s]+$/'],
+            'withholdings.*.name' => ['required', 'string', 'max:255'],
+            'withholdings.*.base' => $money,
+            'withholdings.*.rate_per_mil' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'withholdings.*.amount' => ['nullable', 'required_without_all:withholdings.*.base,withholdings.*.rate_per_mil', ...$money],
         ];
     }
 
@@ -72,6 +79,9 @@ class SaveDeclarationRequest extends FormRequest
             'filed_on' => 'fecha de presentación',
             'paid_on' => 'fecha de pago',
             'overrides.*.reason' => 'motivo del ajuste',
+            'withholdings.*.identification' => 'identificación del retenido',
+            'withholdings.*.name' => 'nombre del retenido',
+            'withholdings.*.amount' => 'valor retenido',
         ];
     }
 
@@ -118,6 +128,13 @@ class SaveDeclarationRequest extends FormRequest
             discountPercentage: isset($data['discount_percentage']) ? (string) $data['discount_percentage'] : null,
             interestPercentage: isset($data['interest_percentage']) ? (string) $data['interest_percentage'] : null,
             paidOn: isset($data['paid_on']) ? CarbonImmutable::parse($data['paid_on']) : null,
+            withholdings: array_values(array_map(fn (array $row): WithholdingInput => WithholdingInput::fromArray([
+                'identification' => $row['identification'],
+                'name' => $row['name'],
+                'amount' => $row['amount'] ?? null,
+                'base' => $row['base'] ?? null,
+                'rate_per_mil' => isset($row['rate_per_mil']) ? (string) $row['rate_per_mil'] : null,
+            ]), $data['withholdings'] ?? [])),
         );
     }
 }

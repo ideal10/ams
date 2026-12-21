@@ -69,6 +69,7 @@ use Money\Money;
  * @property Collection<int, DeclarationLine> $lines
  * @property Collection<int, DeclarationActivity> $activities
  * @property Collection<int, DeclarationSanction> $sanctions
+ * @property Collection<int, WithholdingDetail> $withholdingDetails
  */
 class Declaration extends Model
 {
@@ -158,6 +159,11 @@ class Declaration extends Model
     public function sanctions(): HasMany
     {
         return $this->hasMany(DeclarationSanction::class);
+    }
+
+    public function withholdingDetails(): HasMany
+    {
+        return $this->hasMany(WithholdingDetail::class);
     }
 
     public function paymentSlips(): HasMany

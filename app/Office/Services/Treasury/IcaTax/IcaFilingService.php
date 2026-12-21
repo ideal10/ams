@@ -8,6 +8,7 @@ use App\Office\Calculators\Treasury\IcaTax\DeclarationResult;
 use App\Office\Calculators\Treasury\IcaTax\IcaDeclarationEngine;
 use App\Office\Calculators\Treasury\IcaTax\PostingComponent;
 use App\Office\Calculators\Treasury\IcaTax\TaxpayerProfile;
+use App\Office\Calculators\Treasury\IcaTax\WithholdingInput;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\IcaTax\ActivityType;
 use App\Office\Enums\Treasury\IcaTax\DeclarationStatus;
@@ -18,6 +19,7 @@ use App\Office\Enums\Treasury\IcaTax\TaxpayerStatus;
 use App\Office\Enums\Treasury\Ledger\TaxType;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Exceptions\Treasury\IcaTax\IcaTaxRefused;
+use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\DueDate;
 use App\Office\Models\Treasury\IcaTax\Establishment;
@@ -25,6 +27,7 @@ use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Models\Treasury\IcaTax\YearSetting;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Services\Parties\IdentificationNumber;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\TaxpayerAccountResolver;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
@@ -57,6 +60,7 @@ class IcaFilingService
         private TaxpayerAccountResolver $accounts,
         private DeclarationCharges $charges,
         private FinancieroPostingRecorder $postings,
+        private IcaPrefill $prefill,
     ) {}
 
     /**
@@ -103,7 +107,8 @@ class IcaFilingService
     {
         self::assertAvailable();
 
-        $input = $input->withDates($input->filedOn, $input->paidOn, $this->dueOn($taxpayer, $formType, $fiscalYear, $period), $replaces?->balance_due);
+        $input = $this->withPrefill($taxpayer, $formType, $fiscalYear, $input)
+            ->withDates($input->filedOn, $input->paidOn, $this->dueOn($taxpayer, $formType, $fiscalYear, $period), $replaces?->balance_due);
 
         return $this->engine->calculate($input, $this->rules->resolve($formType, $fiscalYear, $input->paymentDate()));
     }
@@ -116,6 +121,7 @@ class IcaFilingService
     {
         self::assertAvailable();
         $this->assertFileable($taxpayer, $formType, $fiscalYear, $period, $installments);
+        $input = $this->withPrefill($taxpayer, $formType, $fiscalYear, $input);
 
         return DB::transaction(function () use ($taxpayer, $formType, $fiscalYear, $period, $activityType, $input, $installments): Declaration {
             $declaration = new Declaration([
@@ -161,6 +167,7 @@ class IcaFilingService
             }
 
             $this->assertFileable($declaration->taxpayer, $declaration->form_type, $declaration->fiscal_year, $declaration->period, $installments);
+            $input = $this->withPrefill($declaration->taxpayer, $declaration->form_type, $declaration->fiscal_year, $input);
             $declaration->update([
                 'activity_type' => $activityType,
                 'calculation_mode' => $input->calculationMode,
@@ -330,6 +337,7 @@ class IcaFilingService
         $declaration->lines()->delete();
         $declaration->activities()->delete();
         $declaration->sanctions()->delete();
+        $declaration->withholdingDetails()->delete();
 
         foreach ($result->lines as $line) {
             $declaration->lines()->create([
@@ -352,6 +360,21 @@ class IcaFilingService
                 'rate_per_mil' => $activity->input->ratePerMil,
                 'income' => $activity->input->income,
                 'tax' => $activity->tax,
+            ]);
+        }
+
+        $parties = Party::query()
+            ->whereIn('identification_number', array_map(fn (WithholdingInput $row): string => IdentificationNumber::normalize($row->identification), $input->withholdings))
+            ->pluck('id', 'identification_number');
+
+        foreach ($input->withholdings as $row) {
+            $declaration->withholdingDetails()->create([
+                'party_id' => $parties[IdentificationNumber::normalize($row->identification)] ?? null,
+                'identification' => IdentificationNumber::normalize($row->identification),
+                'name' => $row->name,
+                'base' => $row->base,
+                'rate_per_mil' => $row->ratePerMil,
+                'amount' => $row->withheld(),
             ]);
         }
 
@@ -385,6 +408,15 @@ class IcaFilingService
         return $result;
     }
 
+    /**
+     * An annual return takes what AMS knows for lines 27, 28, 29 and 32 on
+     * the lines left blank (`IcaPrefill`); other returns are left as typed.
+     */
+    private function withPrefill(Taxpayer $taxpayer, FormType $formType, int $fiscalYear, DeclarationInput $input): DeclarationInput
+    {
+        return $formType === FormType::ANNUAL ? $input->withPrefill($this->prefill->amounts($taxpayer, $fiscalYear)) : $input;
+    }
+
     private function dueOn(Taxpayer $taxpayer, FormType $formType, int $fiscalYear, ?int $period): ?CarbonInterface
     {
         return DueDate::resolve($formType, $fiscalYear, $period, $taxpayer->party->identification_number);
@@ -415,6 +447,18 @@ class IcaFilingService
     {
         if ($taxpayer->status === TaxpayerStatus::CANCELLED) {
             throw new IcaTaxRefused('exceptions.office.ica_tax.taxpayer_cancelled');
+        }
+
+        if (! $formType->isFileable()) {
+            throw new IcaTaxRefused('exceptions.office.ica_tax.simple_through_dian');
+        }
+
+        if ($formType === FormType::WITHHOLDING && ! $taxpayer->is_withholding_agent) {
+            throw new IcaTaxRefused('exceptions.office.ica_tax.not_withholding_agent');
+        }
+
+        if ($formType === FormType::SELF_WITHHOLDING && ! $taxpayer->is_self_withholder) {
+            throw new IcaTaxRefused('exceptions.office.ica_tax.not_self_withholder');
         }
 
         if ($formType->isPeriodic() && $period === null) {

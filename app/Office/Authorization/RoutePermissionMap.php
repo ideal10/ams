@@ -115,6 +115,7 @@ class RoutePermissionMap
                 $t.'ica_payment_slips.store' => Permission::IcaPaymentSlipsCreate,
                 $t.'ica_payment_slips.register_payment' => Permission::IcaPaymentSlipsRegisterPayment,
             ],
+            self::resource($t.'ica_simple_transfers', Permission::IcaSimpleTransfersView, Permission::IcaSimpleTransfersManage, ['index'], ['store']),
             self::resource($t.'ica_tax_settings', Permission::IcaTaxSettingsView, Permission::IcaTaxSettingsManage, ['index'], [
                 'year_settings.upsert', 'legacy_defaults.install', 'concepts.active_toggle', 'activities.store', 'sanction_rules.store',
                 'due_dates.store', 'due_dates.destroy', 'discounts.store', 'discounts.destroy',

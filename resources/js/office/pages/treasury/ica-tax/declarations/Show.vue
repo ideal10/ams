@@ -31,6 +31,8 @@ interface DeclarationDetail extends IcaDeclarationRow {
     lines: { line: number; label: string; calculated_amount: string; amount: string; is_override: boolean; override_reason: string | null }[];
     sanctions: { kind: string; amount: string }[];
     payment_slips: IcaPaymentSlipRow[];
+    withholdings: { identification: string; name: string; base: string | null; rate_per_mil: string | null; amount: string }[];
+    edited_prefills: { line: number; label: string; found: string; declared: string }[];
 }
 
 const props = defineProps<{
@@ -50,6 +52,13 @@ function startPayment(slip: IcaPaymentSlipRow): void {
     payingSlip.value = slip;
     paymentForm.amount = slip.total;
 }
+
+const withholdingColumns: UiColumn[] = [
+    { key: 'name', label: 'Retenido' },
+    { key: 'base', label: 'Base', align: 'right' },
+    { key: 'rate_per_mil', label: 'Tarifa (‰)', align: 'right' },
+    { key: 'amount', label: 'Valor retenido', align: 'right' },
+];
 
 const lineColumns: UiColumn[] = [
     { key: 'label', label: 'Renglón' },
@@ -120,6 +129,21 @@ const slipColumns: UiColumn[] = [
                 </template>
             </dl>
         </UiPanel>
+
+        <UiAlert v-if="declaration.edited_prefills.length" tone="warning" title="Valores distintos a los que AMS encontró:">
+            <ul class="list-disc pl-5">
+                <li v-for="edited in declaration.edited_prefills" :key="edited.line">
+                    Renglón {{ edited.line }} ({{ edited.label }}): declarado {{ formatCurrency(edited.declared) }}, AMS encontró {{ formatCurrency(edited.found) }}.
+                </li>
+            </ul>
+        </UiAlert>
+
+        <UiTable v-if="declaration.withholdings.length" :columns="withholdingColumns" :rows="declaration.withholdings.map((row, position) => ({ ...row, id: position }))">
+            <template #cell-name="{ row }">{{ row.identification }} — {{ row.name }}</template>
+            <template #cell-base="{ row }">{{ row.base === null ? '—' : formatCurrency(row.base) }}</template>
+            <template #cell-rate_per_mil="{ row }">{{ row.rate_per_mil ?? '—' }}</template>
+            <template #cell-amount="{ row }">{{ formatCurrency(row.amount) }}</template>
+        </UiTable>
 
         <UiTable :columns="lineColumns" :rows="declaration.lines" row-key="line">
             <template #cell-label="{ row }"><span class="text-muted">{{ row.line }}.</span> {{ row.label }}</template>
