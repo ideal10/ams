@@ -517,7 +517,7 @@ para las notificaciones legales públicas.
 
 `PersuasiveInvoice` tiene variantes de diseño por tenant, seleccionadas con
 `App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
-(`entity_settings.persuasive_invoice_template` en la base de datos del tenant,
+(`persuasive_invoice_template`, leída con `EntitySetting::current()` y
 editable en la configuración de predial). Cada caso apunta a un parcial de contenido, encabezado y pie, más un
 parcial opcional de estilos. `BOXED` y `CODED_HEADER` comparten el cuerpo y
 solo cambian encabezado/pie. `IPU_BILLING_SYSTEM` porta el formato Word

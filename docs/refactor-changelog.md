@@ -357,13 +357,17 @@ payroll operator, persuasive invoice layout) and the central
 `tenant_id`, which forced `tenancy()->central()` hops and exposed the whole
 tenant row (including `data`) to every Inertia page.
 
-**Now (feature/tenant-settings):** the business data is the single-row tenant
-table `entity_settings` (`EntitySetting::current()`), edited by entity staff in
-Office, and the payment settings are a tenant table that Admin edits inside
-`$tenant->run()`. Pages get a whitelisted `entity.settings` prop instead of the
-`tenant` prop, PDFs read `$entitySettings`, and `tenants:copy-settings` moves
-the old values. The destructive cleanup of the central columns and table is a
-separate, later release. See `docs/data-tenancy-legacy.md`.
+**Now (feature/tenant-settings):** the business data also lives in the
+single-row tenant table `entity_settings`, and the payment settings in a
+tenant table under the same ids. Every write lands in both copies. The
+per-tenant feature `tenant-settings` chooses which copy is read
+(`EntitySetting::current()`, `ElectronicPaymentService`) and where the
+business data is edited: Admin's tenant form while it is off, Office once it
+is on. Pages get a whitelisted `entity.settings` prop instead of the `tenant`
+prop, PDFs read `$entitySettings`, and `tenants:copy-settings` fills the
+tenant copies with the values written before this release. The destructive
+cleanup of the central columns and table is a separate, later release. See
+`docs/data-tenancy-legacy.md`.
 
 ---
 

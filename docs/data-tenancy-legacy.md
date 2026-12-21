@@ -62,39 +62,57 @@ Tenant examples:
 
 ### Entity settings
 
-Each tenant database holds two settings tables that used to be central:
+The entity's business data and payment settings have a copy in each tenant
+database as well as in the central database. Which copy is read, and where it
+is edited, follows the per-tenant feature `tenant-settings` (off by default,
+switched with `tenants:feature`). Every write lands in both copies, so the
+flag can be turned on and back off at any time.
 
 - `entity_settings` (model `App\Office\Models\EntitySetting`, morph alias
   `entity_setting`): a single row with the legal name printed on documents
   (`entity`, distinct from the display name on the central `entities` row),
   department, tax identification, contact details, the debit `bank_account`,
-  the `payroll_operator` and the `persuasive_invoice_template`. Read it with
-  `EntitySetting::current()` (an unsaved empty row when none exists). Entity
-  staff edit it in Office (`office.authorization.entity_settings.*`); Admin only
-  seeds the row when it creates the tenant (`SeedEntitySettings` in the tenant
-  creation pipeline, legal name defaulting to the entity name). The persuasive
-  invoice layout keeps its own Office page. The payroll operator is edited on
-  the same Office page and also written by Financiero through its API. PDF templates receive it as `$entitySettings`
-  through a `pdf.*` view composer. Inertia pages get it as `entity.settings`:
-  Counter only the public identity and contact fields
-  (`EntitySetting::PUBLIC_ATTRIBUTES`), Office all of them.
+  the `payroll_operator` and the `persuasive_invoice_template`
+  (`EntitySetting::COLUMNS`, the same columns as on the central `tenants`
+  row).
+  - Read with `EntitySetting::current()`: the central `tenants` row's
+    columns while the flag is off (a read-only copy that refuses to save),
+    the tenant row once it is on. `EntitySetting::stored()` is always the
+    tenant row.
+  - Write with `EntitySetting::write()`: it saves the tenant row, and the
+    model copies the changed columns to the central row. A central edit
+    (Admin's tenant form) is copied into the tenant row by `Tenant`. A new
+    tenant gets its row from `SeedEntitySettings`, starting from the central
+    columns, legal name defaulting to the entity name.
+  - Edited in Admin's tenant form while the flag is off. Once it is on, the
+    tenant form keeps only the name and domains and entity staff edit the
+    data in Office (`office.authorization.entity_settings.*`, 404 while the
+    flag is off). The persuasive invoice layout keeps its own Office page
+    either way, and Financiero writes the payroll operator through its API.
+  - PDF templates receive it as `$entitySettings` through a `pdf.*` view
+    composer. Inertia pages get it as `entity.settings`: Counter only the
+    public identity and contact fields (`EntitySetting::PUBLIC_ATTRIBUTES`),
+    Office all of them.
 - The PDF letterhead logo and signature are files, not columns: the tenant's
   `storage/app/private/{logo,signature}.{png,jpg}`, read by
-  `TreasuryLogoHelper`/`TreasurySignatureHelper`. Entity staff upload them on
-  the same Office entity settings page; Admin no longer edits them.
-- `electronic_payment_settings` (model
-  `App\Office\Models\Treasury\ElectronicPaymentSetting`): the eCollect and
-  Wompi gateway configuration, without a `tenant_id`. Admin manages it inside
-  `$tenant->run()` through tenant-scoped routes
-  (`admin/tenants/{tenant}/electronic-payment-settings/{setting}`); its index
-  visits every tenant, the explicit cross-tenant case.
+  `TreasuryLogoHelper`/`TreasurySignatureHelper`. They are uploaded on Admin's
+  tenant form while the flag is off and on the Office entity settings page
+  once it is on.
+- Payment settings: Admin edits the central `electronic_payment_settings` rows
+  (`App\Models\ElectronicPaymentSetting`, with `tenant_id`) either way. Every
+  save, delete and restore is copied into the tenant's own
+  `electronic_payment_settings` table under the same id (no `tenant_id`; read
+  through `App\Office\Models\Treasury\EntityElectronicPaymentSetting`).
+  `ElectronicPaymentService` reads the central rows while the flag is off and
+  the tenant copy once it is on.
 
-`tenants:copy-settings` copies the old central values into the tenant databases
+`tenants:copy-settings` fills the tenant copies from the central values
 (every tenant, inactive included, unless `--tenant` narrows it; idempotent,
 `--force` to overwrite, non-zero exit if any tenant fails; payment settings
-keep their ids). Changes to
-both models are audited in the tenant `activity_log` (log name `settings`);
-history recorded before the move stays in the central log.
+keep their ids). It is needed for data written before this release, and
+`tenants:feature tenant-settings --on` runs it for the tenant before turning
+the flag on. Dropping the central columns and table is a later release, once
+every tenant has the flag on.
 
 Tenant databases also hold the authorization tables (`roles`, `permissions`,
 `model_has_roles`, `model_has_permissions`, `role_has_permissions`, created by

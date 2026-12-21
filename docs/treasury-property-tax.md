@@ -547,8 +547,8 @@ sections), `PersuasiveInvoice`, and `OfficialLiquidationNotice`
 
 `PersuasiveInvoice` has per-tenant layout variants selected through
 `App\Office\Enums\Treasury\PropertyTax\PersuasiveInvoiceTemplate`
-(`entity_settings.persuasive_invoice_template` in the tenant database, edited
-under the property-tax settings). Each case maps to a content, header, and footer partial, plus an
+(`persuasive_invoice_template`, read through `EntitySetting::current()` and
+edited under the property-tax settings). Each case maps to a content, header, and footer partial, plus an
 optional extra stylesheet partial. `BOXED` and `CODED_HEADER` share one body
 and only swap header/footer. `IPU_BILLING_SYSTEM` ports San Juan de Arama's
 "MODELO FACTURA IPU" Word format: Letter paper, its own legal wording and

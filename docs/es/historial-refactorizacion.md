@@ -395,14 +395,17 @@ operador de nómina, plantilla de factura persuasiva) y la tabla central
 `electronic_payment_settings` guardaba las credenciales de las pasarelas con
 `tenant_id`.
 
-**Ahora (feature/tenant-settings):** los datos de negocio son la tabla de una
-sola fila `entity_settings` del tenant (`EntitySetting::current()`), editada en
-Office por el personal de la entidad, y la configuración de pagos es una tabla
-del tenant que Admin edita dentro de `$tenant->run()`. Las páginas reciben una
-propiedad `entity.settings` filtrada en lugar de `tenant`, los PDF leen
-`$entitySettings` y `tenants:copy-settings` traslada los valores antiguos. La
-limpieza destructiva de las columnas y la tabla centrales va en un release
-posterior. Ver `docs/es/datos-tenencia-legado.md`.
+**Ahora (feature/tenant-settings):** los datos de negocio también están en la
+tabla de una sola fila `entity_settings` del tenant, y la configuración de
+pagos en una tabla del tenant con los mismos ids. Toda escritura llega a las
+dos copias. La función por tenant `tenant-settings` decide qué copia se lee
+(`EntitySetting::current()`, `ElectronicPaymentService`) y dónde se editan los
+datos de negocio: el formulario de tenant de Admin con la función apagada,
+Office con la función encendida. Las páginas reciben una propiedad
+`entity.settings` filtrada en lugar de `tenant`, los PDF leen
+`$entitySettings` y `tenants:copy-settings` llena las copias del tenant con los
+valores escritos antes de este release. La limpieza destructiva de las
+columnas y la tabla centrales va en un release posterior. Ver `docs/es/datos-tenencia-legado.md`.
 
 ---
 

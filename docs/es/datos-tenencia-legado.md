@@ -78,34 +78,54 @@ Ejemplos de datos tenant:
 
 ### Configuración de la entidad
 
-Cada base de datos tenant contiene dos tablas de configuración que antes eran
-centrales:
+Los datos de negocio de la entidad y su configuración de pagos tienen una copia
+en cada base de datos tenant además de la central. Qué copia se lee y dónde se
+edita depende de la función por tenant `tenant-settings` (apagada por defecto,
+se cambia con `tenants:feature`). Toda escritura llega a las dos copias, así
+que la función se puede encender y volver a apagar en cualquier momento.
 
 - `entity_settings` (modelo `App\Office\Models\EntitySetting`, alias `entity_setting`):
   una sola fila con el nombre legal que se imprime en los documentos (`entity`,
   distinto del nombre para mostrar de la fila central de `entities`),
   departamento, identificación tributaria, datos de contacto, la
   `bank_account` de débito, el `payroll_operator` y la
-  `persuasive_invoice_template`. Se lee con `EntitySetting::current()`. El
-  personal de la entidad la edita en Office
-  (`office.authorization.entity_settings.*`); Admin solo crea la fila al crear
-  el tenant (`SeedEntitySettings`). El operador de nómina se edita en la misma
-  página de Office y Financiero también lo escribe por su API. Las plantillas PDF la reciben como
-  `$entitySettings` y las páginas Inertia como `entity.settings` (Counter solo
-  recibe los campos públicos de identidad y contacto).
+  `persuasive_invoice_template` (las mismas columnas de la fila central de
+  `tenants`).
+  - Se lee con `EntitySetting::current()`: las columnas de la fila central
+    mientras la función está apagada, la fila del tenant cuando está
+    encendida. `EntitySetting::stored()` siempre es la fila del tenant.
+  - Se escribe con `EntitySetting::write()`, que guarda la fila del tenant y
+    copia los cambios a la fila central. Una edición central (formulario de
+    tenant en Admin) se copia a la fila del tenant. Un tenant nuevo recibe su
+    fila de `SeedEntitySettings`, a partir de las columnas centrales.
+  - Con la función apagada se edita en el formulario de tenant de Admin. Con
+    la función encendida, ese formulario solo conserva el nombre y los
+    dominios y el personal de la entidad la edita en Office
+    (`office.authorization.entity_settings.*`, 404 con la función apagada).
+    Financiero también escribe el operador de nómina por su API.
+  - Las plantillas PDF la reciben como `$entitySettings` y las páginas
+    Inertia como `entity.settings` (Counter solo recibe los campos públicos
+    de identidad y contacto).
 - El logo del membrete y la firma de los PDF son archivos, no columnas:
   `storage/app/private/{logo,signature}.{png,jpg}` del tenant, leídos por
-  `TreasuryLogoHelper`/`TreasurySignatureHelper`. El personal de la entidad los
-  carga en la misma página de configuración de Office; Admin ya no los edita.
-- `electronic_payment_settings` (modelo
-  `App\Office\Models\Treasury\ElectronicPaymentSetting`): configuración de
-  eCollect y Wompi, sin `tenant_id`. Admin la gestiona dentro de
-  `$tenant->run()` con rutas por tenant; el índice recorre todos los tenants.
+  `TreasuryLogoHelper`/`TreasurySignatureHelper`. Se cargan en el formulario
+  de tenant de Admin con la función apagada y en la página de configuración
+  de Office con la función encendida.
+- Configuración de pagos: Admin edita siempre las filas centrales de
+  `electronic_payment_settings` (`App\Models\ElectronicPaymentSetting`, con
+  `tenant_id`). Cada guardado, borrado y restauración se copia a la tabla
+  `electronic_payment_settings` del tenant con el mismo id (sin `tenant_id`;
+  se lee con `App\Office\Models\Treasury\EntityElectronicPaymentSetting`).
+  `ElectronicPaymentService` lee las filas centrales con la función apagada y
+  la copia del tenant con la función encendida.
 
-`tenants:copy-settings` copia los valores centrales a las bases de datos de los
-tenants (todos, incluidos los inactivos, salvo que `--tenant` los limite;
-idempotente; `--force` sobrescribe). Los cambios se auditan en el `activity_log` del tenant (nombre de
-log `settings`); el historial anterior queda en el log central.
+`tenants:copy-settings` llena las copias del tenant con los valores centrales
+(todos los tenants, incluidos los inactivos, salvo que `--tenant` los limite;
+idempotente; `--force` sobrescribe). Hace falta para los datos escritos antes
+de este release, y `tenants:feature tenant-settings --on` lo ejecuta para el
+tenant antes de encender la función. Eliminar las columnas y la tabla
+centrales es un release posterior, cuando todos los tenants la tengan
+encendida.
 
 Migración del esquema tenant:
 
