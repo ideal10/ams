@@ -29,6 +29,24 @@ enum IdType: string
         return self::tryFromMapped('igac', strtoupper(trim((string) $code)));
     }
 
+    /**
+     * Resolve a Financiero `terceros.tipodoc` (the DIAN document type code),
+     * or null when the code is unknown.
+     */
+    public static function fromDian(?string $code): ?self
+    {
+        return self::tryFromMapped('dian', trim((string) $code));
+    }
+
+    /**
+     * The DIAN document type code Financiero stores in `terceros.tipodoc`,
+     * or null for a type it has no code for (the IGAC placeholder).
+     */
+    public function dianCode(): ?string
+    {
+        return static::maps()['dian'][$this->value] ?? null;
+    }
+
     protected static function maps(): array
     {
         return [
@@ -55,6 +73,19 @@ enum IdType: string
                 self::PP->value => 'P',
                 self::NUIP->value => 'U',
                 self::BLANK->value => 'X',
+            ],
+            'dian' => [
+                self::RC->value => '11',
+                self::TI->value => '12',
+                self::CC->value => '13',
+                self::TE->value => '21',
+                self::CE->value => '22',
+                self::NIT->value => '31',
+                self::PP->value => '41',
+                self::DIE->value => '42',
+                self::PEP->value => '47',
+                self::FOREIGN_NIT->value => '50',
+                self::NUIP->value => '91',
             ],
         ];
     }

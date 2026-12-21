@@ -26,6 +26,7 @@ use App\Office\Models\EntitySetting;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
@@ -226,6 +227,7 @@ class AppServiceProvider extends ServiceProvider
             'oauth_authorization_code' => OAuthAuthorizationCode::class,
             'oauth_client' => OAuthClient::class,
             'office_user' => OfficeUser::class,
+            'party' => Party::class,
             'payment_receipt' => PaymentReceipt::class,
             'payroll_sheet' => PayrollSheet::class,
             'payroll_sheet_entry' => PayrollSheetEntry::class,

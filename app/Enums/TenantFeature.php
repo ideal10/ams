@@ -36,12 +36,23 @@ enum TenantFeature: string
      */
     case CounterRestyle = 'counter-restyle';
 
+    /**
+     * Keeps the entity's people and organizations in `parties`, a copy of
+     * Financiero's `terceros`: property owners and taxpayer accounts are
+     * linked to them, and a scheduled comparison keeps them current. An old
+     * Financiero does not share its `terceros`: then only what AMS keeps to
+     * itself works. Off, nothing is written to `parties` or to `terceros`,
+     * and every screen reads the yearly owner copies as before.
+     */
+    case Parties = 'parties';
+
     public function label(): string
     {
         return match ($this) {
             self::TreasuryLedger => 'Registro de cuenta del contribuyente',
             self::TenantSettings => 'Datos de la entidad en su propia base de datos',
             self::CounterRestyle => 'Nuevo diseño del portal ciudadano',
+            self::Parties => 'Terceros compartidos con Financiero',
         };
     }
 
@@ -57,7 +68,8 @@ enum TenantFeature: string
         return match ($this) {
             self::TreasuryLedger,
             self::TenantSettings,
-            self::CounterRestyle => [],
+            self::CounterRestyle,
+            self::Parties => [],
         };
     }
 
@@ -72,7 +84,8 @@ enum TenantFeature: string
         return match ($this) {
             self::TreasuryLedger,
             self::TenantSettings,
-            self::CounterRestyle => [],
+            self::CounterRestyle,
+            self::Parties => [],
         };
     }
 

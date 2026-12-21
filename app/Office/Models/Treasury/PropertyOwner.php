@@ -6,6 +6,8 @@ use App\Contracts\HasPiiFields;
 use App\Enums\IdType;
 use App\Enums\PiiMaskType;
 use App\Models\Concerns\AuditsChanges;
+use App\Office\Enums\Parties\PartyLinkIssue;
+use App\Office\Models\Parties\Party;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -29,6 +31,9 @@ use Illuminate\Support\Facades\Log;
  * @property bool $is_main Indicates if this owner is the main owner of the property.
  * @property Property $property The property associated with this owner.
  * @property int $property_id The ID of the property associated with this owner.
+ * @property string|null $party_id The party this yearly owner copy is (`parties`), set by `parties:backfill-property-owners`.
+ * @property PartyLinkIssue|null $party_link_issue Why the backfill left it without a party, for review.
+ * @property Party|null $party
  * @property CarbonInterface|null $deleted_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -68,6 +73,7 @@ class PropertyOwner extends Model implements HasPiiFields
         return [
             'identification_type' => IdType::class,
             'is_main' => 'boolean',
+            'party_link_issue' => PartyLinkIssue::class,
         ];
     }
 
@@ -146,5 +152,10 @@ class PropertyOwner extends Model implements HasPiiFields
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function party(): BelongsTo
+    {
+        return $this->belongsTo(Party::class);
     }
 }
