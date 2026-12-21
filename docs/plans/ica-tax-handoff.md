@@ -42,6 +42,7 @@ vendor/bin/sail artisan test --compact tests/Office/Unit/IcaTax tests/Office/Fea
 
 - `IcaDeclarationEngineTest` (unit), `IcaFilingTest` (services, ledger, postings), `IcaTaxpayerRegistrationTest` (party writes and lookup), `IcaStaffFilingControllerTest` (pages end to end), `IcaTaxFlagsOffTest` (flag off: 404s, no navigation, no writes, no Financiero calls).
 - Financiero: `tests/Unit/Modules/Tesoreria/IndustriaComercio/IcaTaxPostingEndpointTest.php`, green in CI.
+- AMS CI ("Tests", run 50841834443): `migrate --seed` passes with the ICA migration (an earlier run caught two index names over 64 characters, fixed in `fix(ica): name the two ICA indexes…`). It then stops at "Build frontend assets" on Wayfinder `@/routes/site/*` imports that CI does not generate, the same failure as on `feature/parties` and `feature/ideal10-oauth-sso`, so PHPUnit did not run in CI either. No ICA file is among the build errors.
 
 ## Judgment calls (no user available; revisit if wrong)
 
