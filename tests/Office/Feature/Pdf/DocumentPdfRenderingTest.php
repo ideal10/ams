@@ -3,7 +3,7 @@
 namespace Tests\Office\Feature\Pdf;
 
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
-use App\Office\Models\PrivateUser;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
@@ -17,10 +17,10 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
-use Database\Factories\Private\Models\PrivateUserFactory;
-use Database\Factories\Private\Models\Treasury\PropertyFactory;
-use Database\Factories\Private\Models\Treasury\PropertyRecordFactory;
-use Database\Factories\Private\Models\Treasury\PropertyTax\DocumentSettingFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
+use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -37,7 +37,7 @@ use Tests\TenantTestCase;
  */
 class DocumentPdfRenderingTest extends TenantTestCase
 {
-    private PrivateUser $user;
+    private OfficeUser $user;
 
     protected function setUp(): void
     {
@@ -59,7 +59,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         Storage::disk('local')->putFileAs('private', UploadedFile::fake()->image('logo.png', 160, 160), 'logo.png');
         DocumentSettingFactory::new()->create();
 
-        $this->user = PrivateUserFactory::new()->create(['name' => 'María José Pérez']);
+        $this->user = OfficeUserFactory::new()->create(['name' => 'María José Pérez']);
     }
 
     public function test_invoice(): void
@@ -67,7 +67,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $property = $this->billableProperty(range(2014, 2026));
         $invoice = $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: now());
 
-        $this->assertPdf('01-factura-predial', $this->privateGet('properties.invoices.download', [$property, $invoice]));
+        $this->assertPdf('01-factura-predial', $this->officeGet('properties.invoices.download', [$property, $invoice]));
     }
 
     public function test_invoice_spanning_several_pages(): void
@@ -75,7 +75,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $property = $this->billableProperty(range(1994, 2026));
         $invoice = $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: now());
 
-        $this->assertPdf('02-factura-predial-varias-paginas', $this->privateGet('properties.invoices.download', [$property, $invoice]));
+        $this->assertPdf('02-factura-predial-varias-paginas', $this->officeGet('properties.invoices.download', [$property, $invoice]));
     }
 
     public function test_invoice_carries_the_last_vigencias_to_the_page_of_the_stubs(): void
@@ -120,7 +120,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $property = $this->billableProperty([2025, 2026]);
         $invoice = $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: now());
 
-        $this->assertPdf('03-factura-predial-publica', $this->get(route('public.property-tax.invoice.download', [$property, $invoice], false)));
+        $this->assertPdf('03-factura-predial-publica', $this->get(route('counter.property-tax.invoice.download', [$property, $invoice], false)));
     }
 
     public function test_account_statement(): void
@@ -128,7 +128,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         $property = $this->billableProperty(range(2012, 2026), owners: 3);
         $statement = $this->documents()->generateAndPersistAccountStatementForProperty(property: $property, now: now());
 
-        $this->assertPdf('04-estado-de-cuenta', $this->privateGet('properties.account_statements.download', [$property, $statement]));
+        $this->assertPdf('04-estado-de-cuenta', $this->officeGet('properties.account_statements.download', [$property, $statement]));
     }
 
     public function test_authorized_invoice(): void
@@ -144,7 +144,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         ]);
         $authorized->assessments()->attach($statement->assessments);
 
-        $this->assertPdf('05-factura-autorizada', $this->privateGet('properties.authorized_invoices.download', [$property, $authorized]));
+        $this->assertPdf('05-factura-autorizada', $this->officeGet('properties.authorized_invoices.download', [$property, $authorized]));
     }
 
     public function test_authorized_invoice_embeds_its_barcode_as_a_data_uri(): void
@@ -192,8 +192,8 @@ class DocumentPdfRenderingTest extends TenantTestCase
             ]);
         }
 
-        $this->assertPdf('06-acuerdo-de-pago', $this->privateGet('properties.agreements.download', [$property, $agreement]));
-        $this->assertPdf('07-cuota-acuerdo-de-pago', $this->privateGet('properties.agreements.installments.download', [$property, $agreement, $agreement->installments()->where('number', 4)->first()]));
+        $this->assertPdf('06-acuerdo-de-pago', $this->officeGet('properties.agreements.download', [$property, $agreement]));
+        $this->assertPdf('07-cuota-acuerdo-de-pago', $this->officeGet('properties.agreements.installments.download', [$property, $agreement, $agreement->installments()->where('number', 4)->first()]));
     }
 
     public function test_agreement_prints_installment_due_dates_on_their_calendar_day(): void
@@ -233,7 +233,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
             'ip' => '10.0.0.15',
         ]);
 
-        $this->assertPdf('08-paz-y-salvo', $this->privateGet('properties.clearance_certificates.download', [$property, $certificate]));
+        $this->assertPdf('08-paz-y-salvo', $this->officeGet('properties.clearance_certificates.download', [$property, $certificate]));
     }
 
     public function test_public_clearance_certificate(): void
@@ -247,7 +247,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
             'ip' => '10.0.0.15',
         ]);
 
-        $this->assertPdf('08b-paz-y-salvo-publico', $this->get(route('public.property-tax.clearance-certificate.download', [$property, $certificate], false)));
+        $this->assertPdf('08b-paz-y-salvo-publico', $this->get(route('counter.property-tax.clearance-certificate.download', [$property, $certificate], false)));
     }
 
     public function test_forgiveness(): void
@@ -263,7 +263,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         ]);
         $forgiveness->assessments()->attach($statement->assessments);
 
-        $this->assertPdf('09-prescripcion', $this->privateGet('properties.forgiveness.download', [$property, $forgiveness]));
+        $this->assertPdf('09-prescripcion', $this->officeGet('properties.forgiveness.download', [$property, $forgiveness]));
     }
 
     public function test_exemption(): void
@@ -280,7 +280,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
         ]);
         $exemption->assessments()->attach($statement->assessments);
 
-        $this->assertPdf('10-exoneracion', $this->privateGet('properties.exemptions.download', [$property, $exemption]));
+        $this->assertPdf('10-exoneracion', $this->officeGet('properties.exemptions.download', [$property, $exemption]));
     }
 
     public function test_property_history(): void
@@ -292,7 +292,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
             $this->documents()->generateAndPersistInvoiceForProperty(property: $property, now: $at);
         }
 
-        $this->assertPdf('11-historico-predial', $this->privateGet('properties.download', [$property]));
+        $this->assertPdf('11-historico-predial', $this->officeGet('properties.download', [$property]));
     }
 
     private function assessmentsTotal(AccountStatement $statement): string
@@ -310,9 +310,9 @@ class DocumentPdfRenderingTest extends TenantTestCase
     /**
      * @param  array<int, mixed>  $parameters
      */
-    private function privateGet(string $route, array $parameters): TestResponse
+    private function officeGet(string $route, array $parameters): TestResponse
     {
-        return $this->actingAs($this->user, 'private')->get(route('private.treasury.'.$route, $parameters, false));
+        return $this->actingAs($this->user, 'office')->get(route('office.treasury.'.$route, $parameters, false));
     }
 
     private function assertPdf(string $name, TestResponse $response): void
