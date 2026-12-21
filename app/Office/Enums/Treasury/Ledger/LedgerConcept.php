@@ -7,6 +7,8 @@ namespace App\Office\Enums\Treasury\Ledger;
  * the assessment detail types (see `YearAmounts::ALLOCATABLE`); interest is
  * kept net of its discount, since that is what is collected. `CREDIT_BALANCE`
  * is money received beyond what was owed (saldo a favor), with no fiscal year.
+ * ICA lines also carry Financiero's concept code (`TransactionLine::concept_code`),
+ * since each entity configures its own ICA concepts.
  */
 enum LedgerConcept: string
 {
@@ -20,6 +22,7 @@ enum LedgerConcept: string
     case STREET_LIGHTING = 'street_lighting';
     case ICA = 'ica';
     case ICA_INTEREST = 'ica_interest';
+    case ICA_SANCTION = 'ica_sanction';
     case CREDIT_BALANCE = 'credit_balance';
 
     /**
@@ -51,7 +54,8 @@ enum LedgerConcept: string
     public function category(): LedgerCategory
     {
         return match ($this) {
-            self::ADMINISTRATIVE_CHARGE => LedgerCategory::SANCTION,
+            self::ADMINISTRATIVE_CHARGE,
+            self::ICA_SANCTION => LedgerCategory::SANCTION,
             self::PROPERTY_INTEREST,
             self::FIRE_DEPARTMENT_INTEREST,
             self::ENVIRONMENTAL_INTEREST,
@@ -73,6 +77,7 @@ enum LedgerConcept: string
     {
         return match ($this) {
             self::ADMINISTRATIVE_CHARGE => 0,
+            self::ICA_SANCTION => 1,
             self::PROPERTY_INTEREST => 0,
             self::FIRE_DEPARTMENT_INTEREST => 1,
             self::ENVIRONMENTAL_INTEREST => 2,
@@ -99,6 +104,7 @@ enum LedgerConcept: string
             self::STREET_LIGHTING => 'Alumbrado público',
             self::ICA => 'Industria y comercio',
             self::ICA_INTEREST => 'Intereses industria y comercio',
+            self::ICA_SANCTION => 'Sanciones industria y comercio',
             self::CREDIT_BALANCE => 'Saldo a favor',
         };
     }

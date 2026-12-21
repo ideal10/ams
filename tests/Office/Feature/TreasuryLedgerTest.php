@@ -143,6 +143,7 @@ class TreasuryLedgerTest extends TenantTestCase
             'street_lighting' => LedgerCategory::TAX,
             'ica' => LedgerCategory::TAX,
             'ica_interest' => LedgerCategory::INTEREST,
+            'ica_sanction' => LedgerCategory::SANCTION,
             'credit_balance' => LedgerCategory::CREDIT,
         ], $charge->fresh('lines')->lines->mapWithKeys(fn (TransactionLine $line) => [$line->concept->value => $line->category])->all());
         $this->assertSame(0, TransactionLine::whereNotNull('concept_code')->orWhereNotNull('period')->count());

@@ -114,6 +114,7 @@ class ImputationAllocatorTest extends TestCase
 
         $this->assertSame([
             'administrative_charge',
+            'ica_sanction',
             'property_interest',
             'fire_department_interest',
             'environmental_interest',
