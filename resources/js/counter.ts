@@ -2,23 +2,11 @@ import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
-import Echo from 'laravel-echo';
-import Pusher from 'pusher-js';
+import { startEcho } from '@/counter/echo';
 import 'bootstrap';
 import type { DefineComponent } from 'vue';
 
-window.Pusher = Pusher;
-window.Echo = new Echo({
-    broadcaster: 'pusher',
-    key: import.meta.env.VITE_PUSHER_APP_KEY,
-    cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER ?? 'mt1',
-    wsHost: import.meta.env.VITE_PUSHER_HOST,
-    wsPort: import.meta.env.VITE_PUSHER_PORT ? Number(import.meta.env.VITE_PUSHER_PORT) : 6001,
-    wssPort: import.meta.env.VITE_PUSHER_PORT ? Number(import.meta.env.VITE_PUSHER_PORT) : 6001,
-    forceTLS: import.meta.env.VITE_PUSHER_SCHEME === 'https',
-    enabledTransports: ['ws', 'wss'],
-    disableStats: true,
-});
+startEcho();
 
 createInertiaApp({
     id: 'counter-app',
