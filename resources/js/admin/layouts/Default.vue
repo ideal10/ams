@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { useAppName } from '@/shared/composables/useAppName';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import type { AdminPageProps } from '@/admin/types/AdminPageProps';
 import { useAdminUser } from '../composables/useAdminUser';
 import { index as entitiesIndex } from '@/actions/App/Http/Controllers/EntityController';
 import { index as entityLevelsIndex } from '@/actions/App/Http/Controllers/EntityLevelController';
 import { index as tenantsIndex } from '@/actions/App/Http/Controllers/TenantController';
 import { index as epsIndex } from '@/actions/App/Http/Controllers/ElectronicPaymentSettingController';
 import { index as bridgeIndex } from '@/actions/App/Http/Controllers/FinancieroBridgeController';
+import { index as commandRunsIndex } from '@/actions/App/Http/Controllers/AdminCommandRunController';
 import { destroy as logout } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
 
 const appName = useAppName();
 const user = useAdminUser();
+const page = usePage<AdminPageProps>();
 defineProps<{ title?: string }>();
 </script>
 
@@ -55,6 +58,12 @@ defineProps<{ title?: string }>();
                 <li>
                     <Link :href="bridgeIndex()" class="nav-link link-body-emphasis">
                         Financiero Bridge
+                    </Link>
+                </li>
+
+                <li v-if="page.props.commandRunnerAvailable">
+                    <Link :href="commandRunsIndex()" class="nav-link link-body-emphasis">
+                        Command Runner
                     </Link>
                 </li>
 

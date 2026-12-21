@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Counter\Models\CounterUser;
 use App\Enums\OfficeModule;
 use App\Enums\TenantFeature;
+use App\Models\AdminCommandRun;
 use App\Models\AdminUser;
 use App\Models\ElectronicPaymentSetting;
 use App\Models\Entity;
@@ -128,6 +129,7 @@ class AppServiceProvider extends ServiceProvider
     {
         return [
             'account_statement' => AccountStatement::class,
+            'admin_command_run' => AdminCommandRun::class,
             'admin_user' => AdminUser::class,
             'agreement' => Agreement::class,
             'agreement_installment' => AgreementInstallment::class,

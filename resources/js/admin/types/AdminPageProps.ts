@@ -4,5 +4,6 @@ import type { AdminUser } from '@/admin/types/models/AdminUser';
 export interface AdminPageProps extends SharedPageProps {
     auth: {
         user: AdminUser | null
-    }
+    },
+    commandRunnerAvailable: boolean
 };

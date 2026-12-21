@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminCommandRunController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ElectronicPaymentSettingController;
 use App\Http\Controllers\EntityController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\WelcomeController;
+use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
@@ -21,6 +23,11 @@ Route::prefix('admin')->group(function () {
         Route::resource('entity-levels', EntityLevelController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('tenants', TenantController::class);
         Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
+
+        // Off unless ADMIN_COMMAND_RUNNER_ENABLED; see config/admin.php.
+        Route::middleware(EnsureCommandRunnerIsAvailable::class)->group(function () {
+            Route::resource('command-runs', AdminCommandRunController::class)->only(['index', 'store', 'show']);
+        });
 
         Route::prefix('financiero-bridge')->name('financiero-bridge.')->group(function () {
             Route::get('/', [FinancieroBridgeController::class, 'index'])->name('index');

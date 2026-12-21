@@ -3,6 +3,7 @@
 namespace Tests\Office\Feature\Audit;
 
 use App\Counter\Models\CounterUser;
+use App\Models\AdminCommandRun;
 use App\Models\Concerns\AuditsChanges;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
@@ -41,6 +42,7 @@ class AuditCoverageTest extends TestCase
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
         CounterUser::class => 'Citizen self-registration; high volume and not staff-managed.',
         FinancieroServiceToken::class => 'Secret token; never logged.',
+        AdminCommandRun::class => 'The command runner log is itself the audit trail of what Admin users ran.',
         FinancieroServicePrincipal::class => 'Service identity minted by an artisan command and written with tenancy initialized, so its activity would land in a tenant database.',
     ];
 
