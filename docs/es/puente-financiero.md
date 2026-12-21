@@ -110,6 +110,33 @@ durante la migración.
   (ver `brechas.md` §6 para los sitios de llamada restantes que aún lo
   usan).
 
+### Funcionalidades por tenant
+
+El registro de tesorería y el registro de contabilizaciones llegan apagados. Cada
+uno es una `TenantFeature` (Pennant, guardada en la base central, por id de
+tenant), apagada hasta que un operador la enciende para un tenant:
+
+| Funcionalidad | Apagada (por defecto) | Encendida |
+|---|---|---|
+| `treasury-ledger` | No se escribe el registro; las pantallas de cuentas del contribuyente responden 404 y el acuerdo no muestra el progreso | Se escribe y se muestra el registro |
+| `financiero-posting-log` | Cada documento se contabiliza con su propio job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), como antes del registro; la pantalla de contabilizaciones responde 404 | Las contabilizaciones pasan por el registro de abajo |
+| `financiero-main-line` | Los comprobantes no llevan `booking_cycle` ni `user_document`; con el registro encendido, la reversa de un pago electrónico (y su comprobante otra vez después de una) queda para el personal como `manual_booking` | El Financiero del tenant está en su línea `main`: se envían ambos campos y los pagos electrónicos se reversan y se vuelven a contabilizar solos |
+
+Con las tres apagadas, AMS solo llama endpoints y campos que la línea `master`
+de Financiero ya tiene. `financiero-main-line` no es una versión del API (sigue
+siendo v1); solo indica qué adiciones de v1 tiene el Financiero del tenant.
+
+- `php artisan tenants:feature` lista las funcionalidades de cada tenant;
+  `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (o `--off`)
+  cambia una. Sin `--tenant` aplica a todos.
+- `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` apaga
+  funcionalidades para todos los tenants, sin importar lo guardado.
+- Encienda `financiero-main-line` solo cuando el Financiero del tenant esté en la
+  línea `main`. Encienda `financiero-posting-log` y luego ejecute
+  `treasury:backfill-financiero-postings`; encienda `treasury-ledger` y luego
+  `treasury:backfill-agreement-ledger`. Los comandos de backfill, reparación y
+  contabilizaciones detenidas omiten los tenants con la funcionalidad apagada.
+
 ### Registro de contabilizaciones
 
 Todo lo que AMS debe registrar en Contabilidad es una fila de

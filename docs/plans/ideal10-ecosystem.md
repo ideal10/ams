@@ -246,6 +246,24 @@ Issuer model (decided 2026-12-10): **one central issuer** with entity-scoped acc
   - This file moves from entity-portals to branch 1, `feature/treasury-transaction-interim-log`.
 - 2026-12-17 (Financiero `main` moved): `main` is now `092c2da5c` and moved its classes to `modules/` with Spanish names (for example `app/Accounting/ClosedPeriod.php` is `modules/Contabilidad/PeriodoCerrado.php`). The ledger companion's five commits were rebased on it and adapted (tip `e1eaf6e6e`); entity-portals' companion is the same commit; oauth-sso's is `037ec5945`. The docs that named Financiero paths and classes were updated. Pushed (Financiero first). Pending: restack of the other branches.
 
+- 2026-12-20 (user requirement): **every branch lands dark.** Each must merge and deploy to `main` with its features off,
+  behaving as `main` does and calling only what Financiero's `master` line serves, so a release is "merge, migrate"
+  and nothing else. Features are switched on per tenant (per entity once entity-portals lands) afterwards, one at a
+  time. The flag that says a tenant's Financiero is on its `main` line is `financiero-main-line`: it is not an API
+  version, the API stays v1. Branch by branch:
+  - #1 ledger: `treasury-ledger`, `financiero-posting-log`, `financiero-main-line` (done 2026-12-20, see
+    `treasury-transaction-interim-log.md`, "Feature flags").
+  - #2 entity-portals: the renames ship as a refactor, and `/private/*` web and `/private/api/financiero/*` keep
+    answering beside `/office` (this reverses the 2026-12-03 "no `/private` aliases" decision); entities start
+    with every portal and module on.
+  - #3 tenant-settings: settings are copied into the tenant and the central columns kept written, read through one
+    reader behind a `tenant-settings` flag (this reverses the 2026-12-10 "no dual-read" decision); the Office upload
+    and payroll operator screens wait for the flag.
+  - #4 `pdf-document-restyle`, #5 `counter-restyle` (and the Site inert until its domains are configured), #6 the
+    issuer off by config, #7 `parties`, #8 `ica-tax`, each off by default.
+  - Every branch gets a test class proving its features-off behaviour, and `main`'s versions of the tests it
+    changed are run against it with everything off.
+
 ## Open questions
 
 - **How branch 1 reaches production before branch 2.** Financiero's `main` line calls AMS under `/office`, which AMS serves only from entity-portals on. Either both branches are released together, AMS also answers under `/office` in branch 1, or the companion is ported to Financiero's `master` line. Needs a decision before branch 1 is released; nothing in the stack waits for it.

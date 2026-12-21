@@ -362,13 +362,48 @@ under PropertyTax).
   - Git does not work in this worktree from inside the container, so do not rely on `pint --dirty`
     there: pass Pint the changed files by name.
   - `public/build` in the worktree is a git-ignored copy of the main checkout's build.
-- Deploy notes:
-  - Run `tenants:run private:sync-permissions` (new `treasury.financiero_postings.*` and `treasury.taxpayer_accounts.view` permissions).
-  - Run the tenant migrations.
-  - Then run `treasury:backfill-financiero-postings` and `treasury:backfill-agreement-ledger`, but **drain the queue first** (see Q1).
+- Deploy notes (since 2026-12-20 the branch lands dark, see "Feature flags (2026-12-20)"):
+  - Deploying needs no Financiero change: run the tenant migrations and `tenants:run private:sync-permissions`
+    (new `treasury.financiero_postings.*` and `treasury.taxpayer_accounts.view` permissions). Every tenant keeps
+    today's behaviour; the new tables stay empty.
   - **Databases that already renamed `private_users`** (staging, which deploys `feature/ideal10-oauth-sso`,
     and some local ones) are handled: these migrations reference whichever table exists.
-  - Deploy Financiero first (booking cycle and reversal endpoint).
+  - Per tenant, later: drain the queue, `tenants:feature financiero-posting-log --tenant=<id> --on`, then
+    `treasury:backfill-financiero-postings --tenant=<id>` (see Q1); `tenants:feature treasury-ledger --on`, then
+    `treasury:backfill-agreement-ledger --tenant=<id>`. Turn `financiero-main-line` on only once that tenant's
+    Financiero runs the `main` line (booking cycle and reversal endpoint).
+
+## Feature flags (2026-12-20)
+
+User requirement of 2026-12-20: every stack branch must merge and deploy to `main` with its features off, behaving as
+`main` does today and calling only what Financiero's `master` line already serves. This branch does it with three
+`TenantFeature` flags (Pennant, central store, scoped by the string `tenant:<id>`, all off by default); the bridge doc
+("Features per tenant") describes them for operators.
+
+- `treasury-ledger` off: `LedgerOutbox::record()` writes nothing and returns null; the taxpayer account routes answer
+  404 (`EnsureTenantFeature`), their menu link and pending-work counter are hidden, and the agreement page gets
+  `progress: null` (its card is left out).
+- `financiero-posting-log` off: `FinancieroPostingRecorder` writes nothing and dispatches the per-document job instead
+  (`dispatchLegacyJob`), with `main`'s conditions: an abono's or settlement's reversal only when it had synced or
+  failed, and an electronic payment leaving SUCCEEDED is only logged. The three jobs got their `main` body back; when
+  the posting log is on they hand off to it (`queueFromLegacyJob`), as before.
+- `financiero-main-line` off: `FinancieroApiClient::mainLineFields()` drops `booking_cycle` and `user_document` from
+  every payload. With the posting log on, an electronic payment's reversal, or its voucher in a later cycle, becomes a
+  `manual_booking` (`needsMainLine`), because Financiero `master` has no reversal endpoint and would answer the second
+  voucher as already processed.
+- Tests: the branch's ledger and posting tests turn every feature on in `setUp` (`enableTenantFeatures()`);
+  `TenantFeaturesOffTest` covers each path with the features off. `main`'s own versions of the 13 changed test files
+  were also run against this branch with everything off (see "Verification" in the handoff).
+- Known differences with everything off, all deliberate:
+  - the stricter Financiero client: a redirect is a failure, and an electronic payment voucher (property tax or ICA)
+    must be answered with `ok: true`; an empty 200 no longer counts as booked. Every 200 answer of those two endpoints
+    on Financiero `master` carries `ok: true`, so nothing changes against it;
+  - the row locks added to abonos and receipts;
+  - `EmbedTokenController` filling a missing identification number when Financiero sends one;
+  - `treasury:list-unposted-vouchers`' new wording.
+- Check of 2026-12-20: `main`'s versions of the 13 changed test files, run against this branch with everything off:
+  141 passed, 4 failed, all in `FinancieroElectronicPaymentVoucherTest` and all the stricter confirmation above
+  (three fake an empty 200, one expects `post()` to return `true`).
 
 ## Category change (2026-12-17)
 

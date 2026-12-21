@@ -98,6 +98,33 @@ iframe so staff don't need two separate UIs during the migration.
   `Tenant::legacyDatabase()` call site; that mechanism is being phased out
   (see `gaps.md` §6 for the remaining call sites still on it).
 
+### Features per tenant
+
+The ledger and the posting log ship turned off. Each is a `TenantFeature`
+(Pennant, stored centrally, scoped by tenant id), off until an operator turns it
+on for a tenant:
+
+| Feature | Off (default) | On |
+|---|---|---|
+| `treasury-ledger` | No ledger rows are written; the taxpayer account screens answer 404 and the agreement page has no progress card | The ledger below is written and shown |
+| `financiero-posting-log` | Each document is booked by its own job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), as before the posting log; the postings screen answers 404 | Bookings go through the posting log below |
+| `financiero-main-line` | Vouchers carry neither `booking_cycle` nor `user_document`; with the posting log on, an electronic payment's reversal (and its voucher again after one) is left to staff as a `manual_booking` | The tenant's Financiero runs its `main` line: both fields are sent and electronic payments are reversed and booked again automatically |
+
+With all three off, AMS only calls endpoints and fields Financiero's `master`
+line already has. `financiero-main-line` is not an API version (the API stays
+v1); it only says which v1 additions the tenant's Financiero has.
+
+- `php artisan tenants:feature` lists every tenant's features;
+  `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (or `--off`)
+  switches one. Without `--tenant` it applies to every tenant.
+- `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` turns features off
+  for every tenant, whatever was stored (a kill switch).
+- Turn `financiero-main-line` on only after the tenant's Financiero is on the
+  `main` line. Turn on `financiero-posting-log` and then run
+  `treasury:backfill-financiero-postings`; turn on `treasury-ledger` and then run
+  `treasury:backfill-agreement-ledger`. The backfill, repair and stalled-posting
+  commands skip tenants with their feature off.
+
 ### Posting log
 
 Every booking AMS owes Contabilidad is a row in `financiero_postings`
