@@ -12,7 +12,10 @@
  * uploaded on save; links take client logos only) and `removeLogo`.
  *
  * The tenant's name and domains are saved apart (TenantController::update):
- * changing the domains re-syncs the entity's subdomain.
+ * changing the domains re-syncs the entity's subdomain. While the tenant has
+ * `tenant-settings` off, its business data and PDF logo and signature are
+ * saved there too, as main's tenant form did; once it is on, the entity's
+ * staff edit them in Office.
  */
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
@@ -62,6 +65,9 @@ interface LinkRow extends LogoTarget {
     href: string;
 }
 
+/** The tenant business data fields Admin edits while tenant-settings is off (TenantController::BUSINESS_FIELDS). */
+type TenantBusinessField = 'entity' | 'department' | 'identification_number' | 'slogan' | 'address' | 'email' | 'website' | 'phone_number';
+
 const props = defineProps<{
     entity: EditedEntity;
     identity: { uploaded: string | null; clientId: number | null };
@@ -69,7 +75,15 @@ const props = defineProps<{
     clients: LogoClient[];
     suggestions: string[];
     urls: { financiero: string | null; counter: string | null; office: string | null };
-    tenant: { id: string; name: string; domains: string[] } | null;
+    tenant: {
+        id: string;
+        name: string;
+        domains: string[];
+        /** tenant-settings is off: Admin still edits the business data and images. */
+        managesEntitySettings: boolean;
+        settings: Record<TenantBusinessField, string | null> | null;
+        images: { logo: string | null; signature: string | null } | null;
+    } | null;
     integrations: {
         paymentSettings: { total: number; active: number } | null;
         financiero: { hasApiToken: boolean; hasServiceToken: boolean };
@@ -301,9 +315,33 @@ function submit(): void {
 
 // ---- Tenant -------------------------------------------------------------
 
-const tenantForm = useForm({
+const businessFields: TenantBusinessField[] = ['entity', 'department', 'identification_number', 'slogan', 'address', 'email', 'website', 'phone_number'];
+
+const businessLabels: Record<TenantBusinessField, string> = {
+    entity: 'Nombre legal de la entidad',
+    department: 'Departamento',
+    identification_number: 'NIT',
+    slogan: 'Lema',
+    address: 'Dirección',
+    email: 'Correo electrónico',
+    website: 'Sitio web',
+    phone_number: 'Teléfono',
+};
+
+const managesEntitySettings = computed(() => !!props.tenant?.managesEntitySettings);
+
+const tenantForm = useForm<{
+    name: string;
+    domains: { domain: string }[];
+    settings: Record<TenantBusinessField, string>;
+    image_file: File | null;
+    signature_file: File | null;
+}>({
     name: props.tenant?.name ?? '',
     domains: (props.tenant?.domains ?? []).map((domain) => ({ domain })),
+    settings: Object.fromEntries(businessFields.map((field) => [field, props.tenant?.settings?.[field] ?? ''])) as Record<TenantBusinessField, string>,
+    image_file: null,
+    signature_file: null,
 });
 
 function addDomain(): void {
@@ -311,12 +349,40 @@ function addDomain(): void {
 }
 
 function saveTenant(): void {
-    if (props.tenant) {
-        tenantForm.put(updateTenant.url(props.tenant.id), { preserveScroll: true });
+    if (!props.tenant) {
+        return;
     }
+
+    if (!managesEntitySettings.value) {
+        tenantForm.transform((data) => ({ name: data.name, domains: data.domains })).put(updateTenant.url(props.tenant.id), { preserveScroll: true });
+
+        return;
+    }
+
+    // PHP only reads uploaded files from a POST body, so the update is a POST
+    // with a spoofed method (TenantImageUploadTest covers that shape).
+    tenantForm
+        .transform((data) => ({
+            _method: 'put',
+            name: data.name,
+            domains: data.domains,
+            ...data.settings,
+            ...(data.image_file ? { image_file: data.image_file } : {}),
+            ...(data.signature_file ? { signature_file: data.signature_file } : {}),
+        }))
+        .post(updateTenant.url(props.tenant.id), {
+            preserveScroll: true,
+            forceFormData: true,
+            onSuccess: () => tenantForm.reset('image_file', 'signature_file'),
+        });
 }
 
-const domainError = (index: number): string | undefined => (tenantForm.errors as Record<string, string>)[`domains.${index}.domain`];
+const tenantErrors = computed(() => tenantForm.errors as Record<string, string>);
+const domainError = (index: number): string | undefined => tenantErrors.value[`domains.${index}.domain`];
+
+function pickTenantImage(event: Event, field: 'image_file' | 'signature_file'): void {
+    tenantForm[field] = (event.target as HTMLInputElement).files?.[0] ?? null;
+}
 </script>
 
 <template>
@@ -607,6 +673,34 @@ const domainError = (index: number): string | undefined => (tenantForm.errors as
                             </ul>
                             <InputError :message="tenantForm.errors.domains" class="mt-2" />
                             <p class="mt-2 text-xs text-slate-500">{{ __('Un subdominio (cubarral) responde en :suffix; un dominio completo responde tal cual. Si el subdominio de la entidad deja de estar entre los dominios, se cambia por el primero libre.', { suffix: domainSuffix ?? '' }) }}</p>
+
+                            <!-- Until tenant-settings is on: the business data and PDF images, as main's tenant form had them. -->
+                            <div v-if="managesEntitySettings" class="mt-6 border-t border-slate-200 pt-4">
+                                <p class="field-label">{{ __('Datos de la entidad') }}</p>
+                                <p class="mb-3 text-xs text-slate-500">{{ __('Encabezado de los documentos PDF y datos de contacto. Cuando la entidad active sus datos propios, su personal los edita en Office.') }}</p>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div v-for="field in businessFields" :key="field">
+                                        <label :for="`tenant_${field}`" class="field-label">{{ __(businessLabels[field]) }}</label>
+                                        <input :id="`tenant_${field}`" v-model="tenantForm.settings[field]" :type="field === 'email' ? 'email' : field === 'website' ? 'url' : 'text'" class="field-input">
+                                        <InputError :message="tenantErrors[field]" class="mt-2" />
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label for="tenant_image_file" class="field-label">{{ __('Logo de los documentos') }}</label>
+                                        <img v-if="tenant.images?.logo" :src="tenant.images.logo" alt="" class="mb-2 h-16 w-auto rounded border border-slate-200 bg-white object-contain p-1">
+                                        <input id="tenant_image_file" type="file" accept="image/png,image/jpeg" class="field-file" @change="pickTenantImage($event, 'image_file')">
+                                        <InputError :message="tenantErrors.image_file" class="mt-2" />
+                                    </div>
+                                    <div>
+                                        <label for="tenant_signature_file" class="field-label">{{ __('Firma de los documentos') }}</label>
+                                        <img v-if="tenant.images?.signature" :src="tenant.images.signature" alt="" class="mb-2 h-16 w-auto rounded border border-slate-200 bg-white object-contain p-1">
+                                        <input id="tenant_signature_file" type="file" accept="image/png,image/jpeg" class="field-file" @change="pickTenantImage($event, 'signature_file')">
+                                        <InputError :message="tenantErrors.signature_file" class="mt-2" />
+                                    </div>
+                                </div>
+                            </div>
 
                             <div class="mt-4 flex flex-wrap justify-between gap-2">
                                 <button type="button" class="btn-secondary !px-4 !py-2" @click="addDomain">

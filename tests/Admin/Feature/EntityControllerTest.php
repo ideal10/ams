@@ -4,9 +4,11 @@ namespace Tests\Admin\Feature;
 
 use App\Enums\EntityLinkKind;
 use App\Enums\OfficeModule;
+use App\Enums\TenantFeature;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\EntityLevel;
+use App\Models\Tenant;
 use App\Site\Models\Client;
 use App\Site\Models\EntityLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -256,11 +258,36 @@ class EntityControllerTest extends TestCase
                 ->where('modules', ['treasury'])
                 ->where('tenants', [['id' => $tenantId, 'name' => 'Propio']])
                 ->where('parents', [['id' => $other->id, 'name' => $other->name]])
-                ->where('tenant', ['id' => $tenantId, 'name' => 'Propio', 'domains' => ['propio']])
+                ->where('tenant.id', $tenantId)
+                ->where('tenant.name', 'Propio')
+                ->where('tenant.domains', ['propio'])
+                // tenant-settings is off: Admin still edits the business data and images.
+                ->where('tenant.managesEntitySettings', true)
+                ->where('tenant.settings.entity', null)
+                ->where('tenant.images', ['logo' => null, 'signature' => null])
                 // Payment settings are kept centrally, so a tenant without a database still has a count.
                 ->where('integrations.paymentSettings', ['total' => 0, 'active' => 0])
                 ->where('integrations.financiero', ['hasApiToken' => false, 'hasServiceToken' => false])
                 ->missing('entity.branding')
+            );
+    }
+
+    public function test_edit_leaves_the_business_data_to_office_once_tenant_settings_is_on(): void
+    {
+        $tenantId = $this->tenantId('Propio', 'propio');
+        DB::table('tenants')->where('id', $tenantId)->update(['slogan' => 'Progreso']);
+        $entity = Entity::factory()->create(['tenant_id' => $tenantId]);
+
+        $this->get(route('admin.entities.edit', $entity))
+            ->assertInertia(fn ($page) => $page->where('tenant.settings.slogan', 'Progreso'));
+
+        TenantFeature::TenantSettings->activate(Tenant::findOrFail($tenantId));
+
+        $this->get(route('admin.entities.edit', $entity))
+            ->assertInertia(fn ($page) => $page
+                ->where('tenant.managesEntitySettings', false)
+                ->where('tenant.settings', null)
+                ->where('tenant.images', null)
             );
     }
 

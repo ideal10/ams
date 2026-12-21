@@ -11,6 +11,8 @@ use App\Models\Entity;
 use App\Models\EntityLevel;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
+use App\Office\Helpers\Treasury\TreasuryLogoHelper;
+use App\Office\Helpers\Treasury\TreasurySignatureHelper;
 use App\Site\Models\Client;
 use App\Site\Models\EntityLink;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Pennant\Feature;
+use Throwable;
 
 /**
  * Creating (the wizard), editing and deleting entities; they are listed in
@@ -128,11 +131,7 @@ class EntityController extends Controller
                 'counter' => $entity->counterUrl(),
                 'office' => $entity->officeUrl(),
             ],
-            'tenant' => $entity->tenant === null ? null : [
-                'id' => $entity->tenant->id,
-                'name' => $entity->tenant->name,
-                'domains' => $entity->tenant->domains->pluck('domain')->values(),
-            ],
+            'tenant' => $entity->tenant === null ? null : $this->tenantProps($entity->tenant),
             'integrations' => $entity->tenant === null ? null : $this->integrations($entity->tenant),
             'domainSuffix' => Entity::amsBaseDomain(),
             'financieroDomain' => config('services.financiero.host'),
@@ -283,6 +282,51 @@ class EntityController extends Controller
         }
 
         $existing->except($keptIds)->each->delete();
+    }
+
+    /**
+     * The tenant's name and domains for the AMS section. While the tenant has
+     * `tenant-settings` off, Admin also edits its business data and its PDF
+     * logo and signature there (TenantController::update), as main's tenant
+     * form did; `settings` and `images` are null once the flag is on.
+     *
+     * @return array{id: string, name: string, domains: mixed, managesEntitySettings: bool, settings: array<string, mixed>|null, images: array{logo: string|null, signature: string|null}|null}
+     */
+    private function tenantProps(Tenant $tenant): array
+    {
+        $managesEntitySettings = TenantController::managesEntitySettings($tenant);
+
+        return [
+            'id' => $tenant->id,
+            'name' => $tenant->name,
+            'domains' => $tenant->domains->pluck('domain')->values(),
+            'managesEntitySettings' => $managesEntitySettings,
+            'settings' => $managesEntitySettings
+                ? collect(TenantController::BUSINESS_FIELDS)->mapWithKeys(fn (string $field): array => [$field => $tenant->getAttribute($field)])->all()
+                : null,
+            'images' => $managesEntitySettings ? $this->tenantImages($tenant) : null,
+        ];
+    }
+
+    /**
+     * The tenant's PDF logo and signature as data URIs, or nulls when its
+     * storage cannot be read.
+     *
+     * @return array{logo: string|null, signature: string|null}
+     */
+    private function tenantImages(Tenant $tenant): array
+    {
+        try {
+            return $tenant->run(fn (): array => [
+                'logo' => TreasuryLogoHelper::base64ForTenant(),
+                'signature' => TreasurySignatureHelper::base64ForTenant(),
+            ]);
+        } catch (Throwable) {
+            // run() does not end tenancy when the callback throws.
+            tenancy()->end();
+
+            return ['logo' => null, 'signature' => null];
+        }
     }
 
     /**

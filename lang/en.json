@@ -828,5 +828,15 @@
     "¿Eliminar esta configuración de pagos?": "Delete this payment setting?",
     "¿Eliminar este nivel?": "Delete this level?",
     "Último uso": "Last used",
-    "Cada uno aparece como un acceso en el Directorio de entidades: sitio web, sede electrónica, PQRS…": "Each one appears as an access in the Entity directory: website, e-office, PQRS…"
+    "Cada uno aparece como un acceso en el Directorio de entidades: sitio web, sede electrónica, PQRS…": "Each one appears as an access in the Entity directory: website, e-office, PQRS…",
+    "Nombre legal de la entidad": "Legal name of the entity",
+    "Departamento": "Department",
+    "NIT": "Tax ID (NIT)",
+    "Lema": "Slogan",
+    "Dirección": "Address",
+    "Correo electrónico": "Email",
+    "Sitio web": "Website",
+    "Encabezado de los documentos PDF y datos de contacto. Cuando la entidad active sus datos propios, su personal los edita en Office.": "PDF document letterhead and contact details. Once the entity turns on its own settings, its staff edit them in Office.",
+    "Logo de los documentos": "Document logo",
+    "Firma de los documentos": "Document signature"
 }
