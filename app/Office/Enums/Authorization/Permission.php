@@ -63,6 +63,17 @@ enum Permission: string
 
     case TaxpayerAccountsView = 'treasury.taxpayer_accounts.view';
 
+    case IcaTaxSettingsView = 'treasury.ica_tax_settings.view';
+    case IcaTaxSettingsManage = 'treasury.ica_tax_settings.manage';
+    case IcaTaxpayersView = 'treasury.ica_taxpayers.view';
+    case IcaTaxpayersManage = 'treasury.ica_taxpayers.manage';
+    case IcaDeclarationsView = 'treasury.ica_declarations.view';
+    case IcaDeclarationsCreate = 'treasury.ica_declarations.create';
+    case IcaDeclarationsFile = 'treasury.ica_declarations.file';
+    case IcaDeclarationsAnnul = 'treasury.ica_declarations.annul';
+    case IcaPaymentSlipsCreate = 'treasury.ica_payment_slips.create';
+    case IcaPaymentSlipsRegisterPayment = 'treasury.ica_payment_slips.register_payment';
+
     case AuthorizedInvoicesView = 'treasury.authorized_invoices.view';
     case AuthorizedInvoicesCreate = 'treasury.authorized_invoices.create';
     case AuthorizedInvoicesDelete = 'treasury.authorized_invoices.delete';

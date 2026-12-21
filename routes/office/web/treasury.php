@@ -107,6 +107,37 @@ Route::name('treasury.')->prefix('treasury')
         Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
             ->name('financiero_postings.resolve');
 
+        // Industria y comercio kept in AMS: 404 while the tenant leaves it in Financiero.
+        Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::IcaTax->value)->group(function () {
+            Route::get('ica_taxpayers', [Treasury\IcaTax\IcaTaxpayerController::class, 'index'])->name('ica_taxpayers.index');
+            Route::post('ica_taxpayers', [Treasury\IcaTax\IcaTaxpayerController::class, 'store'])->name('ica_taxpayers.store');
+            Route::get('ica_taxpayers/lookup', [Treasury\IcaTax\IcaTaxpayerController::class, 'lookup'])->name('ica_taxpayers.lookup');
+            Route::get('ica_taxpayers/{taxpayer}', [Treasury\IcaTax\IcaTaxpayerController::class, 'show'])->name('ica_taxpayers.show');
+            Route::patch('ica_taxpayers/{taxpayer}', [Treasury\IcaTax\IcaTaxpayerController::class, 'update'])->name('ica_taxpayers.update');
+
+            Route::post('ica_declarations/preview', [Treasury\IcaTax\IcaDeclarationController::class, 'preview'])->name('ica_declarations.preview');
+            Route::resource('ica_declarations', Treasury\IcaTax\IcaDeclarationController::class)
+                ->parameters(['ica_declarations' => 'declaration'])
+                ->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+            Route::post('ica_declarations/{declaration}/file', [Treasury\IcaTax\IcaDeclarationController::class, 'file'])->name('ica_declarations.file');
+            Route::post('ica_declarations/{declaration}/correct', [Treasury\IcaTax\IcaDeclarationController::class, 'correct'])->name('ica_declarations.correct');
+            Route::post('ica_declarations/{declaration}/annul', [Treasury\IcaTax\IcaDeclarationController::class, 'annul'])->name('ica_declarations.annul');
+
+            Route::post('ica_declarations/{declaration}/payment_slips', [Treasury\IcaTax\IcaPaymentSlipController::class, 'store'])->name('ica_payment_slips.store');
+            Route::post('ica_payment_slips/{paymentSlip}/payment', [Treasury\IcaTax\IcaPaymentSlipController::class, 'registerPayment'])->name('ica_payment_slips.register_payment');
+
+            Route::get('ica_tax_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'index'])->name('ica_tax_settings.index');
+            Route::post('ica_tax_settings/year_settings', [Treasury\IcaTax\IcaTaxSettingsController::class, 'upsertYearSetting'])->name('ica_tax_settings.year_settings.upsert');
+            Route::post('ica_tax_settings/legacy_defaults', [Treasury\IcaTax\IcaTaxSettingsController::class, 'installLegacyDefaults'])->name('ica_tax_settings.legacy_defaults.install');
+            Route::patch('ica_tax_settings/concepts/{concept}/active_toggle', [Treasury\IcaTax\IcaTaxSettingsController::class, 'toggleConcept'])->name('ica_tax_settings.concepts.active_toggle');
+            Route::post('ica_tax_settings/activities', [Treasury\IcaTax\IcaTaxSettingsController::class, 'storeActivity'])->name('ica_tax_settings.activities.store');
+            Route::post('ica_tax_settings/sanction_rules', [Treasury\IcaTax\IcaTaxSettingsController::class, 'storeSanctionRule'])->name('ica_tax_settings.sanction_rules.store');
+            Route::post('ica_tax_settings/due_dates', [Treasury\IcaTax\IcaTaxSettingsController::class, 'storeDueDate'])->name('ica_tax_settings.due_dates.store');
+            Route::delete('ica_tax_settings/due_dates/{dueDate}', [Treasury\IcaTax\IcaTaxSettingsController::class, 'destroyDueDate'])->name('ica_tax_settings.due_dates.destroy');
+            Route::post('ica_tax_settings/discounts', [Treasury\IcaTax\IcaTaxSettingsController::class, 'storeDiscount'])->name('ica_tax_settings.discounts.store');
+            Route::delete('ica_tax_settings/discounts/{discount}', [Treasury\IcaTax\IcaTaxSettingsController::class, 'destroyDiscount'])->name('ica_tax_settings.discounts.destroy');
+        });
+
         Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::TreasuryLedger->value)->group(function () {
             Route::get('taxpayer_accounts', [Treasury\TaxpayerAccountController::class, 'index'])
                 ->name('taxpayer_accounts.index');

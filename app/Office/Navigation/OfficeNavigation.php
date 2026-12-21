@@ -59,6 +59,13 @@ class OfficeNavigation
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 
+            ...(self::featureActive(TenantFeature::IcaTax) ? [
+                NavigationItem::group('ica_tax', [
+                    NavigationItem::link('ica_declarations', $treasury.'ica_declarations.index'),
+                    NavigationItem::link('ica_taxpayers', $treasury.'ica_taxpayers.index'),
+                ]),
+            ] : []),
+
             // What is not of one tax only.
             NavigationItem::group('collections', [
                 NavigationItem::link('electronic_payments', $treasury.'electronic_payments.index'),
@@ -82,6 +89,11 @@ class OfficeNavigation
                     NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
                     NavigationItem::link('document_settings', $settings.'document_settings.edit'),
                 ]),
+                ...(self::featureActive(TenantFeature::IcaTax) ? [
+                    NavigationItem::group('ica_settings', [
+                        NavigationItem::link('ica_tax_settings', $treasury.'ica_tax_settings.index'),
+                    ]),
+                ] : []),
                 NavigationItem::group('general_settings', [
                     NavigationItem::link('interest_rates', $treasury.'interest_rates.index'),
                     NavigationItem::link('fiscal_units', $treasury.'fiscal_units.index'),

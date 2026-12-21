@@ -107,6 +107,19 @@ class RoutePermissionMap
                 $t.'taxpayer_accounts.show' => Permission::TaxpayerAccountsView,
             ],
 
+            self::resource($t.'ica_taxpayers', Permission::IcaTaxpayersView, Permission::IcaTaxpayersManage, ['index', 'show'], ['store', 'update', 'lookup']),
+            self::resource($t.'ica_declarations', Permission::IcaDeclarationsView, Permission::IcaDeclarationsCreate, ['index', 'show'], ['create', 'store', 'edit', 'update', 'preview', 'correct']),
+            [
+                $t.'ica_declarations.file' => Permission::IcaDeclarationsFile,
+                $t.'ica_declarations.annul' => Permission::IcaDeclarationsAnnul,
+                $t.'ica_payment_slips.store' => Permission::IcaPaymentSlipsCreate,
+                $t.'ica_payment_slips.register_payment' => Permission::IcaPaymentSlipsRegisterPayment,
+            ],
+            self::resource($t.'ica_tax_settings', Permission::IcaTaxSettingsView, Permission::IcaTaxSettingsManage, ['index'], [
+                'year_settings.upsert', 'legacy_defaults.install', 'concepts.active_toggle', 'activities.store', 'sanction_rules.store',
+                'due_dates.store', 'due_dates.destroy', 'discounts.store', 'discounts.destroy',
+            ]),
+
             self::documents($t.'persuasive_invoice_generations', Permission::PersuasiveInvoiceGenerationsView, Permission::PersuasiveInvoiceGenerationsCreate, Permission::PersuasiveInvoiceGenerationsDelete, ['download_xlsx', 'download_bundle'], Permission::PersuasiveInvoiceGenerationsDownload),
             [$t.'persuasive_invoice_generations.regenerate' => Permission::PersuasiveInvoiceGenerationsRegenerate],
             [$t.'persuasive_invoice_generations.generate_documents' => Permission::PersuasiveInvoiceGenerationsCreate],
