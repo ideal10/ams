@@ -176,15 +176,18 @@ class OfficeRoutingTest extends TestCase
         }
     }
 
-    public function test_only_the_ecollect_agent_aliases_remain_under_private(): void
+    public function test_only_compatibility_aliases_remain_under_private(): void
     {
-        $privateUris = collect(app('router')->getRoutes()->getRoutes())
-            ->map(fn ($route): string => $route->uri())
-            ->filter(fn (string $uri): bool => str_starts_with($uri, 'private'))
-            ->sort()
-            ->values()
-            ->all();
+        $privateRoutes = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route): bool => str_starts_with($route->uri(), 'private'));
 
-        $this->assertSame(['private/api/v1/ecollect/invoices/query', 'private/api/v1/ecollect/payments'], $privateUris);
+        foreach ($privateRoutes as $route) {
+            $name = (string) $route->getName();
+
+            $this->assertTrue(
+                str_starts_with($name, 'office.api.legacy.') || $name === 'office.legacy.redirect',
+                "Route {$route->uri()} ({$name}) is not a compatibility alias."
+            );
+        }
     }
 }

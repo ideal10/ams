@@ -1,15 +1,15 @@
 <?php
 
-use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
+use App\Counter\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use App\Exceptions\TranslatableException;
 use App\Http\Controllers\HealthCheckController;
+use App\Http\Middleware\EnsurePortalIsEnabled;
+use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
-use App\Http\Middleware\EnsurePortalIsEnabled;
 use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
-use App\Counter\Http\Middleware\HandleInertiaRequests as PublicHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -145,6 +145,18 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('office.api')
                 ->name('office.api.legacy.v1.')->prefix('private/api/v1')
                 ->group(__DIR__.'/../routes/office/ecollect.php');
+
+            // Financiero releases that still call the pre-rename bridge and embed URLs.
+
+            Route::middleware('office.api')
+                ->name('office.api.legacy.')->prefix('private/api')
+                ->group(__DIR__.'/../routes/office/financiero.php');
+
+            Route::get('private/{path?}', function (Request $request, string $path = '') {
+                $query = $request->server('QUERY_STRING');
+
+                return redirect('/office'.($path === '' ? '' : '/'.$path).(in_array($query, [null, ''], true) ? '' : '?'.$query));
+            })->where('path', '.*')->name('office.legacy.redirect');
 
             // Counter
 
