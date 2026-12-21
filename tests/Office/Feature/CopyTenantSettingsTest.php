@@ -29,6 +29,15 @@ class CopyTenantSettingsTest extends TenantTestCase
         return $this->tenant->getConnection();
     }
 
+    /**
+     * A tenant row whose values differ from the central row, as one written
+     * before saves were copied to both. Saved quietly, so it is not copied.
+     */
+    private function createLocalSettings(array $values): void
+    {
+        (new EntitySetting($values))->saveQuietly();
+    }
+
     private function fillCentralTenant(array $values = []): void
     {
         $this->central()->table('tenants')->where('id', $this->tenant->id)->update([
@@ -76,7 +85,7 @@ class CopyTenantSettingsTest extends TenantTestCase
 
         $this->assertSame(0, $this->runCommand());
 
-        $settings = EntitySetting::current();
+        $settings = EntitySetting::stored();
 
         foreach (CopyTenantSettings::SETTING_COLUMNS as $column) {
             $this->assertNotNull($settings->{$column}, $column);
@@ -112,12 +121,12 @@ class CopyTenantSettingsTest extends TenantTestCase
         $this->createCentralPayment();
 
         $this->runCommand();
-        $before = [EntitySetting::current()->updated_at, DB::table('electronic_payment_settings')->get()->all()];
+        $before = [EntitySetting::stored()->updated_at, DB::table('electronic_payment_settings')->get()->all()];
         $activities = Activity::count();
 
         $this->assertSame(0, $this->runCommand());
 
-        $this->assertEquals($before, [EntitySetting::current()->updated_at, DB::table('electronic_payment_settings')->get()->all()]);
+        $this->assertEquals($before, [EntitySetting::stored()->updated_at, DB::table('electronic_payment_settings')->get()->all()]);
         $this->assertSame($activities, Activity::count());
         $this->assertSame(1, EntitySetting::count());
     }
@@ -126,32 +135,32 @@ class CopyTenantSettingsTest extends TenantTestCase
     {
         $this->fillCentralTenant();
         $id = $this->createCentralPayment();
-        EntitySetting::create(['bank_account' => 'local-account']);
+        $this->createLocalSettings(['bank_account' => 'local-account']);
         DB::table('electronic_payment_settings')->insert([
             'id' => $id, 'type' => 'wompi', 'is_active' => false, 'settings' => '{}', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $this->runCommand();
 
-        $this->assertSame('local-account', EntitySetting::current()->bank_account);
-        $this->assertSame('Municipio de Prueba', EntitySetting::current()->entity);
+        $this->assertSame('local-account', EntitySetting::stored()->bank_account);
+        $this->assertSame('Municipio de Prueba', EntitySetting::stored()->entity);
         $this->assertSame('wompi', DB::table('electronic_payment_settings')->where('id', $id)->value('type'));
 
         $this->runCommand(['--force' => true]);
 
-        $this->assertSame('12345', EntitySetting::current()->bank_account);
+        $this->assertSame('12345', EntitySetting::stored()->bank_account);
         $this->assertSame('ecollect', DB::table('electronic_payment_settings')->where('id', $id)->value('type'));
     }
 
     public function test_blank_central_values_never_overwrite_local_ones(): void
     {
         $this->fillCentralTenant(['slogan' => null, 'address' => '']);
-        EntitySetting::create(['slogan' => 'Local', 'address' => 'Local 1']);
+        $this->createLocalSettings(['slogan' => 'Local', 'address' => 'Local 1']);
 
         $this->runCommand(['--force' => true]);
 
-        $this->assertSame('Local', EntitySetting::current()->slogan);
-        $this->assertSame('Local 1', EntitySetting::current()->address);
+        $this->assertSame('Local', EntitySetting::stored()->slogan);
+        $this->assertSame('Local 1', EntitySetting::stored()->address);
     }
 
     public function test_it_records_one_system_activity_per_copy_instead_of_field_changes(): void
@@ -175,7 +184,7 @@ class CopyTenantSettingsTest extends TenantTestCase
         $this->assertSame(0, $this->artisan('tenants:copy-settings')->run());
         tenancy()->initialize($this->tenant);
 
-        $this->assertSame('Municipio de Prueba', EntitySetting::current()->entity);
+        $this->assertSame('Municipio de Prueba', EntitySetting::stored()->entity);
     }
 
     public function test_the_all_option_no_longer_exists(): void
@@ -193,7 +202,7 @@ class CopyTenantSettingsTest extends TenantTestCase
         tenancy()->initialize($this->tenant);
 
         $this->assertSame(1, $exitCode);
-        $this->assertSame('Municipio de Prueba', EntitySetting::current()->entity);
+        $this->assertSame('Municipio de Prueba', EntitySetting::stored()->entity);
 
         $this->central()->table('tenants')->where('id', $missing)->delete();
     }

@@ -765,7 +765,7 @@ class MigrateDFU extends Command
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ]));
-            $tenant->run(fn () => EntitySetting::current()->fill($settings)->save());
+            $tenant->run(fn () => EntitySetting::write($settings));
             $this->info("  ✓ Created v0.2 tenant: {$tenant->id} ({$tenant->name})");
 
             return $tenant;

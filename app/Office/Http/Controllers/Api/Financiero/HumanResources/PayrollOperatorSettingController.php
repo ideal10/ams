@@ -24,9 +24,7 @@ class PayrollOperatorSettingController extends Controller
             'payroll_operator' => 'required|string|max:255',
         ]);
 
-        $settings = EntitySetting::current();
-        $settings->payroll_operator = $validated['payroll_operator'];
-        $settings->save();
+        $settings = EntitySetting::write(['payroll_operator' => $validated['payroll_operator']]);
 
         return response()->json(['payroll_operator' => $settings->payroll_operator]);
     }

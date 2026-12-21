@@ -11,13 +11,14 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 
 /**
- * Gives a new tenant database its single `entity_settings` row, with the
- * legal name defaulting to the entity's display name (the tenant name when it
- * has no entity yet). Entity staff fill in the rest in Office. It runs in the
- * tenant creation pipeline, after the database is migrated, so it also works
- * when the pipeline is queued.
+ * Gives a new tenant database its single `entity_settings` row, starting from
+ * the business columns Admin filled in on the central row, with the legal
+ * name defaulting to the entity's display name (the tenant name when it has
+ * no entity yet). It runs in the tenant creation pipeline, after the database
+ * is migrated, so it also works when the pipeline is queued.
  */
 class SeedEntitySettings implements ShouldQueue
 {
@@ -27,11 +28,15 @@ class SeedEntitySettings implements ShouldQueue
 
     public function handle(): void
     {
-        $name = $this->tenant->entityRecord()->value('name') ?? $this->tenant->name;
+        $values = array_filter(
+            Arr::only($this->tenant->getAttributes(), EntitySetting::COLUMNS),
+            fn (mixed $value): bool => filled($value),
+        );
+        $values['entity'] ??= $this->tenant->entityRecord()->value('name') ?? $this->tenant->name;
 
-        $this->tenant->run(function () use ($name): void {
+        $this->tenant->run(function () use ($values): void {
             if (EntitySetting::query()->doesntExist()) {
-                EntitySetting::create(['entity' => $name]);
+                EntitySetting::create($values);
             }
         });
     }

@@ -30,9 +30,7 @@ class PersuasiveInvoiceTemplateSettingController extends Controller
             'persuasive_invoice_template' => ['nullable', Rule::enum(PersuasiveInvoiceTemplate::class)],
         ]);
 
-        $settings = EntitySetting::current();
-        $settings->persuasive_invoice_template = $validated['persuasive_invoice_template'];
-        $settings->save();
+        EntitySetting::write(['persuasive_invoice_template' => $validated['persuasive_invoice_template']]);
 
         return back()->with('office.success', 'Plantilla de factura persuasiva actualizada.');
     }

@@ -30,20 +30,7 @@ class CopyTenantSettings extends Command
      *
      * @var list<string>
      */
-    public const SETTING_COLUMNS = [
-        'department',
-        'entity',
-        'identification_number',
-        'identification_type',
-        'slogan',
-        'address',
-        'email',
-        'website',
-        'phone_number',
-        'bank_account',
-        'payroll_operator',
-        'persuasive_invoice_template',
-    ];
+    public const SETTING_COLUMNS = EntitySetting::COLUMNS;
 
     protected $signature = 'tenants:copy-settings
         {--tenant=* : Tenant IDs to copy (default: every tenant, inactive included)}
@@ -113,7 +100,7 @@ class CopyTenantSettings extends Command
      */
     private function copySettings(array $source, bool $overwrite): array
     {
-        $settings = EntitySetting::current();
+        $settings = EntitySetting::stored();
         $copied = [];
 
         foreach (self::SETTING_COLUMNS as $column) {

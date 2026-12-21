@@ -71,8 +71,7 @@ class EntitySettingController extends Controller
             'signature_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg'],
         ]);
 
-        $settings = EntitySetting::current();
-        $settings->fill(collect($validated)->except(array_keys(self::IMAGE_FILES))->all())->save();
+        $settings = EntitySetting::write(collect($validated)->except(array_keys(self::IMAGE_FILES))->all());
 
         $this->storeUploadedImages($request, $settings);
 

@@ -9,7 +9,7 @@ class SharedEntitySettingsTest extends TenantTestCase
 {
     public function test_counter_pages_get_the_public_entity_settings_only(): void
     {
-        EntitySetting::current()->update([
+        $this->updateEntitySettings([
             'entity' => 'Municipio de Prueba',
             'address' => 'Calle 1',
             'bank_account' => '99887766',

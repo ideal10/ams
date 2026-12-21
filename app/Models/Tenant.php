@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\AuditsChanges;
+use App\Office\Models\EntitySetting;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
@@ -57,6 +59,29 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'created_at',
             'updated_at',
         ]);
+    }
+
+    /**
+     * Business columns edited here (Admin's tenant form, while the tenant has
+     * `tenant-settings` off) are copied into the tenant's own
+     * `entity_settings` row, which copies its own edits back here; see
+     * {@see EntitySetting}. A new tenant gets its row from `SeedEntitySettings`.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $tenant): void {
+            // The creation pipeline saves a new tenant again before its
+            // database exists; SeedEntitySettings copies its columns then.
+            if ($tenant->wasRecentlyCreated) {
+                return;
+            }
+
+            $changes = Arr::only($tenant->getChanges(), EntitySetting::COLUMNS);
+
+            if ($changes !== []) {
+                $tenant->run(fn () => EntitySetting::stored()->forceFill($changes)->saveQuietly());
+            }
+        });
     }
 
     /**

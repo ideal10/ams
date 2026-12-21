@@ -10,7 +10,7 @@ class SharedEntitySettingsTest extends TenantTestCase
 {
     public function test_office_pages_get_every_entity_setting(): void
     {
-        EntitySetting::current()->update(['bank_account' => '99887766', 'payroll_operator' => 'SOI', 'persuasive_invoice_template' => 'boxed']);
+        $this->updateEntitySettings(['bank_account' => '99887766', 'payroll_operator' => 'SOI', 'persuasive_invoice_template' => 'boxed']);
 
         $this->actingAs(OfficeUserFactory::new()->create(), 'office')
             ->get(route('office.root'))
