@@ -14,6 +14,7 @@ use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -73,8 +74,14 @@ class VisualSeeder extends Seeder
         ]);
         $tenant->domains()->create(['domain' => self::TENANT_ID]);
 
+        // The PDFs read the central columns until tenant-settings is on, so both copies
+        // get the letterhead; query updates add no audit entry or tick.
+        $centralSettings = Arr::only($settings, EntitySetting::COLUMNS);
+        Tenant::query()->whereKey($tenant->getKey())->update($centralSettings);
+        $tenant->forceFill($centralSettings)->syncOriginal();
+
         $tenant->run(function () use ($tenant, $settings): void {
-            // The tenant pipeline seeded the row; a query update adds no audit entry or tick.
+            // The tenant pipeline seeded the row.
             EntitySetting::query()->update($settings);
 
             $this->call(TenantSeeder::class);
