@@ -88,7 +88,7 @@ With `IDENTITY_ISSUER_ENABLED` unset (the default) and Financiero on `IDENTITY_M
 Only `php -l`, pint (AMS in the container; Financiero with AMS's pint binary and Financiero's `pint.json`) and commitlint (AMS) ran.
 
 AMS, in this worktree's own database. After a server restart, or if `testing_ideal10_oauth_sso` does not exist, first run `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags.
-- Focused: `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_ideal10_oauth_sso ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/ideal10-oauth-sso && php artisan test --parallel --processes=$(nproc) --compact --filter="Identity|LinkOfficeUsersToIdentityAccountsTest|MorphMapTest|SiteMergeFlagsOffTest"'`
+- Focused: `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_ideal10_oauth_sso ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/ideal10-oauth-sso && php artisan test --parallel --processes=$(nproc) --compact --filter="Identity|LinkOfficeUsersToIdentityAccountsTest|MorphMapTest|SiteMergeFlagsOffTest"'`
 - Full: the same command without `--filter`.
 
 Financiero, in `/home/jhdg/ideal10/financiero-worktrees/oauth-sso` (needs `composer install` or a copied `vendor`; `TEST_DB_*` enables the database test):
