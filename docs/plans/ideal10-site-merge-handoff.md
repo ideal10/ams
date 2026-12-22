@@ -49,7 +49,7 @@ With `APP_ADMIN_DOMAINS`, `APP_SITE_DOMAINS` unset and `counter-restyle` off for
 ### Deferred (not run in this session; the user deferred all test runs)
 - No PHPUnit, no `npm run build`, no `vue-tsc`, no visual runs. Only `php -l`, pint, commitlint and a Vue SFC compile check of the new files.
 - Tests to run, in this worktree's own database (after a server restart, first `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags):
-  - full suite: `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_ideal10_site_merge ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/ideal10-site-merge && php artisan test --parallel --processes=$(nproc) --compact'`
+  - full suite: `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_ideal10_site_merge ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/ideal10-site-merge && php artisan test --parallel --processes=$(nproc) --compact'`
   - focused: add `--filter='SiteMergeFlagsOffTest|WelcomeDirectoryTest|CounterRestyleFlagTest|CounterRestylePagesTest|AdminCommandRunTest|EntityControllerTest|AdminDomainsTest|AdminRoutingTest|InterestLinkControllerTest|TenantFeaturesOffTest'`
   - build: `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array npm run build` (client + SSR), then `npx vue-tsc --noEmit -p tsconfig.json` for the new Counter and welcome files.
   - visual: Counter baselines are Bootstrap-era and stay valid with the flag off; the restyled Counter has no baselines yet.
