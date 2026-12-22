@@ -43,6 +43,9 @@
         <!-- Tests use the plain localhost hosts, whatever the dev .env says. -->
         <env name="APP_URL" value="http://localhost"/>
         <env name="APP_DOMAIN" value="localhost"/>
+        <!-- The identity issuer is off unless a test turns it on, whatever the dev .env says. -->
+        <env name="IDENTITY_ISSUER_ENABLED" value="false"/>
+        <env name="IDENTITY_ISSUER_URL" value=""/>
         <!-- The Site lands dark (APP_SITE_DOMAINS empty in production until cutover); the tests serve it on the test hosts. -->
         <env name="APP_SITE_DOMAINS" value="localhost,127.0.0.1,ideal-10.com"/>
         <env name="BCRYPT_ROUNDS" value="10"/>
