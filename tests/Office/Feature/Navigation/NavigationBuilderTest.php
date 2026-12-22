@@ -264,4 +264,27 @@ class NavigationBuilderTest extends TenantTestCase
 
         $this->assertSame(['home', 'roles', 'users', 'entity_settings', 'activity_log'], array_column($builder->build($user, 'office.authorization.roles.index')['items'], 'key'));
     }
+
+    public function test_the_ica_group_follows_the_ica_tax_feature(): void
+    {
+        $user = OfficeUser::factory()->create();
+
+        $this->assertNotContains('ica_tax', $this->keys($this->treasuryItemsFor($user)));
+
+        $this->enableTenantFeatures(TenantFeature::IcaTax);
+
+        $group = collect($this->treasuryItemsFor($user))->firstWhere('key', 'ica_tax');
+
+        $this->assertNotNull($group);
+        $this->assertSame('Industria y Comercio', $group['label']);
+        $this->assertSame(
+            ['ica_declarations', 'ica_taxpayers', 'ica_simple_transfers', 'ica_portal', 'ica_reports', 'divider', 'ica_tax_settings'],
+            array_column($group['children'], 'key'),
+        );
+        $this->assertSame(
+            ['Declaraciones', 'Contribuyentes (RIT)', 'Transferencias SIMPLE', 'Solicitudes del portal', 'Reportes ICA'],
+            array_column(array_slice($group['children'], 0, 5), 'label'),
+        );
+        $this->assertSame('Parámetros ICA', $group['children'][6]['label']);
+    }
 }
