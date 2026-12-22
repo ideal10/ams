@@ -8,7 +8,7 @@ Read `docs/plans/ideal10-ecosystem.md` for the stack and the approvals, and `doc
   `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> **`feature/admin-command-runner`** (new, see section 4) -> `feature/pdf-document-restyle` (this branch) -> `feature/ideal10-site-merge` -> `feature/ideal10-oauth-sso` -> `feature/parties` -> `feature/ica-tax`.
 - Backup: `backup/pdf-document-restyle-pre-restack-2026-12-21` (pushed) is the pre-restack tip `60355c71`, still based on the old `main` `f53b900e`. Do not delete it without asking.
 - Running tests: ParaTest on every thread against `mariadb-testing`, with this worktree's own database:
-  `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_pdf_document_restyle ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/pdf-document-restyle && php artisan test --parallel --processes=$(nproc) --compact [--filter=...]'`
+  `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_pdf_document_restyle ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/pdf-document-restyle && php artisan test --parallel --processes=$(nproc) --compact [--filter=...]'`
   - After a server restart, run `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags first.
 - Last full suite (2026-12-21): 1586 tests OK, plus the one PHPUnit notice that predates this branch.
 
