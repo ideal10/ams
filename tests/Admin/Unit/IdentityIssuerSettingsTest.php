@@ -20,11 +20,11 @@ class IdentityIssuerSettingsTest extends TestCase
 
     public function test_a_url_with_a_path_serves_the_issuer_under_it(): void
     {
-        config(['identity.issuer.enabled' => true, 'identity.issuer.url' => 'https://ideal-10.com/cuentas']);
+        config(['identity.issuer.enabled' => true, 'identity.issuer.url' => 'https://ideal-10.com/accounts']);
 
         $this->assertSame('ideal-10.com', IssuerSettings::host());
-        $this->assertSame('cuentas', IssuerSettings::pathPrefix());
-        $this->assertSame('https://ideal-10.com/cuentas/oauth/jwks', IssuerSettings::endpoint('/oauth/jwks'));
+        $this->assertSame('accounts', IssuerSettings::pathPrefix());
+        $this->assertSame('https://ideal-10.com/accounts/oauth/jwks', IssuerSettings::endpoint('/oauth/jwks'));
     }
 
     public function test_it_stays_off_unless_enabled_with_a_valid_url(): void

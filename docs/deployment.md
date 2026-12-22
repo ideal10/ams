@@ -229,7 +229,7 @@ AMS can be the one OpenID Connect issuer that signs staff in to Financiero and t
 | Variable | Notes |
 |---|---|
 | `IDENTITY_ISSUER_ENABLED` | `true` serves the issuer. Default `false` |
-| `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/cuentas` also works). Add the host to `APP_CENTRAL_DOMAINS` |
+| `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/accounts` also works). Add the host to `APP_CENTRAL_DOMAINS` |
 | `IDENTITY_ISSUER_PRIVATE_KEY` | RSA private key (PEM, `\n` for line breaks) that signs ID tokens. Without it the key is read from `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (default `storage/app/private/identity/issuer-private.pem`, written by `php artisan identity:keys`) |
 | `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Seconds an authorization code (default 60) and an access/ID token (default 3600) live |
 
