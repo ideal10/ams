@@ -149,6 +149,10 @@ tenant *args:
 bridge *args:
     docker/dev/bin/dev bridge {{args}}
 
+# Register a tenant's SSO clients (Office, Financiero), e.g. `just sso test1`
+sso *args:
+    docker/dev/bin/dev sso {{args}}
+
 # --- Financiero (optional compose profile, runs on the sail network) -----
 
 # Financiero environment wizard (branch, .env, image, tenancy), e.g. `just fin-setup --yes`

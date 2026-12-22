@@ -78,10 +78,11 @@ pasa cuando la entrada no es una terminal.
 | Comando (receta `just`) | Qué hace |
 |---|---|
 | `docker/dev/bin/dev` (`just menu`) | Menú sobre todo lo de abajo, más up/down/estado/logs/shells |
-| `docker/dev/bin/dev setup` (`just setup`) | Primera instalación: valores de `.env` (dominio, base de datos, Xdebug), composer, Sail con `proxy` y `dns`, clave, `migrate --seed` (solo el usuario admin), assets; luego ofrece Financiero y pregunta qué tenants crear (por defecto `test1 test2`) |
+| `docker/dev/bin/dev setup` (`just setup`) | Primera instalación: valores de `.env` (dominio, base de datos, Xdebug), composer, Sail con `proxy` y `dns`, clave, `migrate --seed` (solo el usuario admin), el emisor de identidad (`IDENTITY_ISSUER_ENABLED`, `IDENTITY_ISSUER_URL=http://<APP_DOMAIN>/accounts`, `identity:keys`), assets; luego ofrece Financiero y pregunta qué tenants crear (por defecto `test1 test2`) |
 | `docker/dev/bin/dev financiero` (`just fin-setup`) | Financiero: rama, base de datos, Xdebug, multi-tenancy (activa por defecto si el checkout trae `register-tenant`), imagen, arranque, dependencias, `central-migrate` |
-| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | Un tenant en todas partes: `php artisan tenants:create <slug>` y `tenants:seed` en AMS, luego ofrece encender todos los feature flags del tenant (`tenants:feature`); con la tenancy de Financiero activa, una base `fin_<slug>` vacía y `register-tenant`; luego el puente |
+| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | Un tenant en todas partes: `php artisan tenants:create <slug>` y `tenants:seed` en AMS, luego ofrece encender todos los feature flags del tenant (`tenants:feature`); con la tenancy de Financiero activa, una base `fin_<slug>` vacía y `register-tenant`; luego el puente y el SSO (abajo) |
 | `docker/dev/bin/dev bridge <slug>` (`just bridge <slug>`) | Emite el token de servicio del tenant en AMS, corre `ams-configure` de Financiero (`--tenant` con tenancy), guarda el token entrante en el tenant de AMS y prueba ambas direcciones; `bridge check <slug>` solo prueba |
+| `docker/dev/bin/dev sso <slug>` (`just sso <slug>`) | Con el emisor activo: `identity:link-office-users`, ofrece el cliente de Office (`identity:client --product=office`; Office queda entrando solo por el emisor), registra el cliente de Financiero y lo pasa a `identity-configure --tenant` sin imprimir el secreto (rotándolo si el cliente ya existía), fija `IDENTITY_ISSUER` de Financiero y ofrece `IDENTITY_MODE=idp` |
 
 Un tenant solo necesita un slug: es su id y su subdominio en ambas apps, y
 `tenants:create` completa el resto con datos de relleno (nombre

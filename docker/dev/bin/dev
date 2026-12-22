@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# AMS dev environment: one wizard for AMS, Financiero, their tenants and bridge.
+# AMS dev environment: one wizard for AMS, Financiero, their tenants, bridge and SSO.
 #
 #   docker/dev/bin/dev                        menu
 #   docker/dev/bin/dev setup [--yes]          first-time setup: AMS, then Financiero and tenants
 #   docker/dev/bin/dev financiero [--yes]     Financiero environment (branch, .env, image, tenancy)
 #   docker/dev/bin/dev financiero up|down|rebuild|status|logs|shell|db-shell
-#   docker/dev/bin/dev tenant [slug] [--yes]  create a tenant in AMS and Financiero, wire its bridge
+#   docker/dev/bin/dev tenant [slug] [--yes]  create a tenant in AMS and Financiero, wire its bridge and SSO
+#   docker/dev/bin/dev sso [slug] [--yes]     (re)register a tenant's SSO clients (Office, Financiero)
 #   docker/dev/bin/dev bridge [slug] [--yes]  (re)wire a tenant's bridge and smoke-test it
 #   docker/dev/bin/dev bridge check [slug]    only the two smoke tests
 #
@@ -265,8 +266,8 @@ setup_composer() {
 }
 
 cmd_setup() {
-    UI_STEP_TOTAL=8
-    ui_banner "AMS dev setup" "Sail · proxy + dns · Financiero · tenants"
+    UI_STEP_TOTAL=9
+    ui_banner "AMS dev setup" "Sail · proxy + dns · SSO · Financiero · tenants"
     ui_step "Checking prerequisites"; require_docker; ui_ok "docker compose $(docker compose version --short)"
     ui_step "Configuring .env"; setup_env
     ui_step "Installing PHP dependencies"; setup_composer
@@ -277,6 +278,7 @@ cmd_setup() {
     ui_step "Application key and migrations"
     if [ -z "$(env_get .env APP_KEY)" ]; then ui_run "artisan key:generate" ams_artisan key:generate --force; fi
     ui_run "artisan migrate --seed (central schema, admin user)" ams_artisan migrate --seed --force
+    ui_step "Identity issuer (SSO)"; sso_issuer_setup
     ui_step "Frontend"
     ui_run "npm install" ams_exec npm install
     if ui_confirm "Build assets once now? (otherwise run: just dev)" y; then ui_run "npm run build" ams_exec npm run build; fi
@@ -485,8 +487,8 @@ fin_tenant_create() { # slug
 
 tenant_create() { # slug
     local slug="$1"
-    UI_STEP_TOTAL=4
-    ui_banner "Tenant $slug" "AMS · feature flags · Financiero · bridge"
+    UI_STEP_TOTAL=5
+    ui_banner "Tenant $slug" "AMS · feature flags · Financiero · bridge · SSO"
     valid_slug "$slug" || ui_die "'$slug' is not a valid slug (lowercase letters, digits and inner dashes)."
     service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/dev setup"
     ui_step "AMS tenant"; ams_tenant_create "$slug"
@@ -497,6 +499,7 @@ tenant_create() { # slug
     else
         ui_step "Bridge"; ui_info "skipped (no Financiero tenant)"
     fi
+    ui_step "Single sign-on"; sso_tenant "$slug"
 }
 
 cmd_tenant() {
@@ -633,6 +636,85 @@ cmd_bridge() {
     bridge_wire "$slug"
 }
 
+# --- sso: AMS's identity issuer and each tenant's clients ---------------------
+#
+# AMS issues OpenID Connect sign-ins under http://<APP_DOMAIN>/accounts. Per
+# tenant, its Office users get identity accounts and an Office client (Office
+# then signs in only through the issuer), and Financiero gets a client whose
+# settings go straight into its registry with identity-configure; the secret
+# is never printed.
+
+sso_enabled() { [ "$(env_get .env IDENTITY_ISSUER_ENABLED)" = true ]; }
+
+sso_issuer_setup() {
+    if ! ui_confirm "Turn on AMS's identity issuer (SSO on http://$(app_domain)/accounts)?" y; then
+        env_set .env IDENTITY_ISSUER_ENABLED false
+        ui_info "left off (later: docker/dev/bin/dev sso <slug> after turning it on)"; return 0
+    fi
+    env_set .env IDENTITY_ISSUER_ENABLED true
+    env_set .env IDENTITY_ISSUER_URL "http://$(app_domain)/accounts"
+    ui_run "artisan identity:keys (signing key; an existing one is kept)" ams_artisan identity:keys
+    ui_ok "issuer on http://$(app_domain)/accounts"
+}
+
+# Registers the tenant's Financiero client and hands its settings to
+# Financiero. Returns 1 when Financiero has nothing to configure.
+sso_financiero() { # slug
+    local slug="$1" out mode=''
+    if ! service_running financiero || ! fin_tenancy || [ ! -f financiero/identity-configure ]; then
+        ui_info "Financiero SSO skipped (needs a running multi-tenant Financiero with identity-configure)"; return 1
+    fi
+    if [ -z "$(fin_tenant_id "$slug")" ]; then ui_info "Financiero SSO skipped ('$slug' is not registered there)"; return 1; fi
+    out=$(ams_artisan identity:client "$slug" --product=financiero 2>&1) || { ui_err "$out"; ui_die "identity:client failed for '$slug'"; }
+    if [[ "$out" != *IDENTITY_CLIENT_SECRET=* ]]; then
+        # The secret is only shown when issued: rotate it, Financiero gets the new one right away.
+        out=$(ams_artisan identity:client "$slug" --product=financiero --rotate-secret 2>&1) ||
+            { ui_err "$out"; ui_die "identity:client --rotate-secret failed for '$slug'"; }
+    fi
+    local id secret redirect entity
+    id=$(printf '%s\n' "$out" | sed -n 's/^IDENTITY_CLIENT_ID=//p' | tail -n1)
+    secret=$(printf '%s\n' "$out" | sed -n 's/^IDENTITY_CLIENT_SECRET=//p' | tail -n1)
+    redirect=$(printf '%s\n' "$out" | sed -n 's/^IDENTITY_REDIRECT_URI=//p' | tail -n1)
+    entity=$(printf '%s\n' "$out" | sed -n 's/^IDENTITY_ENTITY_ID=//p' | tail -n1)
+    [ -n "$id" ] && [ -n "$secret" ] || ui_die "identity:client printed no client settings for '$slug'"
+    dc exec -T -u www-data -e HOME=/var/www -e C_SECRET="$secret" financiero sh -c \
+        'php identity-configure --tenant="$1" --client-id="$2" --client-secret="$C_SECRET" --redirect-uri="$3" --entity-id="$4"' \
+        sh "$slug" "$id" "$redirect" "$entity" >/dev/null ||
+        ui_die "identity-configure failed for '$slug'"
+    env_set financiero/.env IDENTITY_ISSUER "$(env_get .env IDENTITY_ISSUER_URL)"
+    ui_ok "Financiero '$slug' is client $id (redirect $redirect)"
+    if [ "$(env_get financiero/.env IDENTITY_MODE)" != idp ]; then
+        if ui_confirm "Make Financiero sign in only through AMS (IDENTITY_MODE=idp, every tenant)?" y; then mode=idp; fi
+        if [ -n "$mode" ]; then env_set financiero/.env IDENTITY_MODE idp; ui_ok "Financiero signs in through AMS (IDENTITY_MODE=idp)"
+        else ui_info "Financiero keeps its password login (IDENTITY_MODE=$(env_get financiero/.env IDENTITY_MODE))"; fi
+    fi
+}
+
+sso_tenant() { # slug
+    local slug="$1"
+    if ! sso_enabled; then ui_info "skipped (the identity issuer is off: IDENTITY_ISSUER_ENABLED)"; return 0; fi
+    ui_run "identity:link-office-users $slug" ams_artisan identity:link-office-users "$slug" ||
+        ui_warn "could not link $slug's Office users to identity accounts (see above)"
+    if ui_confirm "Make '$slug' Office sign in only through the issuer (SSO)?" y; then
+        ui_run "identity:client $slug --product=office" ams_artisan identity:client "$slug" --product=office ||
+            ui_warn "could not register $slug's Office client (see above)"
+    else
+        ui_info "Office keeps its password form (later: php artisan identity:client $slug --product=office)"
+    fi
+    sso_financiero "$slug" || true
+}
+
+cmd_sso() {
+    local slug="${1:-}"
+    require_docker
+    service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/dev setup"
+    ui_ask slug "Tenant slug" ""
+    [ -n "$slug" ] || ui_die "a slug is required: docker/dev/bin/dev sso <slug>"
+    ui_banner "Single sign-on" "tenant $slug · Office · Financiero"
+    if ! sso_enabled; then sso_issuer_setup; fi
+    sso_tenant "$slug"
+}
+
 # --- menu ---------------------------------------------------------------------
 
 cmd_menu() {
@@ -645,6 +727,7 @@ cmd_menu() {
             "setup      — first-time setup (AMS, Financiero, tenants)" \
             "tenant     — create a tenant (AMS + Financiero + bridge)" \
             "bridge     — rewire and test a tenant's bridge" \
+            "sso        — register a tenant's SSO clients" \
             "financiero — Financiero environment (branch, tenancy)" \
             "up         — start AMS and Financiero" \
             "down       — stop everything" \
@@ -657,6 +740,7 @@ cmd_menu() {
             setup) ( cmd_setup ) || true ;;
             tenant) ( cmd_tenant ) || true ;;
             bridge) ( cmd_bridge ) || true ;;
+            sso) ( cmd_sso ) || true ;;
             financiero) ( cmd_financiero wizard ) || true ;;
             up) ui_run "docker compose up -d" dc up -d || true ;;
             down) dc down || true ;;
@@ -691,5 +775,6 @@ case "$COMMAND" in
     financiero) cmd_financiero "$@" ;;
     tenant) cmd_tenant "$@" ;;
     bridge) cmd_bridge "$@" ;;
+    sso) cmd_sso "$@" ;;
     *) ui_die "unknown command: $COMMAND (docker/dev/bin/dev --help)" ;;
 esac
