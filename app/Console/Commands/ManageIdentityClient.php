@@ -10,17 +10,19 @@ use Illuminate\Support\Str;
 
 /**
  * Registers (or updates) the OAuth client of one entity's product and prints
- * the settings that product needs. For Financiero the redirect URIs are
- * derived from the entity's subdomain (`Entity::financieroUrl()`) unless
- * given. A new client, or --rotate-secret, prints a fresh secret once.
+ * the settings that product needs. The redirect URIs are derived from the
+ * entity's hosts unless given: `Entity::financieroUrl()` for Financiero,
+ * `Entity::officeUrl()` for Office. A new client, or --rotate-secret, prints
+ * a fresh secret once. An Office client switches the entity's Office to
+ * signing in through IDEAL.10; revoking it switches it back.
  */
 class ManageIdentityClient extends Command
 {
     protected $signature = 'identity:client
         {entity : Entity id, slug or subdomain}
-        {--product=financiero : Product the client is for}
-        {--redirect-uri=* : Redirect URIs (default for Financiero: {financiero URL}/identity/callback)}
-        {--post-logout-uri=* : Post-logout redirect URIs (default for Financiero: {financiero URL}/auth/login)}
+        {--product=financiero : Product the client is for (financiero, office)}
+        {--redirect-uri=* : Redirect URIs (default: the Financiero URL + /identity/callback, or the Office URL + /sso/callback)}
+        {--post-logout-uri=* : Post-logout redirect URIs (default: the Financiero URL + /auth/login, or the Office URL + /login)}
         {--rotate-secret : Issue a new secret for an existing client}
         {--revoke : Revoke the client}';
 
@@ -53,9 +55,13 @@ class ManageIdentityClient extends Command
             return self::SUCCESS;
         }
 
-        $base = $product === OAuthClient::PRODUCT_FINANCIERO ? $entity->financieroUrl() : null;
-        $redirectUris = $this->option('redirect-uri') ?: ($base === null ? [] : [$base.'/identity/callback']);
-        $postLogoutUris = $this->option('post-logout-uri') ?: ($base === null ? [] : [$base.'/auth/login']);
+        [$base, $callbackPath, $loginPath] = match ($product) {
+            OAuthClient::PRODUCT_FINANCIERO => [$entity->financieroUrl(), '/identity/callback', '/auth/login'],
+            OAuthClient::PRODUCT_OFFICE => [$entity->officeUrl(), '/sso/callback', '/login'],
+            default => [null, '', ''],
+        };
+        $redirectUris = $this->option('redirect-uri') ?: ($base === null ? [] : [$base.$callbackPath]);
+        $postLogoutUris = $this->option('post-logout-uri') ?: ($base === null ? [] : [$base.$loginPath]);
 
         if ($redirectUris === [] && ! $client->exists) {
             $this->error('Give --redirect-uri: none can be derived for this entity and product.');
@@ -79,6 +85,14 @@ class ManageIdentityClient extends Command
 
         $this->info("Client [{$client->getKey()}] for {$entity->name} ({$product}).");
         $this->line('Redirect URIs: '.implode(', ', $client->redirect_uris));
+
+        if ($product === OAuthClient::PRODUCT_OFFICE) {
+            // Office redeems its codes in process (IdentitySignInController):
+            // it needs no settings and never sends the secret.
+            $this->line("The entity's Office now signs in through IDEAL.10 only (no username and password form).");
+
+            return self::SUCCESS;
+        }
 
         if ($secret === null) {
             $this->line('Secret unchanged (use --rotate-secret for a new one).');

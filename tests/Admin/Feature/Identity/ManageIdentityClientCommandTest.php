@@ -39,6 +39,32 @@ class ManageIdentityClientCommandTest extends TestCase
         $this->assertSame(['https://cubarral.financiero.ideal-10.com/auth/login'], $client->post_logout_redirect_uris);
     }
 
+    public function test_an_office_client_prints_no_secret_and_needs_an_office_url(): void
+    {
+        $entity = Entity::factory()->create(['subdomain' => 'cubarral', 'tenant_id' => null]);
+
+        $this->artisan('identity:client', ['entity' => 'cubarral', '--product' => 'office'])
+            ->expectsOutputToContain('Give --redirect-uri')
+            ->assertFailed();
+
+        $this->artisan('identity:client', [
+            'entity' => 'cubarral',
+            '--product' => 'office',
+            '--redirect-uri' => ['https://cubarral.webams.co/office/sso/callback'],
+            '--post-logout-uri' => ['https://cubarral.webams.co/office/login'],
+        ])
+            ->expectsOutputToContain('signs in through IDEAL.10 only')
+            ->doesntExpectOutputToContain('IDENTITY_CLIENT_SECRET=')
+            ->assertSuccessful();
+
+        $client = OAuthClient::query()->sole();
+
+        $this->assertSame($entity->getKey(), $client->entity_id);
+        $this->assertSame(OAuthClient::PRODUCT_OFFICE, $client->product);
+        $this->assertSame(['https://cubarral.webams.co/office/sso/callback'], $client->redirect_uris);
+        $this->assertSame(['https://cubarral.webams.co/office/login'], $client->post_logout_redirect_uris);
+    }
+
     public function test_running_it_again_keeps_the_secret_unless_rotated(): void
     {
         Entity::factory()->create(['subdomain' => 'cubarral']);
