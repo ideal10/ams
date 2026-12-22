@@ -159,7 +159,7 @@ longer exists.
 ## Running things locally
 
 - Commands run in the Sail container against this worktree:
-  `docker exec -u sail -w /var/www/html/.claude/worktrees/entity-portals ams-laravel.test-1 <cmd>`
+  `docker exec -u sail -w /app/.claude/worktrees/entity-portals ams-laravel.test-1 <cmd>`
   (`php artisan test --compact <path>`, `vendor/bin/pint --dirty --format agent`, `npm run build`,
   `npx vue-tsc --noEmit`).
 - The `testing` database is shared by every worktree: never run two test runs at once.
