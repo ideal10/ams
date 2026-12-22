@@ -188,7 +188,8 @@ php artisan tenants:create test1            # tenant + dominio test1, base cread
 php artisan tenants:seed --tenants=test1    # usuarios de prueba y datos de predial
 ```
 
-El usuario de Office sembrado es `prueba` (funcionario@ams.com). Admin también
+`tenants:create` también le da al tenant su entidad, como Admin. El usuario de
+Office sembrado es `prueba` (funcionario@ams.com). Admin también
 crea tenants bajo sus rutas, con los mismos eventos de tenancy (creación y
 migración de la base). Cada tenant recibe su entidad al crearse, activa y con
 Office y Counter habilitados; si las rutas de los portales responden 404,

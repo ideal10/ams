@@ -32,6 +32,10 @@ class CreateTenantCommandTest extends TestCase
         $this->assertSame('NIT', $tenant->identification_type);
         $this->assertMatchesRegularExpression('/^9\d{8}-\d$/', $tenant->identification_number);
         $this->assertSame(['pruebas-2'], $tenant->domains()->pluck('domain')->all());
+        $entity = $tenant->entityRecord()->firstOrFail();
+        $this->assertSame('pruebas-2', $entity->slug);
+        $this->assertSame('Entidad de Prueba Pruebas 2', $entity->name);
+        $this->assertTrue($entity->is_active && $entity->is_office_enabled && $entity->is_counter_enabled);
         Event::assertDispatched(TenantCreated::class);
     }
 
@@ -39,6 +43,7 @@ class CreateTenantCommandTest extends TestCase
     {
         $this->artisan('tenants:create', ['slug' => 'alcaldia', '--name' => 'Alcaldía de Prueba'])->assertSuccessful();
         $nit = Tenant::findOrFail('alcaldia')->identification_number;
+        Tenant::findOrFail('alcaldia')->entityRecord()->delete();
         Tenant::findOrFail('alcaldia')->domains()->delete();
         Tenant::query()->whereKey('alcaldia')->delete();
 

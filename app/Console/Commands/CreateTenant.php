@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 /**
  * Creates a tenant from a slug, for local development and staging: the slug
  * is the tenant id and its subdomain (<slug>.APP_DOMAIN), and the rest of the
- * required data gets placeholders. Creating the tenant provisions and
+ * required data gets placeholders. Like Admin, it gives the tenant its entity
+ * (active, Office and Counter on). Creating the tenant provisions and
  * migrates its database; seed it afterwards with `tenants:seed`.
  */
 class CreateTenant extends Command
@@ -49,6 +50,7 @@ class CreateTenant extends Command
             'identification_number' => $this->placeholderNit($slug),
         ]);
         $tenant->createDomain(['domain' => $slug]);
+        $tenant->provisionEntity();
 
         $this->info("Tenant [{$slug}] created: {$name}, NIT {$tenant->identification_number}.");
 

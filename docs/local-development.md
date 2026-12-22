@@ -238,7 +238,8 @@ php artisan tenants:create test1            # tenant + domain test1, database cr
 php artisan tenants:seed --tenants=test1    # test users and property tax data
 ```
 
-The seeded Private user is `prueba` (funcionario@ams.com). Admin also creates
+`tenants:create` also gives the tenant its entity, like Admin does. The seeded
+Office user is `prueba` (funcionario@ams.com). Admin also creates
 tenants under its routes; creating one there runs the same tenancy events
 (database creation and migration).
 
