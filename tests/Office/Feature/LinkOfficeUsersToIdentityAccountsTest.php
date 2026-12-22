@@ -57,7 +57,7 @@ class LinkOfficeUsersToIdentityAccountsTest extends TenantTestCase
 
     public function test_running_it_again_refreshes_roles_and_deactivates_removed_users(): void
     {
-        $kept = OfficeUser::factory()->create(['email' => 'kept@acme.test']);
+        $kept = OfficeUser::factory()->withoutRoles()->create(['email' => 'kept@acme.test']);
         $removed = OfficeUser::factory()->create(['email' => 'removed@acme.test']);
         $this->artisan('identity:link-office-users', ['entity' => 'testing'])->assertSuccessful();
 
