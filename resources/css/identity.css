@@ -1,0 +1,10 @@
+/**
+ * The identity issuer's sign-in pages (Blade, resources/views/identity): the
+ * IDEAL.10 design system of the Site and the Admin, light only.
+ */
+
+@import "tailwindcss" source(none);
+
+@source "../views/identity/**/*.blade.php";
+
+@import "./ideal10/components.css";

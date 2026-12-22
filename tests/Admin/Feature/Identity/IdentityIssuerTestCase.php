@@ -37,6 +37,11 @@ abstract class IdentityIssuerTestCase extends TestCase
     protected function setUp(): void
     {
         $this->bootWithTheIdentityIssuer();
+        // The pages load resources/css/identity.css; no build is needed here.
+        // Tenancy's ViteBundler rebinds Vite the first time tenancy is
+        // resolved, which would drop the fake, so resolve it first.
+        tenancy();
+        $this->withoutVite();
 
         $this->entity = Entity::factory()->create(['slug' => 'acme', 'subdomain' => 'acme', 'name' => 'Alcaldía de Acme']);
         $this->client = OAuthClient::factory()->create(['entity_id' => $this->entity->getKey(), 'redirect_uris' => [self::REDIRECT_URI]]);

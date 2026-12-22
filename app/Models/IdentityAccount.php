@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use App\Notifications\IdentityResetPassword;
 use Database\Factories\IdentityAccountFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
 /**
@@ -19,14 +21,14 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property string $name
  * @property string $email
  * @property CarbonInterface|null $email_verified_at
- * @property string|null $password Null until a password is set or copied from a linked Office user.
+ * @property string|null $password Null until a password is set (by mail, the `identity_accounts` broker) or copied from a linked Office user.
  * @property bool $is_active
  * @property CarbonInterface|null $last_login_at
  */
 class IdentityAccount extends Authenticatable
 {
     /** @use HasFactory<IdentityAccountFactory> */
-    use CentralConnection, HasFactory, HasUlids;
+    use CentralConnection, HasFactory, HasUlids, Notifiable;
 
     protected $fillable = [
         'name',
@@ -55,6 +57,22 @@ class IdentityAccount extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function hasPassword(): bool
+    {
+        return filled($this->getAuthPassword());
+    }
+
+    /**
+     * "¿Olvidó su contraseña?" on the issuer: the branded mail with a link to
+     * create or change the central password.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new IdentityResetPassword($token));
     }
 
     /**

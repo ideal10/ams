@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
 /**
@@ -32,6 +33,9 @@ class OAuthClient extends Model
     use CentralConnection, HasFactory, HasUlids;
 
     public const PRODUCT_FINANCIERO = 'financiero';
+
+    /** The entity's Office (AMS staff portal) signing in through the issuer it runs next to. */
+    public const PRODUCT_OFFICE = 'office';
 
     protected $table = 'oauth_clients';
 
@@ -65,6 +69,18 @@ class OAuthClient extends Model
     public function entity(): BelongsTo
     {
         return $this->belongsTo(Entity::class);
+    }
+
+    /**
+     * The product's name as people know it: "AMS" for Office, "Financiero".
+     */
+    public function productLabel(): string
+    {
+        return match ($this->product) {
+            self::PRODUCT_OFFICE => 'AMS',
+            self::PRODUCT_FINANCIERO => 'Financiero',
+            default => Str::headline($this->product),
+        };
     }
 
     public function isUsable(): bool

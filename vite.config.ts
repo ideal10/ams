@@ -44,6 +44,8 @@ export default defineConfig({
                 'resources/js/site.ts',
                 'resources/css/welcome.scss',
                 'resources/js/welcome.ts',
+                // The identity issuer's Blade sign-in pages.
+                'resources/css/identity.css',
             ],
             // Server-side rendering of the Site only (resources/js/ssr.ts).
             ssr: 'resources/js/ssr.ts',

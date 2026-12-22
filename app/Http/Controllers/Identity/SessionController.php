@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
 use App\Models\IdentityAccount;
+use App\Models\OAuthClient;
 use App\Services\Identity\IssuerSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,8 +16,8 @@ use Illuminate\View\View;
 
 /**
  * Signing in to (and out of) the issuer with a central identity account:
- * email and password, five attempts a minute per email and IP. A plain
- * Blade page, so the issuer needs no frontend bundle.
+ * email and password, five attempts a minute per email and IP. Blade pages
+ * with the Site's look (resources/css/identity.css), no Inertia.
  */
 class SessionController extends Controller
 {
@@ -32,11 +33,37 @@ class SessionController extends Controller
             : view('identity.home', ['account' => $account]);
     }
 
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         return Auth::guard('identity')->check()
             ? redirect()->intended(IssuerSettings::url())
-            : view('identity.login');
+            : view('identity.login', [
+                'continuingTo' => $this->continuingTo($request),
+                'status' => $request->session()->get('identity.status'),
+            ]);
+    }
+
+    /**
+     * Where the person goes after signing in, when an authorization request
+     * sent them here: "AMS · Alcaldía de Acme", "Financiero · …".
+     */
+    private function continuingTo(Request $request): ?string
+    {
+        $intended = (string) $request->session()->get('url.intended', '');
+        parse_str((string) parse_url($intended, PHP_URL_QUERY), $query);
+        $clientId = $query['client_id'] ?? null;
+
+        if (! is_string($clientId) || $clientId === '') {
+            return null;
+        }
+
+        $client = OAuthClient::query()->with('entity')->find($clientId);
+
+        if ($client === null || ! $client->isUsable()) {
+            return null;
+        }
+
+        return $client->productLabel().' · '.$client->entity->name;
     }
 
     public function store(Request $request): RedirectResponse

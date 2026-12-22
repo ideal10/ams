@@ -24,6 +24,16 @@ class IdentitySignInTest extends IdentityIssuerTestCase
         $this->assertNotNull($this->account->fresh()->last_login_at);
     }
 
+    public function test_the_sign_in_page_names_the_application_it_continues_to(): void
+    {
+        $this->authorize()->assertRedirect(route('identity.login'));
+
+        $this->get($this->issuer('login'))
+            ->assertOk()
+            ->assertSee('Continúa a')
+            ->assertSee('Financiero · Alcaldía de Acme');
+    }
+
     public function test_a_wrong_password_is_rejected(): void
     {
         $this->post($this->issuer('login'), ['email' => 'ana@acme.test', 'password' => 'wrong'])

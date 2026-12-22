@@ -153,6 +153,15 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        // Central identity accounts (the OpenID Connect issuer), on their own
+        // table: the Admin's is keyed by the same kind of email.
+        'identity_accounts' => [
+            'provider' => 'identity_accounts',
+            'table' => 'identity_password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
     ],
 
     /*
