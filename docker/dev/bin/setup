@@ -59,7 +59,7 @@ install_composer() {
     else
         ui_info "no local PHP 8.5, installing through the composer image"
         ui_run "composer install (docker)" docker run --rm -u "$(id -u):$(id -g)" \
-            -v "$AMS_ROOT:/var/www/html" -w /var/www/html composer:2 \
+            -v "$AMS_ROOT:/app" -w /app composer:2 \
             composer install --ignore-platform-reqs --no-interaction --prefer-dist
     fi
 }

@@ -66,6 +66,17 @@ La app principal expone:
 
 El servicio legacy expone `${FINANCIERO_APP_PORT:-8000}:80`.
 
+### Rutas y Xdebug
+
+AMS se monta en `/app` dentro de su contenedor, como en la imagen de
+despliegue; Financiero sigue en `/var/www/html`. Así un solo oyente de VS Code
+en el puerto 9003 (`.vscode/launch.json`) distingue las dos apps por la ruta.
+
+Xdebug se enciende con `SAIL_XDEBUG_MODE=debug` (AMS) y
+`FINANCIERO_XDEBUG_MODE=debug` (Financiero) en `.env`, y se conecta solo
+cuando la petición o el comando lleva `XDEBUG_TRIGGER` (extensión del
+navegador, cookie `XDEBUG_TRIGGER=1` o `XDEBUG_TRIGGER=1 php artisan ...`).
+
 ## Comandos Comunes
 
 ```bash

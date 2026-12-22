@@ -103,6 +103,19 @@ Financiero's `main` branch still calls `/office/api/financiero` while AMS
 serves `/private/api/financiero`; the bridge check reports that mismatch
 instead of failing silently. Financiero's `master` matches AMS.
 
+## Container Paths and Xdebug
+
+AMS is mounted at `/app` in its container, as in the deploy image; Financiero
+stays at `/var/www/html`. That lets one VS Code listener on port 9003
+(`.vscode/launch.json`) tell the two apps apart by path.
+
+Turn Xdebug on with `SAIL_XDEBUG_MODE=debug` (AMS) and
+`FINANCIERO_XDEBUG_MODE=debug` (Financiero) in `.env`. Both connect only when
+the request or command carries `XDEBUG_TRIGGER` (browser extension, an
+`XDEBUG_TRIGGER=1` cookie, or `XDEBUG_TRIGGER=1 php artisan ...`); Financiero's
+image default of connecting on every request is overridden through
+`FINANCIERO_XDEBUG_CONFIG` in `compose.yaml`.
+
 ## Common Commands
 
 Install PHP dependencies:

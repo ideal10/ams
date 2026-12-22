@@ -2,13 +2,18 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Listen for Xdebug",
+            // One listener for both apps: AMS is mounted at /app and
+            // Financiero (the submodule) at /var/www/html in their containers.
+            // Both connect only with XDEBUG_TRIGGER (browser extension,
+            // cookie or env var).
+            "name": "Listen for Xdebug (AMS + Financiero)",
             "type": "php",
             "request": "launch",
             "port": 9003,
             "pathMappings": {
-                "/var/www/html": "${workspaceFolder}"
-            },
-        },
+                "/app": "${workspaceFolder}",
+                "/var/www/html": "${workspaceFolder}/financiero"
+            }
+        }
     ]
 }
