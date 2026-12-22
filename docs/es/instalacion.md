@@ -73,6 +73,11 @@ Las demás variables de base de datos/caché serán manejadas por los valores
 por defecto de Sail — no cambies `DB_HOST`, `REDIS_HOST`, etc. a menos que
 sepas lo que estás haciendo.
 
+> Atajo: `docker/dev/bin/dev setup` (o `just setup`) hace todos los pasos de
+> abajo de forma interactiva con valores por defecto razonables, y luego
+> configura Financiero y los tenants que indiques. Ver "Asistente de
+> desarrollo" en `docs/es/desarrollo-local.md`.
+
 ### 4. Iniciar Sail
 
 ```bash
@@ -432,15 +437,21 @@ Abre el Bloc de notas como Administrador para editar ese archivo.
 
 ## Configuración del Primer Tenant (todas las opciones)
 
-Después de que la app esté corriendo:
+Con la app corriendo, crea un tenant a partir de un slug; todo lo demás recibe
+datos de relleno, y su base de datos se crea y migra automáticamente:
 
-1. Ve a **http://localhost[:port]/admin/login** e inicia sesión.
-2. Navega a **Tenants → Create**.
-3. Crea un tenant y asígnale un subdominio (por ejemplo, `municipio`).
-4. La base de datos del tenant se crea y migra automáticamente.
-5. Accede al tenant en **http://municipio.localhost[:port]**.
-6. Inicia sesión en **http://municipio.localhost[:port]/login** con un
-   usuario Private (créalo desde el panel admin o con un seeder).
+```bash
+php artisan tenants:create municipio
+php artisan tenants:seed --tenants=municipio   # datos de prueba, opcional
+```
+
+Con Sail, `docker/dev/bin/dev tenant municipio` hace lo mismo y además crea el
+tenant en Financiero y conecta su puente. Admin también puede crear tenants
+(**Tenants → Create**).
+
+Accede al tenant en **http://municipio.ams.localtest.me** (Sail) o en el
+subdominio de tu `APP_DOMAIN`, e inicia sesión en `/private/login` con un
+usuario Private (el `prueba` del seeder, o uno creado en el panel admin).
 
 No pruebes el comportamiento de tenant en el dominio central — el middleware
 de tenancy no se inicializará ahí.
@@ -453,7 +464,7 @@ de tenancy no se inicializará ahí.
 |---|---|
 | Los assets de Vite no cargan | Asegúrate de que `npm run dev` esté corriendo en una terminal separada. Verifica `VITE_PORT` en `.env`. |
 | Los comandos `php artisan` fallan | Asegúrate de que los valores `DB_*` de `.env` coincidan con las credenciales de tu base de datos local. |
-| Las rutas de tenant devuelven 404 | Verifica que el subdominio esté en `/etc/hosts` (Linux/WSL2) o `C:\Windows\System32\drivers\etc\hosts` (Windows). Verifica que exista un tenant con ese dominio en el panel Admin. |
+| Las rutas de tenant devuelven 404 | Verifica que exista un tenant con ese dominio (panel Admin, o `php artisan tenants:list`). Las instalaciones manuales (B, C) también necesitan el subdominio en `/etc/hosts` o `C:\Windows\System32\drivers\etc\hosts`. |
 | Las rutas Admin inicializan tenancy inesperadamente | Revisa el registro de rutas en `bootstrap/app.php`. Las rutas Admin no deben estar dentro del grupo de middleware `tenancy`. |
 | Errores de conexión `SQLSTATE` en Sail | Corre `./vendor/bin/sail down && ./vendor/bin/sail up -d` para reiniciar los servicios. |
 | El puerto 80 ya está en uso (Sail) | Define `APP_PORT=8080` en `.env` y reinicia Sail. |

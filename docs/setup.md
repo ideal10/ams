@@ -71,9 +71,9 @@ APP_DOMAIN=ams.localtest.me
 The other database/cache variables will be handled by Sail's defaults — do not
 change `DB_HOST`, `REDIS_HOST`, etc. unless you know what you are doing.
 
-> Shortcut: `docker/dev/bin/setup` (or `just setup`, `docker/dev/bin/menu`)
-> runs steps 1–5 below interactively with sane defaults. See
-> `docs/local-development.md` for the Financiero utilities.
+> Shortcut: `docker/dev/bin/dev setup` (or `just setup`) runs every step
+> below interactively with sane defaults, then sets up Financiero and the
+> tenants you name. See "Dev Wizard" in `docs/local-development.md`.
 
 ### 4. Start Sail
 
@@ -428,15 +428,21 @@ Open Notepad as Administrator to edit that file.
 
 ## First Tenant Setup (all options)
 
-After the app is running:
+After the app is running, create a tenant from a slug; everything else gets
+placeholder data, and its database is created and migrated automatically:
 
-1. Go to **http://localhost[:port]/admin/login** and sign in.
-2. Navigate to **Tenants → Create**.
-3. Create a tenant and assign a subdomain (e.g., `municipio`).
-4. The tenant database is created and migrated automatically.
-5. Access the tenant at **http://municipio.localhost[:port]**.
-6. Sign in at **http://municipio.localhost[:port]/login** with a Private user
-   (create one via the admin panel or with a seeder).
+```bash
+php artisan tenants:create municipio
+php artisan tenants:seed --tenants=municipio   # optional test data
+```
+
+With Sail, `docker/dev/bin/dev tenant municipio` does the same and also creates
+the tenant in Financiero and wires their bridge. Admin can create tenants too
+(**Tenants → Create**).
+
+Access the tenant at **http://municipio.ams.localtest.me** (Sail) or on your
+`APP_DOMAIN`'s subdomain, and sign in at `/private/login` with a Private user
+(the seeder's `prueba`, or one created in the admin panel).
 
 Do not test tenant behavior on the central domain — the tenancy middleware
 will not initialize there.
@@ -449,7 +455,7 @@ will not initialize there.
 |---|---|
 | Vite assets not loading | Make sure `npm run dev` is running in a separate terminal. Check `VITE_PORT` in `.env`. |
 | `php artisan` commands fail | Ensure the `.env` `DB_*` values match your local database credentials. |
-| Tenant routes return 404 | Verify the subdomain is in `/etc/hosts` (Linux/WSL2) or `C:\Windows\System32\drivers\etc\hosts` (Windows). Verify a tenant with that domain exists in the Admin panel. |
+| Tenant routes return 404 | Verify a tenant with that domain exists (Admin panel, or `php artisan tenants:list`). Manual setups (B, C) also need the subdomain in `/etc/hosts` or `C:\Windows\System32\drivers\etc\hosts`. |
 | Admin routes initialize tenancy unexpectedly | Check `bootstrap/app.php` route registration. Admin routes must not be inside the `tenancy` middleware group. |
 | `SQLSTATE` connection errors on Sail | Run `./vendor/bin/sail down && ./vendor/bin/sail up -d` to restart services. |
 | Port 80 already in use (Sail) | Set `APP_PORT=8080` in `.env` and restart Sail. |

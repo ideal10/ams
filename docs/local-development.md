@@ -74,30 +74,45 @@ Published ports:
 - `${VITE_PORT:-5173}:${VITE_PORT:-5173}` (`laravel.test`, Vite);
 - `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` (Financiero's database).
 
-The Financiero services are off by default and are driven by interactive
-bash utilities in `docker/dev/bin/` (pure bash, no dependencies; every one
-accepts `--yes` to take all defaults non-interactively):
+## Dev Wizard
+
+`docker/dev/bin/dev` is the one dev wizard (pure bash, self-contained: it
+sources no other file). Every command accepts `--yes` to take all defaults
+without prompts, which is also what happens when stdin is not a terminal.
 
 | Command (`just` recipe) | What it does |
 |---|---|
-| `docker/dev/bin/menu` (`just menu`) | Pretty top-level menu over everything below |
-| `docker/dev/bin/setup` (`just setup`) | AMS first steps: `.env` defaults, composer, Sail, key, migrations, demo tenant, assets |
-| `docker/dev/bin/financiero` (`just fin-setup`) | Financiero env: pick `master` or `main`, ports/DB/xdebug, build, start, dependencies |
-| `docker/dev/bin/bridge` (`just bridge`) | Mints the tenant service token, runs Financiero's `ams-configure`, stores the inbound token in AMS, smoke-tests both directions |
+| `docker/dev/bin/dev` (`just menu`) | Menu over everything below, plus up/down/status/logs/shells |
+| `docker/dev/bin/dev setup` (`just setup`) | First-time setup: `.env` defaults (domain, database, Xdebug), composer, Sail with `proxy` and `dns`, key, `migrate --seed` (admin user only), assets; then offers Financiero and asks which tenants to create (default `test1 test2`) |
+| `docker/dev/bin/dev financiero` (`just fin-setup`) | Financiero: branch, database, Xdebug, multi-tenancy (default on when the checkout ships `register-tenant`), image, start, dependencies, `central-migrate` |
+| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | One tenant everywhere: `php artisan tenants:create <slug>` and `tenants:seed` in AMS; with Financiero's tenancy on, an empty `fin_<slug>` database plus `register-tenant`; then the bridge |
+| `docker/dev/bin/dev bridge <slug>` (`just bridge <slug>`) | Mints the tenant's service token in AMS, runs Financiero's `ams-configure` (`--tenant` with tenancy on), stores the inbound token on the AMS tenant, smoke-tests both directions; `bridge check <slug>` only tests |
+
+A tenant only needs a slug: it becomes the tenant id and its subdomain in both
+apps, and `tenants:create` fills the rest with placeholders (name
+"Entidad de Prueba <Slug>", a NIT derived from the slug). No tenant is seeded
+by `db:seed` any more. Every step is safe to re-run: what exists is kept.
+
+With `FINANCIERO_TENANCY_ENABLED=true` (compose passes it as Financiero's
+`TENANCY_ENABLED`), Financiero's `DB_*` point at its central registry (the
+`financiero` database) and each tenant has its own database and its own bridge
+tokens in the registry; the AMS URL (`AMS_SCHEME/HOST/PORT` in
+`financiero/.env`) is shared. A new tenant's Financiero database is empty: its
+pages need a schema before they work.
 
 Both apps call each other with the browser's URLs. AMS prefixes the tenant
 subdomain onto `FINANCIERO_APP_HOST` (`http://<tenant>.financiero.localtest.me`),
-and Financiero prefixes it onto `AMS_HOST=ams.localtest.me` in
-`financiero/.env` (`http://<tenant>.ams.localtest.me`). Any tenant works, with
-no aliases. Financiero's DB credentials come from
+and Financiero prefixes it onto `AMS_HOST=ams.localtest.me`
+(`http://<tenant>.ams.localtest.me`). Financiero's DB credentials come from
 `FINANCIERO_DB_DATABASE/USERNAME/PASSWORD` (defaults `financiero`/`financiero`/`secret`).
 
 For Financiero's production image (baked source, no bind mount) use
 `docker compose -f compose.yaml -f compose.financiero-deploy.yaml --profile financiero up -d --build`.
 
-Financiero's `main` branch still calls `/office/api/financiero` while AMS
-serves `/private/api/financiero`; the bridge check reports that mismatch
-instead of failing silently. Financiero's `master` matches AMS.
+Financiero's `main` branch calls AMS under `/office/api/financiero`, which AMS
+serves from the stack's entity-portals branch on; on AMS `main` (which serves
+`/private/api/financiero`) the bridge check reports that mismatch instead of
+failing silently. Financiero's `master` matches AMS `main`.
 
 ## Dev Hosts and Network
 
@@ -215,22 +230,20 @@ agent files, or MCP configuration.
 
 ## Local Tenant Setup
 
-Admin tenant management exists under Admin routes. Tenant creation should:
+`docker/dev/bin/dev tenant <slug>` creates a tenant in AMS (and Financiero) and
+wires their bridge; see Dev Wizard. On its own, AMS's part is:
 
-- create central tenant record;
-- create tenant domains;
-- trigger tenant database creation and migration through tenancy events.
+```bash
+php artisan tenants:create test1            # tenant + domain test1, database created and migrated
+php artisan tenants:seed --tenants=test1    # test users and property tax data
+```
 
-For manual testing:
+The seeded Private user is `prueba` (funcionario@ams.com). Admin also creates
+tenants under its routes; creating one there runs the same tenancy events
+(database creation and migration).
 
-1. create or seed an admin user;
-2. sign into Admin on the central domain;
-3. create a tenant and domain/subdomain;
-4. access Public or Private routes through the tenant domain/subdomain;
-5. seed tenant data if needed.
-
-Do not test tenant routes only on the central domain. The tenancy middleware is
-part of the behavior.
+Reach tenant routes on the tenant's subdomain (`http://test1.ams.localtest.me`),
+not on the central domain: the tenancy middleware is part of the behavior.
 
 ## Database Notes
 

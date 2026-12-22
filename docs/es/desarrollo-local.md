@@ -68,6 +68,38 @@ Puertos publicados:
 - `${VITE_PORT:-5173}:5173` — servidor de desarrollo Vite (`laravel.test`)
 - `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` — base de datos de Financiero
 
+### Asistente de desarrollo
+
+`docker/dev/bin/dev` es el único asistente de desarrollo (bash puro y
+autocontenido: no carga ningún otro archivo). Todos sus comandos aceptan
+`--yes` para tomar los valores por defecto sin preguntar, que es también lo que
+pasa cuando la entrada no es una terminal.
+
+| Comando (receta `just`) | Qué hace |
+|---|---|
+| `docker/dev/bin/dev` (`just menu`) | Menú sobre todo lo de abajo, más up/down/estado/logs/shells |
+| `docker/dev/bin/dev setup` (`just setup`) | Primera instalación: valores de `.env` (dominio, base de datos, Xdebug), composer, Sail con `proxy` y `dns`, clave, `migrate --seed` (solo el usuario admin), assets; luego ofrece Financiero y pregunta qué tenants crear (por defecto `test1 test2`) |
+| `docker/dev/bin/dev financiero` (`just fin-setup`) | Financiero: rama, base de datos, Xdebug, multi-tenancy (activa por defecto si el checkout trae `register-tenant`), imagen, arranque, dependencias, `central-migrate` |
+| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | Un tenant en todas partes: `php artisan tenants:create <slug>` y `tenants:seed` en AMS; con la tenancy de Financiero activa, una base `fin_<slug>` vacía y `register-tenant`; luego el puente |
+| `docker/dev/bin/dev bridge <slug>` (`just bridge <slug>`) | Emite el token de servicio del tenant en AMS, corre `ams-configure` de Financiero (`--tenant` con tenancy), guarda el token entrante en el tenant de AMS y prueba ambas direcciones; `bridge check <slug>` solo prueba |
+
+Un tenant solo necesita un slug: es su id y su subdominio en ambas apps, y
+`tenants:create` completa el resto con datos de relleno (nombre
+"Entidad de Prueba <Slug>", un NIT derivado del slug). `db:seed` ya no crea
+ningún tenant. Cada paso se puede repetir: lo que ya existe se conserva.
+
+Con `FINANCIERO_TENANCY_ENABLED=true` (compose lo pasa como `TENANCY_ENABLED`
+de Financiero), los `DB_*` de Financiero apuntan a su registro central (la base
+`financiero`) y cada tenant tiene su propia base de datos y sus propios tokens
+del puente en el registro; la URL de AMS (`AMS_SCHEME/HOST/PORT` en
+`financiero/.env`) es compartida. La base de Financiero de un tenant nuevo está
+vacía: sus páginas necesitan un esquema para funcionar.
+
+La rama `main` de Financiero llama a AMS bajo `/office/api/financiero`, que AMS
+sirve desde la rama entity-portals del stack; en `main` de AMS (que sirve
+`/private/api/financiero`) la prueba del puente reporta esa diferencia en vez
+de fallar en silencio. `master` de Financiero coincide con `main` de AMS.
+
 ### Hosts de desarrollo y red
 
 Toda URL de desarrollo es un nombre bajo `localtest.me`, cuyo DNS público
@@ -148,19 +180,21 @@ php artisan app:create-admin-user
 
 ## Configuración del Tenant Local
 
-El panel de administración de tenants vive bajo las rutas de Admin.
-Para pruebas locales:
+`docker/dev/bin/dev tenant <slug>` crea un tenant en AMS (y en Financiero) y
+conecta su puente; ver Asistente de desarrollo. Por sí sola, la parte de AMS es:
 
-1. Crear o seedear un usuario admin: `php artisan app:create-admin-user`.
-2. Iniciar sesión en Admin en el dominio central (`ams.localtest.me/admin`).
-3. Crear un tenant y asignarle un dominio/subdominio.
-4. Acceder a rutas Private o Public a través del subdominio del tenant.
-5. Seedear datos de tenant si es necesario.
+```bash
+php artisan tenants:create test1            # tenant + dominio test1, base creada y migrada
+php artisan tenants:seed --tenants=test1    # usuarios de prueba y datos de predial
+```
+
+El usuario Private sembrado es `prueba` (funcionario@ams.com). Admin también
+crea tenants bajo sus rutas, con los mismos eventos de tenancy (creación y
+migración de la base).
 
 **No probar rutas tenant solo en el dominio central.** El middleware de tenancy
-es parte del comportamiento y no se inicializará en el dominio central.
-
-Los subdominios de tenant (`<tenant>.ams.localtest.me`) funcionan sin
+es parte del comportamiento y no se inicializará en el dominio central. Los
+subdominios de tenant (`<tenant>.ams.localtest.me`) funcionan sin
 configuración: ver Hosts de desarrollo y red.
 
 ## Esquema de Base de Datos
