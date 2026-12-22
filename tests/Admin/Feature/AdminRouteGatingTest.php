@@ -28,6 +28,8 @@ class AdminRouteGatingTest extends TestCase
     {
         return [
             'entity directory' => ['admin.entity-directory.index', 'entities.view'],
+            'tenants' => ['admin.tenants.index', 'entities.view'],
+            'tenant features' => ['admin.tenant-features.index', 'tenant-features.view'],
             'entities create' => ['admin.entities.create', 'entities.create'],
             'entity levels' => ['admin.entity-levels.index', 'entity-levels.view'],
             'payment settings' => ['admin.electronic-payment-settings.index', 'electronic-payment-settings.view'],
@@ -78,9 +80,11 @@ class AdminRouteGatingTest extends TestCase
         $this->get(route('admin.profile.edit'))->assertOk();
     }
 
-    public function test_tenants_have_no_pages_of_their_own(): void
+    public function test_tenants_are_only_listed_and_saved_on_their_own(): void
     {
-        foreach (['show', 'index', 'create', 'store', 'destroy'] as $action) {
+        $this->assertTrue(app('router')->has('admin.tenants.index'));
+
+        foreach (['show', 'create', 'store', 'destroy'] as $action) {
             $this->assertFalse(app('router')->has("admin.tenants.{$action}"), "admin.tenants.{$action}");
         }
 

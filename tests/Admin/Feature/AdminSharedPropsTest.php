@@ -61,7 +61,10 @@ class AdminSharedPropsTest extends TestCase
                 ->where('adminNav.home.active', false)
                 ->has('adminNav.groups', 1)
                 ->where('adminNav.groups.0.label', 'Entidades')
-                ->has('adminNav.groups.0.items', 1)
+                // The directory, and Tenants, which shares the entities' permissions.
+                ->has('adminNav.groups.0.items', 2)
+                ->where('adminNav.groups.0.items.1.label', 'Tenants')
+                ->where('adminNav.groups.0.items.1.active', false)
                 ->where('adminNav.groups.0.items.0', [
                     'label' => 'Directorio de entidades',
                     'icon' => 'squares',

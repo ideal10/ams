@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\EntityLevel;
+use App\Models\Tenant;
 use App\Site\Models\Client;
 use App\Site\Models\ContactMessage;
 use App\Site\Models\InterestLink;
@@ -41,7 +42,8 @@ use Spatie\Permission\PermissionRegistrar;
  * - `permission`: the section's key in the roles matrix, with the `actions`
  *   it offers (view, create, update and delete by default); an item with
  *   `superAdmin` => true is for the Super admin only and stays out of the
- *   matrix;
+ *   matrix; an item reusing an earlier item's key (Tenants, under the
+ *   entities' permissions) adds no row of its own;
  * - `available` (instead of `permission`): closure deciding who may open the
  *   item, for a section gated by configuration rather than by role (the
  *   command runner); it stays out of the matrix.
@@ -58,7 +60,9 @@ class AdminNavigation
                 'label' => __('Entidades'),
                 'items' => [
                     // The directory is the index: tenant, domains, portals and modules are edited from each entity.
-                    ['label' => __('Directorio de entidades'), 'icon' => 'squares', 'index' => 'admin.entity-directory.index', 'edit' => 'admin.entities.edit', 'pattern' => ['admin.entity-directory.*', 'admin.entities.*', 'admin.tenants.*'], 'model' => Entity::class, 'permission' => 'entities'],
+                    ['label' => __('Directorio de entidades'), 'icon' => 'squares', 'index' => 'admin.entity-directory.index', 'edit' => 'admin.entities.edit', 'pattern' => ['admin.entity-directory.*', 'admin.entities.*'], 'model' => Entity::class, 'permission' => 'entities'],
+                    // The tenants list shares the entities' permissions; a tenant is edited from its entity.
+                    ['label' => __('Tenants'), 'icon' => 'circle-stack', 'index' => 'admin.tenants.index', 'pattern' => 'admin.tenants.*', 'model' => Tenant::class, 'recent' => false, 'permission' => 'entities'],
                     ['label' => __('Niveles de entidad'), 'icon' => 'layers', 'index' => 'admin.entity-levels.index', 'pattern' => 'admin.entity-levels.*', 'model' => EntityLevel::class, 'recent' => false, 'permission' => 'entity-levels'],
                 ],
             ],
@@ -92,6 +96,7 @@ class AdminNavigation
                     ['label' => __('Usuarios'), 'icon' => 'shield-check', 'index' => 'admin.users.index', 'pattern' => 'admin.users.*', 'model' => AdminUser::class, 'permission' => 'users', 'actions' => ['view', 'create', 'update', 'delete', 'password']],
                     ['label' => __('Roles'), 'icon' => 'key', 'index' => 'admin.roles.index', 'pattern' => 'admin.roles.*', 'model' => app(PermissionRegistrar::class)->getRoleClass(), 'recent' => false, 'permission' => 'roles'],
                     ['label' => __('Auditoría'), 'icon' => 'clipboard', 'index' => 'admin.audit-logs.index', 'pattern' => 'admin.audit-logs.*', 'model' => Activity::class, 'recent' => false, 'permission' => 'audit-logs', 'actions' => ['view']],
+                    ['label' => __('Funcionalidades'), 'icon' => 'adjustments', 'index' => 'admin.tenant-features.index', 'pattern' => 'admin.tenant-features.*', 'permission' => 'tenant-features', 'actions' => ['view', 'update']],
                     ['label' => __('Monitoreo'), 'icon' => 'chart-bar', 'index' => 'pulse', 'pattern' => ['pulse', 'telescope'], 'external' => true, 'permission' => 'monitoring', 'actions' => ['view']],
                     // Off unless ADMIN_COMMAND_RUNNER_ENABLED, and limited to ADMIN_COMMAND_RUNNER_USERS (config/admin.php).
                     ['label' => __('Ejecutar comandos'), 'icon' => 'command-line', 'index' => 'admin.command-runs.index', 'pattern' => 'admin.command-runs.*', 'available' => fn (AdminUser $user): bool => EnsureCommandRunnerIsAvailable::allows($user)],

@@ -58,7 +58,8 @@ class AdminPermissions
 
         foreach (AdminNavigation::groups() as $group) {
             foreach ($group['items'] as $item) {
-                if (isset($item['permission']) && ! ($item['superAdmin'] ?? false)) {
+                // An item sharing an earlier item's permissions (Tenants) adds no row.
+                if (isset($item['permission']) && ! ($item['superAdmin'] ?? false) && ! in_array($item['permission'], array_column($sections, 'key'), true)) {
                     $sections[] = [
                         'key' => $item['permission'],
                         'label' => $item['label'],

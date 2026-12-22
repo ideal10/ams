@@ -59,7 +59,7 @@ class AdminUserLocaleTest extends TestCase
                 ->where('locale', 'en')
                 ->where('translations.Entidades', 'Entities')
                 ->where('adminNav.groups.0.label', 'Entities')
-                ->where('adminNav.groups.0.items.1.label', 'Entity levels'));
+                ->where('adminNav.groups.0.items.2.label', 'Entity levels'));
 
         $this->actingAs($spanish, 'admin')->get(route('admin.entity-directory.index'))
             ->assertOk()

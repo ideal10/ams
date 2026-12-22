@@ -142,11 +142,11 @@ class TenantEntitySettingsTest extends TestCase
         $this->assertSame('Desde Office', Tenant::find($tenant->id)->slogan);
     }
 
-    public function test_the_old_tenant_list_leads_to_the_entity_directory(): void
+    public function test_the_tenant_list_is_its_own_page_and_new_tenants_start_from_an_entity(): void
     {
         $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
 
-        $this->get('/admin/tenants')->assertRedirect('/admin/directorio-entidades');
+        $this->get('/admin/tenants')->assertOk()->assertInertia(fn ($page) => $page->component('tenants/Index', false));
         $this->get('/admin/tenants/create')->assertRedirect('/admin/entities/create');
     }
 }

@@ -3,17 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TenantFeature;
+use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use App\Http\Requests\UpdateTenantRequest;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
- * A tenant is edited from its entity (Entidades → Directorio → Editar): its
- * name and domains are saved here. Tenants are created by the entity wizard
- * or the entity form, and there is no separate tenant page any more.
+ * Entidades → Tenants lists the tenants; a tenant is edited from its entity
+ * (Entidades → Directorio → Editar): its name and domains are saved here.
+ * Tenants are created by the entity wizard or the entity form.
  *
  * Until a tenant turns on `tenant-settings`, the entity's AMS section also
  * edits the tenant's business data and its PDF logo and signature (the
@@ -27,6 +31,34 @@ class TenantController extends Controller
      * The business data fields Admin keeps editing while `tenant-settings` is off.
      */
     public const BUSINESS_FIELDS = ['entity', 'department', 'identification_number', 'slogan', 'address', 'email', 'website', 'phone_number'];
+
+    /**
+     * Entidades → Tenants: every tenant with its id (to copy into commands),
+     * its entity, domains and the features it has on. Clicking one opens a
+     * side card with its feature switches (saved by TenantFeatureController).
+     */
+    public function index(Request $request): Response
+    {
+        $tenants = Tenant::query()
+            ->with(['domains:id,domain,tenant_id', 'entityRecord:id,slug,name,tenant_id'])
+            ->orderBy('name')
+            ->get();
+
+        $active = TenantFeature::activeByTenant($tenants);
+
+        return Inertia::render('tenants/Index', [
+            'tenants' => $tenants->map(fn (Tenant $tenant): array => [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+                'entity' => $tenant->entityRecord?->only(['id', 'slug', 'name']),
+                'domains' => $tenant->domains->pluck('domain')->values(),
+                'features' => $active[$tenant->id] ?? [],
+            ])->values(),
+            'features' => TenantFeature::options(),
+            // "Usar en un script" leads to the command runner, when this user has it.
+            'commandRunner' => EnsureCommandRunnerIsAvailable::allows($request->user('admin')),
+        ]);
+    }
 
     /**
      * The old tenant page leads to the tenant's entity.

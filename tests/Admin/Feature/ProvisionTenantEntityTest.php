@@ -104,7 +104,7 @@ class ProvisionTenantEntityTest extends TestCase
         // gone: the entity wizard and the entity form create the tenant for
         // their entity, so no second entity is provisioned.
         $this->post('/admin/tenants', ['name' => 'Alcaldía Nueva', 'domains' => [['domain' => 'nueva']]])
-            ->assertRedirect('/admin/directorio-entidades');
+            ->assertMethodNotAllowed();
 
         $this->assertSame(0, Tenant::count());
         $this->assertSame(0, Entity::count());

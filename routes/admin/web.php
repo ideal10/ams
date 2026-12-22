@@ -18,6 +18,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SupportPhoneController;
 use App\Http\Controllers\TenantController;
+use App\Http\Controllers\TenantFeatureController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use Illuminate\Routing\PendingResourceRegistration;
@@ -91,14 +92,15 @@ Route::prefix('admin')->group(function () use ($guard) {
         });
 
         // Entities: the directory is the index (as on ideal-10.com); tenants
-        // (with their domains, portals and modules) are part of the section
-        // and are edited from their entity, so only the tenant update remains
-        // and the old tenant pages lead to the entity.
+        // (with their domains, portals and modules) are part of the section:
+        // they are listed on their own page (ids, features) but edited from
+        // their entity, so only the tenant update remains and the old tenant
+        // pages lead to the entity.
         Route::get('directorio-entidades', [EntityDirectoryController::class, 'index'])->name('entity-directory.index')->middleware('permission:entities.view,admin');
         Route::redirect('entities', '/admin/directorio-entidades');
         $guard(Route::resource('entities', EntityController::class)->except(['index', 'show']), 'entities');
 
-        Route::redirect('tenants', '/admin/directorio-entidades');
+        Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index')->middleware('permission:entities.view,admin');
         Route::redirect('tenants/create', '/admin/entities/create');
         $guard(Route::resource('tenants', TenantController::class)->only(['edit', 'update']), 'entities');
 
@@ -125,6 +127,10 @@ Route::prefix('admin')->group(function () use ($guard) {
         $guard(Route::resource('users', UserController::class)->except('show'), 'users');
 
         $guard(Route::resource('roles', RoleController::class)->except('show'), 'roles');
+
+        // Tenant features (TenantFeature), switched per tenant or in batches.
+        Route::get('funcionalidades', [TenantFeatureController::class, 'index'])->name('tenant-features.index')->middleware('permission:tenant-features.view,admin');
+        Route::put('funcionalidades', [TenantFeatureController::class, 'update'])->name('tenant-features.update')->middleware('permission:tenant-features.update,admin');
 
         Route::get('auditoria', [AuditLogController::class, 'index'])->name('audit-logs.index')->middleware('permission:audit-logs.view,admin');
     });

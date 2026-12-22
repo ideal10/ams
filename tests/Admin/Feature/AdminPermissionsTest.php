@@ -31,10 +31,11 @@ class AdminPermissionsTest extends TestCase
             'services', 'clients', 'product-modules', 'interest-links', 'support-phones',
             'contact-messages', 'privacy-policy',
             'electronic-payment-settings', 'financiero-bridge',
-            'users', 'roles', 'audit-logs', 'monitoring',
+            'users', 'roles', 'audit-logs', 'tenant-features', 'monitoring',
         ], $keys);
 
-        $navigationKeys = array_column(AdminNavigation::items(), 'permission');
+        // Tenants shares the entities' row.
+        $navigationKeys = array_values(array_unique(array_column(AdminNavigation::items(), 'permission')));
         $this->assertSame($navigationKeys, $keys);
     }
 
@@ -49,6 +50,7 @@ class AdminPermissionsTest extends TestCase
         $this->assertSame(['view', 'create', 'update', 'delete', 'password'], $actions['users']);
         $this->assertSame(['view'], $actions['audit-logs']);
         $this->assertSame(['view'], $actions['monitoring']);
+        $this->assertSame(['view', 'update'], $actions['tenant-features']);
 
         foreach ($actions as $sectionActions) {
             $this->assertSame([], array_diff($sectionActions, AdminPermissions::ACTIONS));
