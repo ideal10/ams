@@ -144,8 +144,8 @@ Turn Xdebug on with `SAIL_XDEBUG_MODE=debug` (AMS) and
 `FINANCIERO_XDEBUG_MODE=debug` (Financiero) in `.env`. Both connect only when
 the request or command carries `XDEBUG_TRIGGER` (browser extension, an
 `XDEBUG_TRIGGER=1` cookie, or `XDEBUG_TRIGGER=1 php artisan ...`); Financiero's
-image default of connecting on every request is overridden through
-`FINANCIERO_XDEBUG_CONFIG` in `compose.yaml`.
+image default of connecting on every request is overridden by
+`docker/dev/financiero-xdebug.ini`, mounted after the image's own ini.
 
 ## Common Commands
 

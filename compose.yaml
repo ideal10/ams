@@ -141,9 +141,6 @@ services:
             WWWUSER: '${WWWUSER:-1000}'
             XDEBUG_MODE: '${FINANCIERO_XDEBUG_MODE:-off}'
             XDEBUG_CLIENT_PORT: '${FINANCIERO_XDEBUG_CLIENT_PORT:-9003}'
-            # Overrides the image's start_with_request=yes: connect only when
-            # a request or CLI run carries XDEBUG_TRIGGER, as AMS does.
-            XDEBUG_CONFIG: '${FINANCIERO_XDEBUG_CONFIG:-start_with_request=trigger}'
             TENANCY_ENABLED: '${FINANCIERO_TENANCY_ENABLED:-false}'
             DB_HOST: financiero-db
             DB_PORT: '3306'
@@ -154,6 +151,7 @@ services:
             - 'host.docker.internal:host-gateway'
         volumes:
             - './financiero:/var/www/html'
+            - './docker/dev/financiero-xdebug.ini:/usr/local/etc/php/conf.d/zz-ams-xdebug.ini:ro'
         # Reached at http://<tenant>.financiero.DEV_DOMAIN through the proxy,
         # from the browser and from AMS alike.
         dns: '${DEV_DNS_IP:-172.31.253.53}'
