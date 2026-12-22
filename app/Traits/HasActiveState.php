@@ -16,12 +16,17 @@ trait HasActiveState
      * The flag is toggled through mass assignment (activate()/deactivate()), so every model
      * using this trait must accept it. Models that use $guarded instead of $fillable already do,
      * and adding a $fillable list to them would make every other attribute guarded.
+     *
+     * The column is a plain boolean, so it is also cast here: without it MySQL hands back 0/1 and the
+     * ActiveToggle checkbox, which compares strictly against true, renders active records unchecked.
      */
     public function initializeHasActiveState(): void
     {
         if ($this->getFillable() !== []) {
             $this->mergeFillable(['is_active']);
         }
+
+        $this->mergeCasts(['is_active' => 'boolean']);
     }
 
     public function activate(): bool
