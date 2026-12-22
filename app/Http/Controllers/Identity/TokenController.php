@@ -3,21 +3,20 @@
 namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
-use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
-use App\Services\Identity\Jwt;
-use App\Services\Identity\TokenIssuer;
+use App\Services\Identity\AuthorizationCodeGrant;
+use App\Services\Identity\InvalidGrant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * The token endpoint: the authorization code grant only, with the client
  * authenticated by its secret (HTTP Basic or form fields) and the PKCE
- * verifier checked against the code's S256 challenge.
+ * verifier checked against the code's S256 challenge (AuthorizationCodeGrant).
  */
 class TokenController extends Controller
 {
-    public function __invoke(Request $request, TokenIssuer $tokens): JsonResponse
+    public function __invoke(Request $request, AuthorizationCodeGrant $grant): JsonResponse
     {
         [$clientId, $clientSecret, $usedBasic] = $this->clientCredentials($request);
 
@@ -33,53 +32,18 @@ class TokenController extends Controller
             return $this->error('unsupported_grant_type', 'Only authorization_code is supported.');
         }
 
-        $code = OAuthAuthorizationCode::query()
-            ->with(['account', 'entity'])
-            ->find(OAuthAuthorizationCode::hashCode((string) $request->input('code')));
-
-        if ($code === null || $code->oauth_client_id !== $client->getKey()) {
-            return $this->error('invalid_grant', 'The authorization code is not valid.');
+        try {
+            $tokens = $grant->redeem(
+                $client,
+                (string) $request->input('code'),
+                (string) $request->input('redirect_uri'),
+                (string) $request->input('code_verifier'),
+            );
+        } catch (InvalidGrant $invalid) {
+            return $this->error('invalid_grant', $invalid->getMessage());
         }
 
-        if ($code->consumed_at !== null) {
-            $tokens->revokeIssuedWith($code);
-
-            return $this->error('invalid_grant', 'The authorization code was already used.');
-        }
-
-        if ($code->expires_at->isPast()) {
-            return $this->error('invalid_grant', 'The authorization code expired.');
-        }
-
-        if ($code->redirect_uri !== (string) $request->input('redirect_uri')) {
-            return $this->error('invalid_grant', 'redirect_uri does not match the authorization request.');
-        }
-
-        $verifier = (string) $request->input('code_verifier');
-
-        if (! preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier)
-            || ! hash_equals($code->code_challenge, Jwt::base64UrlEncode(hash('sha256', $verifier, true)))) {
-            return $this->error('invalid_grant', 'The PKCE code_verifier does not match.');
-        }
-
-        if ($code->account === null || $code->entity === null || $code->account->membershipFor($code->entity) === null) {
-            return $this->error('invalid_grant', 'The account may no longer sign in for this entity.');
-        }
-
-        // Claim the code in one conditional update so two concurrent
-        // requests cannot both redeem it.
-        $claimed = OAuthAuthorizationCode::query()
-            ->whereKey($code->getKey())
-            ->whereNull('consumed_at')
-            ->update(['consumed_at' => now()]);
-
-        if ($claimed !== 1) {
-            $tokens->revokeIssuedWith($code);
-
-            return $this->error('invalid_grant', 'The authorization code was already used.');
-        }
-
-        return $this->noStore(response()->json($tokens->issue($code)));
+        return $this->noStore(response()->json($tokens));
     }
 
     /**
