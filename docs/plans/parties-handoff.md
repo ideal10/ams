@@ -54,13 +54,13 @@ Only `php -l`, Pint and commitlint were run.
 AMS, focused (after a server restart, first `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same environment):
 
 ```
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_parties ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/parties && php artisan test --parallel --processes=$(nproc) --compact --filter="Parties|PartyWriter|PartySynchronizer|PartyMapping|TenantFeaturesOffTest|MorphMapTest|AuditCoverageTest"'
+docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_parties ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/parties && php artisan test --parallel --processes=$(nproc) --compact --filter="Parties|PartyWriter|PartySynchronizer|PartyMapping|TenantFeaturesOffTest|MorphMapTest|AuditCoverageTest"'
 ```
 
 AMS, full:
 
 ```
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_parties ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/parties && php artisan test --parallel --processes=$(nproc) --compact'
+docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_parties ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/parties && php artisan test --parallel --processes=$(nproc) --compact'
 ```
 
 Financiero (`/home/jhdg/ideal10/financiero-worktrees/parties`, needs `vendor` and `PROPERTY_TAX_TEST_DB_*` for the database tests):
