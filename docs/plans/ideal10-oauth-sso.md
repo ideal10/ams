@@ -1,6 +1,6 @@
 # AMS as the SSO identity provider for ideal10 products
 
-Status: phase 1 (central identity store and issuer core) and the Financiero side of phase 3 implemented on 2026-12-21, **dark** (off unless `IDENTITY_ISSUER_ENABLED`; Financiero stays on `IDENTITY_MODE=legacy`). Tests written, not run yet. What was built, the decisions taken on the open questions and what is left: "Implementation (2026-12-21)" below and `docs/plans/ideal10-oauth-sso-handoff.md`.
+Status: phase 1 (central identity store and issuer core) and the Financiero side of phase 3 implemented on 2026-12-21, **dark** (off unless `IDENTITY_ISSUER_ENABLED`; Financiero stays on `IDENTITY_MODE=legacy`). Office as a relying party, central password recovery and the IDEAL.10-only Financiero login added on 2026-12-22 (last section); tests run that day. What was built, the decisions taken on the open questions and what is left: "Implementation (2026-12-21)" below and `docs/plans/ideal10-oauth-sso-handoff.md`.
 
 ## Order
 
@@ -64,7 +64,7 @@ its own users and no shared identity.
 
 ## Financiero side
 
-The financiero work lives on financiero's own `feature/ideal10-oauth-sso` (tip `6ecb4490c`, 2026-12-21), the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` `df4ab5f05` (see "Financiero companion branches" in the roadmap). The AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test), phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) and phase 6 (sign-in through the central issuer described here, `App\Identity\Oidc`) are done. Keep its `sub` and `entity` wording in step with this plan.
+The financiero work lives on financiero's own `feature/ideal10-oauth-sso` (tip `2d9181f3b`, 2026-12-22, local), the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` `df4ab5f05` (see "Financiero companion branches" in the roadmap). The AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test), phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) and phase 6 (sign-in through the central issuer described here, `App\Identity\Oidc`) are done. Keep its `sub` and `entity` wording in step with this plan.
 
 Financiero is plain PHP with no framework. Add one small `App\` service
 (per the multi-tenancy decoupling plan) that does the OIDC code flow against
@@ -115,5 +115,14 @@ Decisions on the open questions:
 - Financiero users with no AMS account: not auto-provisioned. The first sign-in links the AMS subject to the one active local user with the same email; no match refuses the sign-in.
 - Office embed iframe and Admin users: unchanged, out of scope for now.
 
-Not done yet: Admin screens for clients and accounts (console only), back-channel logout, refresh tokens, key rotation with more than one published key, Office/Admin as relying parties (phase 2), the per-entity rollout (phase 4).
+Not done yet: Admin screens for clients and accounts (console only), back-channel logout, refresh tokens, key rotation with more than one published key, the per-entity rollout (phase 4).
+
+## Office sign-in, password recovery and the IDEAL.10-only Financiero login (2026-12-22)
+
+- **Phase 2 for Office only.** An entity's Office signs in through IDEAL.10 when the issuer is on and the entity has an `office` client (`identity:client {entity} --product=office`). Its login page then only shows "Ingresar con IDEAL.10", password posts are refused, and there is no fallback. Admin and Counter keep their own sign-in. Office redeems its code in process (`AuthorizationCodeGrant`, the token endpoint's own checks) and verifies the ID token with the issuer's key, so it stores no client secret. The membership for the entity names the Office user.
+- **Central passwords by mail** on the issuer (`password/forgot`): accounts without a password get the link after their email; accounts with one confirm it first; unknown emails get the same answer and no mail. Own token table `identity_password_reset_tokens`, broker `identity_accounts`, mail "Cree o cambie su contraseña IDEAL.10".
+- **Issuer pages** take the Site design system through `resources/css/identity.css`.
+- **Financiero** in `IDENTITY_MODE=idp` shows only the IDEAL.10 screen (with "¿Olvidó su contraseña?" to the issuer) and refuses password logins.
+
+Details and how to enable: `docs/plans/ideal10-oauth-sso-handoff.md`.
 
