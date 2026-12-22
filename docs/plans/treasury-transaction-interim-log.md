@@ -357,7 +357,7 @@ under PropertyTax).
   - These runs were on earlier tips (`0c1b50c1`, `ab0761f2`). No tests were run on the tips pushed after the 2026-12-17 rebase: the user chose to push untested; run one full suite per branch before building on them.
 - Test environment:
   - Tests run inside the Sail container against DB `testing_ledger`, because the main checkout uses `testing`:
-    `docker exec -u sail -e DB_DATABASE=testing_ledger ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/treasury-transaction-interim-log && php artisan test --compact <paths>'`.
+    `docker exec -u sail -e DB_DATABASE=testing_ledger ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/treasury-transaction-interim-log && php artisan test --compact <paths>'`.
   - Never run two test processes at once.
   - Git does not work in this worktree from inside the container, so do not rely on `pint --dirty`
     there: pass Pint the changed files by name.
