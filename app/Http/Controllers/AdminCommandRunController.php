@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\AdminCommandKind;
 use App\Enums\AdminCommandRunStatus;
+use App\Enums\TenantFeature;
 use App\Jobs\RunAdminCommand;
 use App\Models\AdminCommandRun;
+use App\Models\Entity;
 use App\Models\Tenant;
 use App\Services\CommandRunner\AdminCommandRunner;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +19,8 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * Admin's command runner: artisan commands and PHP scripts run on the
+ * Admin's command runner: artisan commands, artisan scripts (one command
+ * per line, sent as `script` and kept in `code`) and PHP scripts run on the
  * server from the browser, each confirmed with the user's password and kept
  * with its output in `admin_command_runs`.
  */
@@ -36,8 +39,16 @@ class AdminCommandRunController extends Controller
             'commands' => collect($runner->artisanCommands())
                 ->map(fn (string $description, string $name): array => ['name' => $name, 'description' => $description])
                 ->values(),
+            'help' => $runner->commandHelp(),
             'tenants' => Tenant::orderBy('name')->get(['id', 'name']),
-            'rerun' => $rerun?->only(['kind', 'command', 'arguments', 'code', 'tenant_id']),
+            'entities' => Entity::orderBy('name')->get(['slug', 'name', 'tenant_id']),
+            'features' => collect(TenantFeature::cases())
+                ->map(fn (TenantFeature $feature): array => ['value' => $feature->value, 'label' => $feature->label()])
+                ->values(),
+            'rerun' => $rerun === null ? null : [
+                ...$rerun->only(['kind', 'command', 'arguments', 'code', 'tenant_id']),
+                'script' => $rerun->kind === AdminCommandKind::Script ? $rerun->code : null,
+            ],
         ]);
     }
 
@@ -49,6 +60,7 @@ class AdminCommandRunController extends Controller
             'command' => ['required_if:kind,artisan', 'nullable', 'string', 'max:255'],
             'arguments' => ['nullable', 'string', 'max:4000'],
             'code' => ['required_if:kind,php', 'nullable', 'string', 'max:65000'],
+            'script' => ['required_if:kind,script', 'nullable', 'string', 'max:65000'],
             'tenant_id' => ['nullable', 'string', Rule::exists(Tenant::class, 'id')],
         ]);
 
@@ -66,12 +78,29 @@ class AdminCommandRunController extends Controller
             }
         }
 
+        if ($kind === AdminCommandKind::Script) {
+            $errors = $runner->validateScript($validated['script']);
+
+            if ($errors !== []) {
+                throw ValidationException::withMessages([
+                    'script' => collect($errors)
+                        ->map(fn (string $message, int $line): string => $line === 0 ? $message : "Línea {$line}: {$message}")
+                        ->values()
+                        ->all(),
+                ]);
+            }
+        }
+
         $run = AdminCommandRun::create([
             'admin_user_id' => $request->user('admin')->id,
             'kind' => $kind,
             'command' => $kind === AdminCommandKind::Artisan ? $validated['command'] : null,
             'arguments' => $kind === AdminCommandKind::Artisan ? ($validated['arguments'] ?? null) : null,
-            'code' => $kind === AdminCommandKind::Php ? $validated['code'] : null,
+            'code' => match ($kind) {
+                AdminCommandKind::Php => $validated['code'],
+                AdminCommandKind::Script => $validated['script'],
+                AdminCommandKind::Artisan => null,
+            },
             'tenant_id' => $kind === AdminCommandKind::Php ? ($validated['tenant_id'] ?? null) : null,
             'status' => AdminCommandRunStatus::Queued,
         ]);

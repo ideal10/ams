@@ -2,14 +2,19 @@
 
 namespace Tests\Admin\Feature;
 
+use App\Enums\AdminCommandKind;
 use App\Enums\AdminCommandRunStatus;
+use App\Enums\TenantFeature;
+use App\Jobs\RunAdminCommand;
 use App\Models\AdminCommandRun;
 use App\Models\AdminUser;
+use App\Models\Entity;
 use App\Models\Tenant;
 use App\Services\CommandRunner\AdminCommandRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -219,5 +224,175 @@ echo config('app.name') !== null ? 'booted' : 'not booted';", 'password' => 'pas
 
         $this->assertSame(AdminCommandRunStatus::Succeeded, $php->status, (string) $php->output);
         $this->assertSame('booted', $php->output);
+    }
+
+    public function test_script_lines_skip_blanks_and_comments_and_drop_the_artisan_prefix(): void
+    {
+        $script = "# turn the settings on\r\n\n  about  \nphp artisan tenants:feature tenant-settings --tenant=\"01 AB\" --on\n   # indented comment\nartisan list --raw\n";
+
+        $this->assertSame([
+            ['line' => 3, 'text' => 'about', 'command' => 'about', 'arguments' => ''],
+            ['line' => 4, 'text' => 'tenants:feature tenant-settings --tenant="01 AB" --on', 'command' => 'tenants:feature', 'arguments' => 'tenant-settings --tenant="01 AB" --on'],
+            ['line' => 6, 'text' => 'list --raw', 'command' => 'list', 'arguments' => '--raw'],
+        ], app(AdminCommandRunner::class)->scriptLines($script));
+    }
+
+    public function test_a_script_is_checked_line_by_line_before_it_runs(): void
+    {
+        Process::fake();
+
+        $this->post(route('admin.command-runs.store'), [
+            'kind' => 'script',
+            'script' => "about\n\n# comment\nnope:nothing\nlist \"open\ntinker",
+            'password' => 'password',
+        ])->assertSessionHasErrors('script');
+
+        $this->assertSame([
+            'Línea 4: comando desconocido o no disponible «nope:nothing»',
+            'Línea 5: comillas sin cerrar en los argumentos',
+            'Línea 6: comando desconocido o no disponible «tinker»',
+        ], session('errors')->get('script'));
+
+        $this->post(route('admin.command-runs.store'), ['kind' => 'script', 'script' => "# nothing\n\n", 'password' => 'password'])
+            ->assertSessionHasErrors(['script' => 'El script no tiene comandos.']);
+
+        $this->post(route('admin.command-runs.store'), ['kind' => 'script', 'password' => 'password'])
+            ->assertSessionHasErrors('script');
+
+        $this->assertSame(0, AdminCommandRun::count());
+        Process::assertNothingRan();
+    }
+
+    public function test_storing_a_script_queues_one_run(): void
+    {
+        Queue::fake();
+
+        $this->post(route('admin.command-runs.store'), [
+            'kind' => 'script',
+            'script' => "about\nlist --raw",
+            'password' => 'password',
+        ])->assertRedirect();
+
+        $run = AdminCommandRun::sole();
+        $this->assertSame(AdminCommandKind::Script, $run->kind);
+        $this->assertSame("about\nlist --raw", $run->code);
+        $this->assertNull($run->command);
+        $this->assertSame(AdminCommandRunStatus::Queued, $run->status);
+        $this->assertSame('artisan about +1', $run->summary());
+        Queue::assertPushed(RunAdminCommand::class, 1);
+    }
+
+    public function test_a_script_runs_every_line_in_order_in_one_run(): void
+    {
+        Process::fake(['*' => Process::result(output: 'ok')]);
+
+        $this->post(route('admin.command-runs.store'), [
+            'kind' => 'script',
+            'script' => "# enable\nabout\nphp artisan tenants:feature tenant-settings --tenant=\"01 AB\" --on",
+            'password' => 'password',
+        ])->assertSessionHasNoErrors();
+
+        $run = AdminCommandRun::sole();
+        $this->assertSame(AdminCommandRunStatus::Succeeded, $run->status);
+        $this->assertSame(0, $run->exit_code);
+        $this->assertSame(
+            "\$ artisan about\nok\n\n\$ artisan tenants:feature tenant-settings --tenant=\"01 AB\" --on\nok\n",
+            $run->output,
+        );
+
+        Process::assertRanTimes(fn (): bool => true, 2);
+        Process::assertRan(fn (PendingProcess $process): bool => array_slice($process->command, 1) === [
+            base_path('artisan'), 'tenants:feature', 'tenant-settings', '--tenant=01 AB', '--on', '--no-interaction',
+        ]);
+    }
+
+    public function test_a_script_stops_at_the_first_failing_line(): void
+    {
+        Process::fake([
+            '*list*' => Process::result(errorOutput: 'broken', exitCode: 3),
+            '*' => Process::result(output: 'ok'),
+        ]);
+
+        $this->post(route('admin.command-runs.store'), [
+            'kind' => 'script',
+            'script' => "about\nlist --raw\n\nabout\ntenants:feature",
+            'password' => 'password',
+        ])->assertSessionHasNoErrors();
+
+        $run = AdminCommandRun::sole();
+        $this->assertSame(AdminCommandRunStatus::Failed, $run->status);
+        $this->assertSame(3, $run->exit_code);
+        $this->assertSame(
+            "\$ artisan about\nok\n\n\$ artisan list --raw\nbroken\n[runner] Stopped at line 2 (exit code 3); 2 remaining lines skipped.",
+            $run->output,
+        );
+        Process::assertRanTimes(fn (): bool => true, 2);
+        Process::assertDidntRun(fn (PendingProcess $process): bool => in_array('tenants:feature', $process->command, true));
+    }
+
+    public function test_a_script_that_runs_out_of_time_stops(): void
+    {
+        config(['admin.command_runner.timeout' => 0]);
+        Process::fake();
+
+        $this->post(route('admin.command-runs.store'), ['kind' => 'script', 'script' => "about\nlist", 'password' => 'password']);
+
+        $run = AdminCommandRun::sole();
+        $this->assertSame(AdminCommandRunStatus::Failed, $run->status);
+        $this->assertNull($run->exit_code);
+        $this->assertStringContainsString('[runner] The script ran out of time', $run->output);
+        $this->assertStringEndsWith('[runner] Stopped at line 1; 1 remaining line skipped.', $run->output);
+        Process::assertNothingRan();
+    }
+
+    public function test_command_help_describes_arguments_and_options_without_the_global_ones(): void
+    {
+        $help = collect(app(AdminCommandRunner::class)->commandHelp())->keyBy('name');
+
+        $this->assertFalse($help->has('tinker'));
+
+        $feature = $help->get('tenants:feature');
+        $this->assertSame('List or switch the features each tenant has turned on', $feature['description']);
+        $this->assertSame([[
+            'name' => 'feature',
+            'description' => 'The feature to switch (omit to list every feature)',
+            'required' => false,
+            'is_array' => false,
+            'default' => null,
+        ]], $feature['arguments']);
+
+        $options = collect($feature['options'])->keyBy('name');
+        $this->assertSame(['tenant', 'on', 'off'], $options->keys()->all());
+        $this->assertTrue($options['tenant']['accepts_value']);
+        $this->assertTrue($options['tenant']['is_array']);
+        $this->assertFalse($options['on']['accepts_value']);
+        $this->assertNull($options['on']['shortcut']);
+
+        $everyOption = $help->pluck('options')->flatten(1)->pluck('name');
+        foreach (['help', 'quiet', 'verbose', 'version', 'ansi', 'no-ansi', 'no-interaction', 'env'] as $global) {
+            $this->assertNotContains($global, $everyOption);
+        }
+    }
+
+    public function test_the_index_carries_what_the_script_editor_needs(): void
+    {
+        $tenantId = (string) Str::ulid();
+        Tenant::withoutEvents(fn () => Tenant::create(['id' => $tenantId, 'name' => 'Script Tenant']));
+        Entity::factory()->create(['tenant_id' => $tenantId, 'name' => 'Alcaldía de Prueba', 'slug' => 'prueba']);
+        $run = AdminCommandRun::create(['admin_user_id' => $this->admin->id, 'kind' => 'script', 'code' => "about\nlist", 'status' => 'failed']);
+
+        $this->get(route('admin.command-runs.index', ['rerun' => $run->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('runs.data.0.summary', 'artisan about +1')
+                ->where('help', fn ($help) => collect($help)->contains('name', 'tenants:feature'))
+                ->where('tenants', fn ($tenants) => collect($tenants)->contains('id', $tenantId))
+                ->where('entities', fn ($entities) => collect($entities)->contains(fn ($entity) => $entity['slug'] === 'prueba'
+                    && $entity['name'] === 'Alcaldía de Prueba'
+                    && $entity['tenant_id'] === $tenantId))
+                ->where('features', fn ($features) => collect($features)->contains(fn ($feature) => $feature['value'] === TenantFeature::TenantSettings->value
+                    && $feature['label'] === TenantFeature::TenantSettings->label()))
+                ->where('rerun.kind', 'script')
+                ->where('rerun.script', "about\nlist"));
     }
 }

@@ -1,4 +1,4 @@
-export type AdminCommandKind = 'artisan' | 'php';
+export type AdminCommandKind = 'artisan' | 'php' | 'script';
 
 export type AdminCommandRunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
