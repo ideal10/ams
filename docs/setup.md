@@ -60,11 +60,12 @@ composer install
 
 ### 3. Configure the environment
 
-Open `.env` and set the app domain. For Sail with subdomain-based tenancy to
-work locally, set:
+`.env.example` already has the dev hosts, which need no `/etc/hosts` entries
+(see "Dev Hosts and Network" in `docs/local-development.md`):
 
 ```env
-APP_DOMAIN=localhost
+APP_URL=http://ams.localtest.me
+APP_DOMAIN=ams.localtest.me
 ```
 
 The other database/cache variables will be handled by Sail's defaults — do not
@@ -123,9 +124,9 @@ Leave this terminal running. Open a second terminal for Artisan commands.
 
 ### 9. Verify
 
-Open **http://localhost** — you should see the AMS welcome page.
+Open **http://ams.localtest.me** — you should see the AMS welcome page.
 
-Open **http://localhost/admin/login** and sign in with the admin user you
+Open **http://ams.localtest.me/admin/login** and sign in with the admin user you
 created.
 
 ### Sail Cheat Sheet
@@ -141,15 +142,9 @@ created.
 
 ### Tenant Subdomains Locally
 
-Tenant routes are served on subdomains of `APP_DOMAIN`. To reach a tenant at
-`municipio.localhost`, add it to your `/etc/hosts`:
-
-```
-127.0.0.1  municipio.localhost
-```
-
-Or use a browser extension like [Local Subdomains](https://github.com/nickcoutsos/local-subdomains)
-that resolves `*.localhost` automatically on Chrome/Firefox.
+Tenant routes are served on subdomains of `APP_DOMAIN`: a tenant with the
+domain `municipio` is at **http://municipio.ams.localtest.me**, from the
+browser and from inside the containers alike, with nothing to configure.
 
 ---
 

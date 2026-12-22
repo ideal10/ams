@@ -1,0 +1,15 @@
+# DNS for the dev containers (compose service `dns`). Docker's embedded DNS
+# still answers service names; names it doesn't know come here. Any name
+# under DEV_DOMAIN is answered with the `proxy` service, the same place the
+# browser reaches through 127.0.0.1:80; everything else goes on to Docker's
+# resolver and from there to the host's. (The dots of DEV_DOMAIN match any
+# character in the regex; harmless for a dev resolver.)
+.:53 {
+	rewrite stop {
+		name regex ^(.+\.)?{$DEV_DOMAIN}\.$ proxy.
+		answer auto
+	}
+	forward . 127.0.0.11
+	cache 30
+	errors
+}

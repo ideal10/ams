@@ -35,10 +35,10 @@ Important local variables:
 
 - `APP_NAME=AMS`;
 - `APP_LOCALE=es_CO` (Colombian Spanish; falls back to `es`);
-- `APP_DOMAIN=localhost`;
+- `APP_URL=http://ams.localtest.me`, `APP_DOMAIN=ams.localtest.me` (see Dev Hosts and Network);
 - `DB_CONNECTION=mysql`;
 - `DB_DATABASE=ams`;
-- `FINANCIERO_APP_PORT=8000`;
+- `FINANCIERO_APP_HOST=financiero.localtest.me`, `FINANCIERO_APP_PORT=80`;
 - `FINANCIERO_DB_DATABASE=financiero`;
 - `TELESCOPE_ENABLED=false`;
 - `PULSE_ENABLED=false`;
@@ -66,15 +66,13 @@ domain code unless configuring that compatibility service.
 - `mailpit`: local mail service;
 - `pgsql`: PostgreSQL service, available but not the primary default.
 
-The main app maps:
+- `proxy` and `dns`: the dev entry point and resolver (see Dev Hosts and Network).
 
-- `${APP_PORT:-80}:80`;
-- `${VITE_PORT:-5173}:${VITE_PORT:-5173}`.
+Published ports:
 
-The legacy/parallel service maps:
-
-- `${FORWARD_FINANCIERO_PORT:-8000}:80` (app) and
-  `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` (its database).
+- `${APP_PORT:-80}:80` (`proxy`, both apps);
+- `${VITE_PORT:-5173}:${VITE_PORT:-5173}` (`laravel.test`, Vite);
+- `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` (Financiero's database).
 
 The Financiero services are off by default and are driven by interactive
 bash utilities in `docker/dev/bin/` (pure bash, no dependencies; every one
@@ -87,13 +85,11 @@ accepts `--yes` to take all defaults non-interactively):
 | `docker/dev/bin/financiero` (`just fin-setup`) | Financiero env: pick `master` or `main`, ports/DB/xdebug, build, start, dependencies |
 | `docker/dev/bin/bridge` (`just bridge`) | Mints the tenant service token, runs Financiero's `ams-configure`, stores the inbound token in AMS, smoke-tests both directions |
 
-Both apps share the `sail` network. AMS reaches Financiero as
-`http://financiero` (`FINANCIERO_APP_HOST=financiero`, `FINANCIERO_APP_PORT=80`;
-the tenant subdomain is prefixed, hence the `demo.financiero` alias), and
-Financiero reaches AMS through the `demo.localhost` alias (`AMS_HOST=localhost`
-in `financiero/.env`). The published host ports are separate
-(`FORWARD_FINANCIERO_PORT`, `FORWARD_FINANCIERO_DB_PORT`) so they don't collide
-with those in-network values. Financiero's DB credentials come from
+Both apps call each other with the browser's URLs. AMS prefixes the tenant
+subdomain onto `FINANCIERO_APP_HOST` (`http://<tenant>.financiero.localtest.me`),
+and Financiero prefixes it onto `AMS_HOST=ams.localtest.me` in
+`financiero/.env` (`http://<tenant>.ams.localtest.me`). Any tenant works, with
+no aliases. Financiero's DB credentials come from
 `FINANCIERO_DB_DATABASE/USERNAME/PASSWORD` (defaults `financiero`/`financiero`/`secret`).
 
 For Financiero's production image (baked source, no bind mount) use
@@ -102,6 +98,41 @@ For Financiero's production image (baked source, no bind mount) use
 Financiero's `main` branch still calls `/office/api/financiero` while AMS
 serves `/private/api/financiero`; the bridge check reports that mismatch
 instead of failing silently. Financiero's `master` matches AMS.
+
+## Dev Hosts and Network
+
+Every dev URL is a name under `localtest.me`, whose public DNS answers
+`127.0.0.1` for any subdomain, so nothing has to be added to `/etc/hosts`:
+
+| What | URL |
+|---|---|
+| AMS central, Admin, Site, identity issuer | `http://ams.localtest.me` (`/admin`, `/accounts`) |
+| AMS tenant (Office, Counter) | `http://<tenant>.ams.localtest.me` |
+| Financiero tenant | `http://<tenant>.financiero.localtest.me` |
+
+Two small compose services make the same URL work inside the containers, for
+server-to-server calls (the AMS↔Financiero bridge, the identity issuer's
+discovery, token and JWKS calls):
+
+- `proxy` (Caddy, `docker/dev/proxy/Caddyfile`) is the only service on host
+  port `${APP_PORT:-80}`. It sends `*.financiero.localtest.me` to Financiero
+  and every other host to AMS, passing the `Host` header on unchanged.
+- `dns` (CoreDNS, `docker/dev/dns/Corefile`) is the DNS server of
+  `laravel.test` and `financiero`: Docker still answers service names, and
+  every `*.localtest.me` name is answered with the `proxy` service.
+
+`*.localhost` would not work for this: curl, and so PHP's HTTP clients, answer
+`*.localhost` with the calling container's own loopback without asking DNS.
+The browser needs internet DNS to resolve `localtest.me`; a router with
+DNS-rebinding protection that drops `127.0.0.1` answers has to allow that
+domain. `DEV_DOMAIN` (default `localtest.me`), `DEV_NETWORK_SUBNET` (default
+`172.31.253.0/24`) and `DEV_DNS_IP` (default `172.31.253.53`, inside that
+subnet) change the domain and the `sail` network's addresses.
+
+The `sail` network now has a fixed subnet: an existing setup has to recreate
+it once with `docker compose --profile financiero down` before the next `up`
+(volumes are kept). An existing `.env` keeps its old `APP_URL`/`APP_DOMAIN`
+and `FINANCIERO_APP_HOST` until they are changed to the values above.
 
 ## Container Paths and Xdebug
 

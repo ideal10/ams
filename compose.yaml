@@ -9,7 +9,6 @@ services:
         extra_hosts:
             - 'host.docker.internal:host-gateway'
         ports:
-            - '${APP_PORT:-80}:80'
             - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
         environment:
             WWWUSER: '${WWWUSER}'
@@ -20,11 +19,12 @@ services:
         volumes:
             - '.:/app'
             - './storage/app/public:/app/public/storage'
+        # Resolve every *.DEV_DOMAIN name to the proxy, as the browser does.
+        dns: '${DEV_DNS_IP:-172.31.253.53}'
         networks:
-            sail:
-                aliases:
-                    - demo.localhost
+            - sail
         depends_on:
+            - dns
             - mariadb
             - mariadb-testing
             - valkey
@@ -137,8 +137,6 @@ services:
             args:
                 WWWGROUP: '${WWWGROUP:-1000}'
         image: ams/financiero-dev
-        ports:
-            - '${FORWARD_FINANCIERO_PORT:-8000}:80'
         environment:
             WWWUSER: '${WWWUSER:-1000}'
             XDEBUG_MODE: '${FINANCIERO_XDEBUG_MODE:-off}'
@@ -156,16 +154,40 @@ services:
             - 'host.docker.internal:host-gateway'
         volumes:
             - './financiero:/var/www/html'
+        # Reached at http://<tenant>.financiero.DEV_DOMAIN through the proxy,
+        # from the browser and from AMS alike.
+        dns: '${DEV_DNS_IP:-172.31.253.53}'
         depends_on:
+            dns:
+                condition: service_started
             financiero-db:
                 condition: service_healthy
         networks:
+            - sail
+    proxy:
+        # The one web entry point: routes http://*.financiero.DEV_DOMAIN to
+        # Financiero and every other host to AMS (docker/dev/proxy/Caddyfile).
+        image: 'caddy:2-alpine'
+        ports:
+            - '${APP_PORT:-80}:80'
+        environment:
+            DEV_DOMAIN: '${DEV_DOMAIN:-localtest.me}'
+        volumes:
+            - './docker/dev/proxy/Caddyfile:/etc/caddy/Caddyfile:ro'
+        networks:
+            - sail
+    dns:
+        # Answers *.DEV_DOMAIN with the proxy inside the containers
+        # (docker/dev/dns/Corefile). Needs a fixed address for `dns:`.
+        image: 'coredns/coredns:1.12.1'
+        command: ['-conf', '/etc/coredns/Corefile']
+        environment:
+            DEV_DOMAIN: '${DEV_DOMAIN:-localtest.me}'
+        volumes:
+            - './docker/dev/dns/Corefile:/etc/coredns/Corefile:ro'
+        networks:
             sail:
-                # AMS prefixes the tenant subdomain onto FINANCIERO_APP_HOST
-                # and Financiero reads the tenant from the Host header's
-                # first label, so the demo tenant needs its own name.
-                aliases:
-                    - demo.financiero
+                ipv4_address: '${DEV_DNS_IP:-172.31.253.53}'
     financiero-db:
         profiles:
             - financiero
@@ -195,6 +217,9 @@ services:
 networks:
     sail:
         driver: bridge
+        ipam:
+            config:
+                - subnet: '${DEV_NETWORK_SUBNET:-172.31.253.0/24}'
 volumes:
     sail-mariadb:
         driver: local

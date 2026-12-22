@@ -23,9 +23,8 @@ UI_STEP_TOTAL=5
 TENANT=''; APP_DOMAIN=''; SERVICE_TOKEN=''; INBOUND_TOKEN=''
 
 gather() {
-    APP_DOMAIN=$(env_get .env APP_DOMAIN); APP_DOMAIN=${APP_DOMAIN:-localhost}
+    APP_DOMAIN=$(env_get .env APP_DOMAIN); APP_DOMAIN=${APP_DOMAIN:-ams.localtest.me}
     ui_ask TENANT "Tenant domain (first label, as created in AMS)" "demo"
-    [ "$TENANT" = demo ] || ui_warn "only 'demo' has network aliases (demo.$APP_DOMAIN, demo.financiero); other tenants need hosts entries/aliases of your own."
 }
 
 preflight() {

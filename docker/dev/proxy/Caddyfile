@@ -1,0 +1,20 @@
+# Dev entry point on port 80 (compose service `proxy`). Every dev host is a
+# name under DEV_DOMAIN (default localtest.me, whose public DNS answers
+# 127.0.0.1 for any subdomain); inside the containers the `dns` service
+# answers the same names with this proxy, so a URL works the same from the
+# browser and from server-to-server calls. The Host header is passed on
+# unchanged, which is how both apps find the tenant.
+{
+	auto_https off
+	admin off
+}
+
+# Financiero: <tenant>.financiero.<DEV_DOMAIN>
+http://*.financiero.{$DEV_DOMAIN} {
+	reverse_proxy financiero:80
+}
+
+# Everything else is AMS: <DEV_DOMAIN>'s ams.* names, admin, the issuer, tenants.
+http:// {
+	reverse_proxy laravel.test:80
+}

@@ -31,22 +31,21 @@ select_branch() {
 
 configure_env() {
     [ -f .env ] || ui_die "no .env yet — run docker/dev/bin/setup first."
-    local port='' dbport='' dbname='' dbuser='' dbpass='' xdebug='' cur
-    cur=$(env_get .env FORWARD_FINANCIERO_PORT);    ui_ask port "Host port for Financiero" "${cur:-8000}"
+    local dbport='' dbname='' dbuser='' dbpass='' xdebug='' cur
     cur=$(env_get .env FORWARD_FINANCIERO_DB_PORT); ui_ask dbport "Host port for Financiero's MariaDB" "${cur:-3307}"
     cur=$(env_get .env FINANCIERO_DB_DATABASE);     ui_ask dbname "Financiero database name" "${cur:-financiero}"
     cur=$(env_get .env FINANCIERO_DB_USERNAME);     ui_ask dbuser "Financiero database user" "${cur:-financiero}"
     cur=$(env_get .env FINANCIERO_DB_PASSWORD);     ui_ask dbpass "Financiero database password" "${cur:-secret}" secret
     ui_choose xdebug "Xdebug mode for Financiero" off debug develop "debug,develop"
-    env_set .env FORWARD_FINANCIERO_PORT "$port"
     env_set .env FORWARD_FINANCIERO_DB_PORT "$dbport"
     env_set .env FINANCIERO_DB_DATABASE "$dbname"
     env_set .env FINANCIERO_DB_USERNAME "$dbuser"
     env_set .env FINANCIERO_DB_PASSWORD "$dbpass"
     env_set .env FINANCIERO_XDEBUG_MODE "$xdebug"
-    # Both apps share the sail network: AMS reaches Financiero by service name.
+    # The browser's URL (<tenant>.financiero.<DEV_DOMAIN> through the proxy);
+    # the compose dns service resolves it inside the containers too.
     env_set .env FINANCIERO_APP_SCHEME http
-    env_set .env FINANCIERO_APP_HOST financiero
+    env_set .env FINANCIERO_APP_HOST "$(fin_host)"
     env_set .env FINANCIERO_APP_PORT 80
     if [ "$(fin_branch)" = main ]; then
         if ui_confirm "Enable Financiero's multi-tenancy (main branch only)?" n; then
@@ -56,7 +55,7 @@ configure_env() {
     else
         env_set .env FINANCIERO_TENANCY_ENABLED false
     fi
-    ui_ok "Financiero will be on http://localhost:$port (db 127.0.0.1:$dbport), reachable from AMS as http://financiero"
+    ui_ok "Financiero will be on http://<tenant>.$(fin_host) (db 127.0.0.1:$dbport), the same URL from AMS"
 }
 
 install_deps() {
@@ -74,11 +73,11 @@ start() {
 }
 
 health() {
-    local port code
-    port=$(env_get .env FORWARD_FINANCIERO_PORT); port=${port:-8000}
-    code=$(http_code "http://localhost:$port/")
-    case "$code" in 200|301|302) ui_ok "Financiero answers on http://localhost:$port/ ($code)" ;;
-        *) ui_warn "http://localhost:$port/ returned '${code:-none}' (docker compose --profile financiero logs financiero)" ;; esac
+    local url code
+    url="http://demo.$(fin_host)/"
+    code=$(http_code "$url")
+    case "$code" in 200|301|302) ui_ok "Financiero answers on $url ($code)" ;;
+        *) ui_warn "$url returned '${code:-none}' (docker compose --profile financiero logs financiero proxy)" ;; esac
 }
 
 build() {

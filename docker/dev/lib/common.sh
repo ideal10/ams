@@ -50,3 +50,6 @@ random_hex() { # bytes
 }
 
 fin_branch() { git -C financiero rev-parse --abbrev-ref HEAD 2>/dev/null; }
+
+# Financiero's host suffix: its tenants are <tenant>.$(fin_host).
+fin_host() { local d; d=$(env_get .env DEV_DOMAIN); echo "financiero.${d:-localtest.me}"; }

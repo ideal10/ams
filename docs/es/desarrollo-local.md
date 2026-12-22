@@ -31,7 +31,9 @@ Partir desde `.env.example`. Variables locales importantes:
 ```env
 APP_NAME=AMS
 APP_LOCALE=es_CO
-APP_DOMAIN=localhost
+APP_URL=http://ams.localtest.me
+APP_DOMAIN=ams.localtest.me
+FINANCIERO_APP_HOST=financiero.localtest.me
 
 DB_CONNECTION=mysql
 DB_DATABASE=ams
@@ -59,12 +61,51 @@ dominio nuevo de AMS.
 | `valkey` | Caché/Redis-compatible |
 | `soketi` | Broadcasting local (Pusher-compatible) |
 | `mailpit` | Correo local (UI en puerto 8025) |
+| `proxy`, `dns` | Entrada web y resolución de desarrollo (ver Hosts de desarrollo y red) |
 
-La app principal expone:
-- `${APP_PORT:-80}:80` — HTTP
-- `${VITE_PORT:-5173}:5173` — servidor de desarrollo Vite
+Puertos publicados:
+- `${APP_PORT:-80}:80` — HTTP de ambas apps (`proxy`)
+- `${VITE_PORT:-5173}:5173` — servidor de desarrollo Vite (`laravel.test`)
+- `${FORWARD_FINANCIERO_DB_PORT:-3307}:3306` — base de datos de Financiero
 
-El servicio legacy expone `${FINANCIERO_APP_PORT:-8000}:80`.
+### Hosts de desarrollo y red
+
+Toda URL de desarrollo es un nombre bajo `localtest.me`, cuyo DNS público
+responde `127.0.0.1` para cualquier subdominio, así que no hay que tocar
+`/etc/hosts`:
+
+| Qué | URL |
+|---|---|
+| AMS central, Admin, Site, emisor de identidad | `http://ams.localtest.me` (`/admin`, `/accounts`) |
+| Tenant de AMS (Office, Counter) | `http://<tenant>.ams.localtest.me` |
+| Tenant de Financiero | `http://<tenant>.financiero.localtest.me` |
+
+Dos servicios pequeños de compose hacen que la misma URL funcione dentro de los
+contenedores, para las llamadas entre servidores (el puente AMS↔Financiero y
+las llamadas de descubrimiento, token y JWKS al emisor de identidad):
+
+- `proxy` (Caddy, `docker/dev/proxy/Caddyfile`) es el único servicio en el
+  puerto `${APP_PORT:-80}` del host. Envía `*.financiero.localtest.me` a
+  Financiero y cualquier otro host a AMS, sin cambiar la cabecera `Host`.
+- `dns` (CoreDNS, `docker/dev/dns/Corefile`) es el servidor DNS de
+  `laravel.test` y `financiero`: Docker sigue resolviendo los nombres de los
+  servicios, y todo nombre `*.localtest.me` se responde con el servicio `proxy`.
+
+`*.localhost` no sirve para esto: curl, y con él los clientes HTTP de PHP,
+responden `*.localhost` con el loopback del propio contenedor sin consultar el
+DNS. El navegador necesita DNS de internet para resolver `localtest.me`; un
+router con protección contra DNS rebinding que descarte respuestas
+`127.0.0.1` debe permitir ese dominio. `DEV_DOMAIN` (por defecto
+`localtest.me`), `DEV_NETWORK_SUBNET` (por defecto `172.31.253.0/24`) y
+`DEV_DNS_IP` (por defecto `172.31.253.53`, dentro de esa subred) cambian el
+dominio y las direcciones de la red `sail`.
+
+La red `sail` ahora tiene una subred fija: una instalación existente debe
+recrearla una vez con `docker compose --profile financiero down` antes del
+siguiente `up` (los volúmenes se conservan). Un `.env` existente conserva sus
+`APP_URL`/`APP_DOMAIN` y `FINANCIERO_APP_HOST` anteriores hasta cambiarlos a
+los valores de arriba.
+
 
 ### Rutas y Xdebug
 
@@ -111,7 +152,7 @@ El panel de administración de tenants vive bajo las rutas de Admin.
 Para pruebas locales:
 
 1. Crear o seedear un usuario admin: `php artisan app:create-admin-user`.
-2. Iniciar sesión en Admin en el dominio central (`localhost/admin`).
+2. Iniciar sesión en Admin en el dominio central (`ams.localtest.me/admin`).
 3. Crear un tenant y asignarle un dominio/subdominio.
 4. Acceder a rutas Private o Public a través del subdominio del tenant.
 5. Seedear datos de tenant si es necesario.
@@ -119,14 +160,8 @@ Para pruebas locales:
 **No probar rutas tenant solo en el dominio central.** El middleware de tenancy
 es parte del comportamiento y no se inicializará en el dominio central.
 
-Para que los subdominios de tenant funcionen localmente, agregar entradas al
-archivo `/etc/hosts`:
-
-```
-127.0.0.1  municipio.localhost
-```
-
-O usar un proxy de desarrollo como `nginx` con un wildcard local.
+Los subdominios de tenant (`<tenant>.ams.localtest.me`) funcionan sin
+configuración: ver Hosts de desarrollo y red.
 
 ## Esquema de Base de Datos
 

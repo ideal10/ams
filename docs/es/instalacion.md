@@ -61,11 +61,12 @@ composer install
 
 ### 3. Configurar el entorno
 
-Abre `.env` y define el dominio de la app. Para que Sail funcione localmente
-con tenancy basado en subdominios, define:
+`.env.example` ya trae los hosts de desarrollo, que no necesitan entradas en
+`/etc/hosts` (ver "Hosts de desarrollo y red" en `docs/es/desarrollo-local.md`):
 
 ```env
-APP_DOMAIN=localhost
+APP_URL=http://ams.localtest.me
+APP_DOMAIN=ams.localtest.me
 ```
 
 Las demás variables de base de datos/caché serán manejadas por los valores
@@ -122,9 +123,9 @@ Artisan.
 
 ### 9. Verificar
 
-Abre **http://localhost** — deberías ver la página de bienvenida de AMS.
+Abre **http://ams.localtest.me** — deberías ver la página de bienvenida de AMS.
 
-Abre **http://localhost/admin/login** e inicia sesión con el usuario admin
+Abre **http://ams.localtest.me/admin/login** e inicia sesión con el usuario admin
 que creaste.
 
 ### Guía Rápida de Sail
@@ -140,15 +141,9 @@ que creaste.
 
 ### Subdominios de Tenant Localmente
 
-Las rutas de tenant se sirven en subdominios de `APP_DOMAIN`. Para acceder a
-un tenant en `municipio.localhost`, agrégalo a tu `/etc/hosts`:
-
-```
-127.0.0.1  municipio.localhost
-```
-
-O usa una extensión de navegador como [Local Subdomains](https://github.com/nickcoutsos/local-subdomains)
-que resuelve `*.localhost` automáticamente en Chrome/Firefox.
+Las rutas de tenant se sirven en subdominios de `APP_DOMAIN`: un tenant con
+el dominio `municipio` está en **http://municipio.ams.localtest.me**, desde el
+navegador y desde dentro de los contenedores, sin configurar nada.
 
 ---
 

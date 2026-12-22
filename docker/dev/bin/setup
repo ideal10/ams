@@ -19,12 +19,13 @@ configure_env() {
     if [ ! -f .env ]; then cp .env.example .env; ui_ok "created .env from .env.example"; fi
 
     local domain='' dbname='' dbuser='' dbpass='' cur
-    cur=$(env_get .env APP_DOMAIN);    ui_ask domain "App domain (tenants live on <name>.<domain>)" "${cur:-localhost}"
+    cur=$(env_get .env APP_DOMAIN);    ui_ask domain "App domain (tenants live on <name>.<domain>)" "${cur:-ams.localtest.me}"
     cur=$(env_get .env DB_DATABASE);   ui_ask dbname "Database name" "${cur:-ams}"
     cur=$(env_get .env DB_USERNAME);   ui_ask dbuser "Database user" "${cur:-sail}"
     cur=$(env_get .env DB_PASSWORD);   ui_ask dbpass "Database password" "${cur:-password}" secret
 
     env_set .env APP_DOMAIN "$domain"
+    env_set .env APP_URL "http://$domain"
     env_set .env DB_DATABASE "$dbname"
     env_set .env DB_USERNAME "$dbuser"
     env_set .env DB_PASSWORD "$dbpass"
@@ -44,7 +45,6 @@ configure_env() {
     default_env QUEUE_CONNECTION sync
     default_env SESSION_DRIVER file
     default_env FINANCIERO_APP_SCHEME http
-    default_env FORWARD_FINANCIERO_PORT 8000
     default_env FORWARD_FINANCIERO_DB_PORT 3307
     default_env FINANCIERO_DB_DATABASE financiero
     default_env FINANCIERO_DB_USERNAME financiero
@@ -85,7 +85,7 @@ action_wizard() {
     ui_step "Done"
     local domain; domain=$(env_get .env APP_DOMAIN)
     ui_ok "admin:   http://$domain/admin/login   (user: admin)"
-    ui_ok "tenant:  http://demo.$domain/  — add '127.0.0.1 demo.$domain' to /etc/hosts if it doesn't resolve"
+    ui_ok "tenant:  http://demo.$domain/office/login"
     ui_info "next: docker/dev/bin/financiero then docker/dev/bin/bridge (or docker/dev/bin/menu)"
 }
 
