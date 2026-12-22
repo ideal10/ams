@@ -2,32 +2,21 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Admin\Models\AdminUser;
-use App\Models\Tenant;
+use Illuminate\Database\Seeder;
 
 class AdminSeeder extends Seeder
 {
     /**
-     * Seed the database.
+     * Seed the central database with the admin user. Tenants are created on
+     * purpose (`php artisan tenants:create <slug>`, or the dev setup wizard).
      */
     public function run(): void
     {
         if (! AdminUser::query()->where('username', 'admin')->exists()) {
             AdminUser::factory()->create([
                 'name' => 'Admin',
-                'username' => 'admin'
-            ]);
-        }
-
-        if (! Tenant::query()->where('name', 'Municipio de Demostración')->exists()) {
-            $test_tenant = Tenant::factory()->create([
-                'name' => 'Municipio de Demostración',
-                'entity' => 'Secretaria de Hacienda',
-                'department' => 'Departamento del Meta',
-            ]);
-            $test_tenant->domains()->create([
-                'domain' => 'demo'
+                'username' => 'admin',
             ]);
         }
     }
