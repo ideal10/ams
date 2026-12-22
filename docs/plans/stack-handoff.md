@@ -86,8 +86,8 @@ Run on 2026-12-22 (ParaTest, after `npm ci` and `APP_SITE_DOMAINS=localhost npm 
 Start with the full suite on `feature/ica-tax`, which contains every lower branch:
 
 ```
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/<wt> && php artisan migrate:fresh --seed'
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/<wt> && php artisan test --parallel --processes=$(nproc) --compact'
+docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan migrate:fresh --seed'
+docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan test --parallel --processes=$(nproc) --compact'
 ```
 
 For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for the other worktrees use their directory name with `-` replaced by `_` (the base database needs `migrate:fresh --seed` first). Then walk down the stack (parties, ideal10_oauth_sso, ...) only if the tip fails.
