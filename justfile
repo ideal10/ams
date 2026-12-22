@@ -80,32 +80,36 @@ tinker:
 
 # --- Interactive dev utilities (docker/dev/bin) ----------------------------
 
-# Pretty top-level menu for everything below
+# Dev wizard menu (docker/dev/bin/dev): setup, tenants, bridge, Financiero
 menu:
-    docker/dev/bin/menu
+    docker/dev/bin/dev
 
-# AMS first-time setup wizard (.env, dependencies, Sail, migrations)
+# First-time setup: .env, Sail, migrations, then Financiero and tenants, e.g. `just setup --yes`
 setup *args:
-    docker/dev/bin/setup {{args}}
+    docker/dev/bin/dev setup {{args}}
 
-# Wire and smoke-test the AMS <-> Financiero bridge
+# Create a tenant in AMS and Financiero and wire their bridge, e.g. `just tenant test3`
+tenant *args:
+    docker/dev/bin/dev tenant {{args}}
+
+# Rewire and smoke-test a tenant's AMS <-> Financiero bridge, e.g. `just bridge test1`
 bridge *args:
-    docker/dev/bin/bridge {{args}}
+    docker/dev/bin/dev bridge {{args}}
 
 # --- Financiero (optional compose profile, runs on the sail network) -----
 
-# Financiero environment wizard (master or main), e.g. `just fin-setup --yes`
+# Financiero environment wizard (branch, .env, image, tenancy), e.g. `just fin-setup --yes`
 fin-setup *args:
-    docker/dev/bin/financiero {{args}}
+    docker/dev/bin/dev financiero {{args}}
 
 # Start the Financiero dev containers
 fin-up:
-    docker/dev/bin/financiero up
+    docker/dev/bin/dev financiero up
 
 # Stop the Financiero dev containers
 fin-down:
-    docker/dev/bin/financiero down
+    docker/dev/bin/dev financiero down
 
 # Open a shell in the Financiero app container
 fin-shell:
-    docker/dev/bin/financiero shell
+    docker/dev/bin/dev financiero shell

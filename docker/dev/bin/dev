@@ -1,0 +1,674 @@
+#!/usr/bin/env bash
+# AMS dev environment: one wizard for AMS, Financiero, their tenants and bridge.
+#
+#   docker/dev/bin/dev                        menu
+#   docker/dev/bin/dev setup [--yes]          first-time setup: AMS, then Financiero and tenants
+#   docker/dev/bin/dev financiero [--yes]     Financiero environment (branch, .env, image, tenancy)
+#   docker/dev/bin/dev financiero up|down|rebuild|status|logs|shell|db-shell
+#   docker/dev/bin/dev tenant [slug] [--yes]  create a tenant in AMS and Financiero, wire its bridge
+#   docker/dev/bin/dev bridge [slug] [--yes]  (re)wire a tenant's bridge and smoke-test it
+#   docker/dev/bin/dev bridge check [slug]    only the two smoke tests
+#
+# --yes accepts every default without asking; so does a non-interactive stdin.
+# Hosts: AMS on http://<APP_DOMAIN> (tenants on <slug>.<APP_DOMAIN>), Financiero
+# on http://<slug>.financiero.<DEV_DOMAIN>, through the compose proxy and dns
+# services; localtest.me resolves to 127.0.0.1, so nothing goes in /etc/hosts.
+# Self-contained on purpose: it sources no other file. Re-runs keep what exists.
+
+set -euo pipefail
+AMS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$AMS_ROOT"
+SELF="$AMS_ROOT/docker/dev/bin/dev"
+
+# --- Terminal UI ------------------------------------------------------------
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
+    C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'
+    C_BLUE=$'\033[34m'; C_MAGENTA=$'\033[35m'; C_CYAN=$'\033[36m'
+else
+    C_RESET=''; C_BOLD=''; C_DIM=''; C_RED=''; C_GREEN=''
+    C_YELLOW=''; C_BLUE=''; C_MAGENTA=''; C_CYAN=''
+fi
+
+UI_YES="${UI_YES:-0}"
+UI_STEP_TOTAL=0
+UI_STEP_N=0
+# Command logs and scratch files of this run; left for the OS to clean up.
+UI_TMP=$(mktemp -d "${TMPDIR:-/tmp}/ams-dev.XXXXXX")
+
+ui_interactive() { [ "$UI_YES" != 1 ] && [ -t 0 ] && [ -t 1 ]; }
+
+ui_banner() {
+    local title="$1" sub="${2:-}" w=$(( ${#1} + 6 )) pad bar
+    [ "${#sub}" -gt "${#title}" ] && w=$(( ${#sub} + 6 ))
+    bar=$(printf '─%.0s' $(seq 1 "$w"))
+    printf '\n%s╭%s╮%s\n' "$C_MAGENTA" "$bar" "$C_RESET"
+    pad=$(printf '%*s' $(( w - 4 - ${#title} )) '')
+    printf '%s│%s  %s%s%s%s  %s│%s\n' "$C_MAGENTA" "$C_RESET" "$C_BOLD" "$title" "$C_RESET" "$pad" "$C_MAGENTA" "$C_RESET"
+    if [ -n "$sub" ]; then
+        pad=$(printf '%*s' $(( w - 4 - ${#sub} )) '')
+        printf '%s│%s  %s%s%s%s  %s│%s\n' "$C_MAGENTA" "$C_RESET" "$C_DIM" "$sub" "$C_RESET" "$pad" "$C_MAGENTA" "$C_RESET"
+    fi
+    printf '%s╰%s╯%s\n\n' "$C_MAGENTA" "$bar" "$C_RESET"
+}
+
+ui_step() {
+    UI_STEP_N=$(( UI_STEP_N + 1 ))
+    local n="$UI_STEP_N"
+    [ "$UI_STEP_TOTAL" -gt 0 ] && n="$UI_STEP_N/$UI_STEP_TOTAL"
+    printf '\n%s%s▸ [%s]%s %s%s%s\n' "$C_BOLD" "$C_CYAN" "$n" "$C_RESET" "$C_BOLD" "$*" "$C_RESET"
+}
+ui_info() { printf '  %s•%s %s\n' "$C_BLUE" "$C_RESET" "$*"; }
+ui_ok()   { printf '  %s✔%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+ui_warn() { printf '  %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
+ui_err()  { printf '  %s✘%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
+ui_die()  { ui_err "$*"; exit 1; }
+
+# Runs a sub-wizard with its own step numbering, then restores the caller's.
+ui_nested() {
+    local n="$UI_STEP_N" t="$UI_STEP_TOTAL"
+    UI_STEP_N=0; UI_STEP_TOTAL=0
+    "$@"
+    UI_STEP_N="$n"; UI_STEP_TOTAL="$t"
+}
+
+# ui_ask VAR "Prompt" default [secret]   a VAR already set (e.g. exported) wins
+ui_ask() {
+    local var="$1" prompt="$2" default="${3:-}" secret="${4:-}" reply=''
+    if [ -n "${!var:-}" ]; then return 0; fi
+    if ui_interactive; then
+        printf '  %s?%s %s %s[%s]%s ' "$C_MAGENTA" "$C_RESET" "$prompt" "$C_DIM" "${default:-none}" "$C_RESET" >&2
+        if [ -n "$secret" ]; then read -rs reply; echo >&2; else read -r reply; fi
+    fi
+    printf -v "$var" '%s' "${reply:-$default}"
+}
+
+# ui_confirm "Question?" [y|n]   exit status 0 = yes
+ui_confirm() {
+    local q="$1" def="${2:-y}" hint reply
+    [ "$def" = y ] && hint='Y/n' || hint='y/N'
+    if ! ui_interactive; then [ "$def" = y ]; return; fi
+    printf '  %s?%s %s %s[%s]%s ' "$C_MAGENTA" "$C_RESET" "$q" "$C_DIM" "$hint" "$C_RESET" >&2
+    read -r reply
+    case "${reply:-$def}" in [Yy]*) return 0 ;; *) return 1 ;; esac
+}
+
+# ui_choose VAR "Prompt" option...   the first option is the default
+ui_choose() {
+    local var="$1" prompt="$2"; shift 2
+    local opts=("$@") sel=0 n=$# key i
+    if [ -n "${!var:-}" ]; then return 0; fi
+    if ! ui_interactive; then printf -v "$var" '%s' "${opts[0]}"; return 0; fi
+    printf '  %s?%s %s %s(↑/↓, Enter)%s\n' "$C_MAGENTA" "$C_RESET" "$prompt" "$C_DIM" "$C_RESET" >&2
+    printf '\033[?25l' >&2
+    trap 'printf "\033[?25h" >&2' RETURN
+    while :; do
+        for i in "${!opts[@]}"; do
+            if [ "$i" -eq "$sel" ]; then printf '\r\033[K    %s❯ %s%s\n' "$C_CYAN$C_BOLD" "${opts[$i]}" "$C_RESET" >&2
+            else printf '\r\033[K      %s%s%s\n' "$C_DIM" "${opts[$i]}" "$C_RESET" >&2; fi
+        done
+        IFS= read -rsn1 key
+        case "$key" in
+            $'\033') read -rsn2 -t 0.01 key
+                case "$key" in '[A') sel=$(( (sel + n - 1) % n )) ;; '[B') sel=$(( (sel + 1) % n )) ;; esac ;;
+            k) sel=$(( (sel + n - 1) % n )) ;;
+            j) sel=$(( (sel + 1) % n )) ;;
+            [1-9]) [ "$key" -le "$n" ] && sel=$(( key - 1 )) ;;
+            '') break ;;
+        esac
+        printf '\033[%dA' "$n" >&2
+    done
+    printf -v "$var" '%s' "${opts[$sel]}"
+}
+
+# ui_choose_current VAR "Prompt" current option...   current first, no duplicate
+ui_choose_current() {
+    local var="$1" prompt="$2" current="$3"; shift 3
+    local opts=() o
+    [ -n "$current" ] && opts+=("$current")
+    for o in "$@"; do [ "$o" = "$current" ] || opts+=("$o"); done
+    ui_choose "$var" "$prompt" "${opts[@]}"
+}
+
+# ui_run "Label" cmd args...   spinner while it runs; its output is shown on failure
+ui_run() {
+    local label="$1"; shift
+    local log; log=$(mktemp "$UI_TMP/run.XXXXXX")
+    if ! ui_interactive; then
+        ui_info "$label"
+        if "$@" >"$log" 2>&1; then return 0; fi
+        ui_err "$label failed:"; sed 's/^/      /' "$log" >&2; return 1
+    fi
+    "$@" >"$log" 2>&1 &
+    local pid=$! i=0 frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+    printf '\033[?25l'
+    while kill -0 "$pid" 2>/dev/null; do
+        printf '\r  %s%s%s %s' "$C_CYAN" "${frames:i++%${#frames}:1}" "$C_RESET" "$label"
+        sleep 0.1
+    done
+    printf '\033[?25h'
+    if wait "$pid"; then printf '\r\033[K  %s✔%s %s\n' "$C_GREEN" "$C_RESET" "$label"; return 0; fi
+    printf '\r\033[K  %s✘%s %s\n' "$C_RED" "$C_RESET" "$label"
+    sed 's/^/      /' "$log" >&2; return 1
+}
+
+# --- .env files ---------------------------------------------------------------
+
+env_get() { # FILE KEY   prints nothing (and succeeds) when the file or key is missing
+    if [ -f "$1" ]; then sed -n "s/^$2=//p" "$1" | tail -n1; fi
+}
+
+env_set() { # FILE KEY VALUE   replaces the key in place, or appends it
+    local file="$1" key="$2" value="$3" tmp="$UI_TMP/env.tmp"
+    touch "$file"
+    if grep -q "^$key=" "$file"; then
+        awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1==k {print k "=" v; next} {print}' "$file" >"$tmp"
+        cat "$tmp" >"$file"   # keeps the file's inode and permissions (bind mounts)
+    else
+        printf '%s=%s\n' "$key" "$value" >>"$file"
+    fi
+}
+
+# Sets KEY only when it is missing or empty, so re-runs never clobber a tuned .env.
+default_env() { [ -n "$(env_get .env "$1")" ] || env_set .env "$1" "$2"; }
+
+# --- Docker -------------------------------------------------------------------
+
+require_docker() {
+    command -v docker >/dev/null || ui_die "docker is not installed (https://docs.docker.com/engine/install/)."
+    docker compose version >/dev/null 2>&1 || ui_die "the docker compose plugin is missing."
+    docker info >/dev/null 2>&1 || ui_die "cannot reach the docker daemon (is it running? are you in the docker group?)."
+}
+
+# Compose with the financiero profile on, so its services are addressable.
+dc() { docker compose --profile financiero "$@"; }
+ams_exec() { dc exec -T -u sail laravel.test "$@"; }
+ams_artisan() { ams_exec php artisan "$@"; }
+fin_exec() { dc exec -T -u www-data -e HOME=/var/www financiero "$@"; }
+service_running() { [ -n "$(dc ps -q --status running "$1" 2>/dev/null)" ]; }
+
+wait_healthy() { # service [tries]
+    local svc="$1" tries="${2:-60}" i
+    for i in $(seq 1 "$tries"); do
+        [ "$(dc ps --format '{{.Health}}' "$svc" 2>/dev/null)" = healthy ] && return 0
+        sleep 2
+    done
+    return 1
+}
+
+http_code() { curl -s -o /dev/null -m 10 -w '%{http_code}' "$@" || true; }
+random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+
+app_domain() { local d; d=$(env_get .env APP_DOMAIN); echo "${d:-ams.localtest.me}"; }
+fin_branch() { git -C financiero rev-parse --abbrev-ref HEAD 2>/dev/null || true; }
+# Financiero's host suffix: its tenants are <slug>.$(fin_host).
+fin_host() { local d; d=$(env_get .env DEV_DOMAIN); echo "financiero.${d:-localtest.me}"; }
+fin_tenancy() { [ "$(env_get .env FINANCIERO_TENANCY_ENABLED)" = true ]; }
+# The checked-out Financiero supports tenancy when it ships its tenant CLIs.
+fin_supports_tenancy() { [ -f financiero/register-tenant ] && [ -f financiero/central-migrate ]; }
+
+valid_slug() { [[ "$1" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; }
+
+# --- setup: AMS first, then Financiero and tenants ----------------------------
+
+setup_env() {
+    if [ ! -f .env ]; then cp .env.example .env; ui_ok "created .env from .env.example"; fi
+
+    local domain='' dbname='' dbuser='' dbpass='' xdebug='' cur
+    cur=$(env_get .env APP_DOMAIN);  ui_ask domain "App domain (tenants live on <slug>.<domain>)" "${cur:-ams.localtest.me}"
+    cur=$(env_get .env DB_DATABASE); ui_ask dbname "Database name" "${cur:-ams}"
+    cur=$(env_get .env DB_USERNAME); ui_ask dbuser "Database user" "${cur:-sail}"
+    cur=$(env_get .env DB_PASSWORD); ui_ask dbpass "Database password" "${cur:-password}" secret
+    ui_choose_current xdebug "Xdebug mode for AMS (start on trigger, port 9003)" \
+        "$(env_get .env SAIL_XDEBUG_MODE)" off debug develop "debug,develop"
+
+    env_set .env APP_DOMAIN "$domain"
+    env_set .env APP_URL "http://$domain"
+    env_set .env DB_DATABASE "$dbname"
+    env_set .env DB_USERNAME "$dbuser"
+    env_set .env DB_PASSWORD "$dbpass"
+    env_set .env SAIL_XDEBUG_MODE "$xdebug"
+
+    # Sail-network service names (the example file targets a host-run app).
+    env_set .env DB_HOST mariadb
+    env_set .env REDIS_HOST valkey
+    env_set .env MAIL_HOST mailpit
+    env_set .env PUSHER_HOST soketi
+    env_set .env PUSHER_PORT 6001
+    env_set .env PUSHER_SCHEME http
+    default_env WWWUSER "$(id -u)"
+    default_env WWWGROUP "$(id -g)"
+    default_env PUSHER_APP_ID ams
+    default_env PUSHER_APP_KEY "$(random_hex 10)"
+    default_env PUSHER_APP_SECRET "$(random_hex 16)"
+    default_env QUEUE_CONNECTION sync
+    default_env SESSION_DRIVER file
+    default_env FINANCIERO_APP_SCHEME http
+    default_env FORWARD_FINANCIERO_DB_PORT 3307
+    default_env FINANCIERO_DB_DATABASE financiero
+    default_env FINANCIERO_DB_USERNAME financiero
+    default_env FINANCIERO_DB_PASSWORD secret
+    ui_ok ".env ready (http://$domain, tenants on <slug>.$domain, Xdebug: $xdebug)"
+}
+
+setup_composer() {
+    if [ -f vendor/autoload.php ]; then ui_ok "vendor/ already installed"; return; fi
+    if command -v php >/dev/null && command -v composer >/dev/null && php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then
+        ui_run "composer install (local PHP)" composer install --no-interaction --prefer-dist
+    else
+        ui_info "no local PHP 8.5, installing through the composer image"
+        ui_run "composer install (docker)" docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$AMS_ROOT:/app" -w /app composer:2 \
+            composer install --ignore-platform-reqs --no-interaction --prefer-dist
+    fi
+}
+
+cmd_setup() {
+    UI_STEP_TOTAL=8
+    ui_banner "AMS dev setup" "Sail · proxy + dns · Financiero · tenants"
+    ui_step "Checking prerequisites"; require_docker; ui_ok "docker compose $(docker compose version --short)"
+    ui_step "Configuring .env"; setup_env
+    ui_step "Installing PHP dependencies"; setup_composer
+    ui_step "Starting Sail (app, proxy, dns, databases)"
+    ui_run "docker compose build laravel.test" docker compose build laravel.test
+    ui_run "docker compose up -d" docker compose up -d
+    ui_run "waiting for MariaDB" wait_healthy mariadb
+    ui_step "Application key and migrations"
+    if [ -z "$(env_get .env APP_KEY)" ]; then ui_run "artisan key:generate" ams_artisan key:generate --force; fi
+    ui_run "artisan migrate --seed (central schema, admin user)" ams_artisan migrate --seed --force
+    ui_step "Frontend"
+    ui_run "npm install" ams_exec npm install
+    if ui_confirm "Build assets once now? (otherwise run: just dev)" y; then ui_run "npm run build" ams_exec npm run build; fi
+
+    ui_step "Financiero"
+    if ui_confirm "Set up Financiero too?" y; then ui_nested fin_wizard
+    else ui_info "skipped (later: docker/dev/bin/dev financiero)"; fi
+
+    ui_step "Tenants"
+    local slugs='' slug
+    ui_ask slugs "Tenants to create (slugs, space-separated; empty for none)" "test1 test2"
+    for slug in $slugs; do ui_nested tenant_create "$slug"; done
+
+    ui_banner "Done" "AMS dev environment"
+    local domain; domain=$(app_domain)
+    ui_ok "admin:  http://$domain/admin/login   (user: admin)"
+    for slug in $slugs; do
+        ui_ok "$slug:  http://$slug.$domain/private/login$(service_running financiero && fin_tenancy && printf '   Financiero: http://%s.%s/' "$slug" "$(fin_host)")"
+    done
+    ui_info "more tenants: docker/dev/bin/dev tenant <slug> · menu: docker/dev/bin/dev"
+}
+
+# --- financiero: the optional Financiero stack --------------------------------
+
+fin_select_branch() {
+    local current branch='' dirty
+    current=$(fin_branch)
+    [ -n "$current" ] || ui_die "./financiero is empty — run: git submodule update --init financiero"
+    ui_info "financiero is on '$current'"
+    ui_choose_current branch "Which Financiero branch do you want to run?" "$current" main master
+    [ "$branch" = "$current" ] && return 0
+    dirty=$(git -C financiero status --porcelain --untracked-files=no | head -n1)
+    [ -z "$dirty" ] || ui_die "financiero has uncommitted changes; commit them before switching branch."
+    git -C financiero checkout "$branch" >/dev/null 2>&1 || ui_die "could not check out '$branch' in ./financiero (try: git -C financiero fetch)"
+    ui_ok "checked out '$branch' (the AMS repo now shows the submodule as modified; don't commit that by accident)"
+}
+
+fin_configure_env() {
+    [ -f .env ] || ui_die "no .env yet — run: docker/dev/bin/dev setup"
+    if [ ! -f financiero/.env ] && [ -f financiero/.env.example ]; then
+        cp financiero/.env.example financiero/.env; ui_ok "created financiero/.env from its .env.example"
+    fi
+    local dbport='' dbname='' dbuser='' dbpass='' xdebug='' cur
+    cur=$(env_get .env FORWARD_FINANCIERO_DB_PORT); ui_ask dbport "Host port for Financiero's MariaDB" "${cur:-3307}"
+    cur=$(env_get .env FINANCIERO_DB_DATABASE);     ui_ask dbname "Financiero database (the central registry with tenancy on)" "${cur:-financiero}"
+    cur=$(env_get .env FINANCIERO_DB_USERNAME);     ui_ask dbuser "Financiero database user" "${cur:-financiero}"
+    cur=$(env_get .env FINANCIERO_DB_PASSWORD);     ui_ask dbpass "Financiero database password" "${cur:-secret}" secret
+    ui_choose_current xdebug "Xdebug mode for Financiero (start on trigger, port 9003)" \
+        "$(env_get .env FINANCIERO_XDEBUG_MODE)" off debug develop "debug,develop"
+    env_set .env FORWARD_FINANCIERO_DB_PORT "$dbport"
+    env_set .env FINANCIERO_DB_DATABASE "$dbname"
+    env_set .env FINANCIERO_DB_USERNAME "$dbuser"
+    env_set .env FINANCIERO_DB_PASSWORD "$dbpass"
+    env_set .env FINANCIERO_XDEBUG_MODE "$xdebug"
+    # The browser's URL (<slug>.financiero.<DEV_DOMAIN> through the proxy); the
+    # compose dns service resolves it inside the containers too.
+    env_set .env FINANCIERO_APP_SCHEME http
+    env_set .env FINANCIERO_APP_HOST "$(fin_host)"
+    env_set .env FINANCIERO_APP_PORT 80
+    if fin_supports_tenancy && ui_confirm "Run Financiero multi-tenant (one tenant per AMS tenant)?" y; then
+        env_set .env FINANCIERO_TENANCY_ENABLED true
+    else
+        env_set .env FINANCIERO_TENANCY_ENABLED false
+    fi
+    ui_ok "Financiero on http://<slug>.$(fin_host) (db 127.0.0.1:$dbport, tenancy: $(env_get .env FINANCIERO_TENANCY_ENABLED))"
+}
+
+fin_build() {
+    ui_run "docker compose build financiero ($(fin_branch))" dc build financiero ||
+        ui_die "build failed. On master the dev image needs the hotfix/dev-image-node fix (Node install on Debian 11)."
+}
+
+fin_start() {
+    ui_run "docker compose up -d financiero" dc up -d financiero
+    ui_run "waiting for Financiero's MariaDB" wait_healthy financiero-db
+}
+
+fin_install_deps() {
+    ui_run "composer install" fin_exec composer install --no-interaction --prefer-dist --no-progress
+    # Financiero master commits node_modules; npm ci would rewrite tracked files.
+    if git -C financiero ls-files --error-unmatch node_modules/.package-lock.json >/dev/null 2>&1; then
+        ui_info "node_modules is tracked in Financiero's git, skipping npm"
+    elif [ -f financiero/package-lock.json ]; then ui_run "npm ci" fin_exec npm ci
+    else ui_run "npm install" fin_exec npm install; fi
+}
+
+fin_migrate_central() {
+    if fin_tenancy; then
+        ui_run "central-migrate (tenant registry)" fin_exec php central-migrate
+    else
+        ui_info "single-tenant: no central registry to migrate"
+    fi
+}
+
+# Any answer from Financiero's own server counts (a tenant without a schema
+# answers 500); only no answer or a proxy error means it is down.
+fin_health() {
+    local url code
+    url="http://dev-check.$(fin_host)/"
+    code=$(http_code "$url")
+    case "$code" in ''|000|502|503|504)
+        ui_warn "Financiero did not answer on $url ('${code:-none}'; docker compose --profile financiero logs financiero proxy)" ;;
+        *) ui_ok "Financiero answers through the proxy (http://<slug>.$(fin_host), HTTP $code)" ;; esac
+}
+
+fin_wizard() {
+    UI_STEP_TOTAL=6
+    ui_banner "Financiero dev environment" "branch: $(fin_branch) · dev image · bind mount"
+    ui_step "Checking prerequisites"; require_docker; ui_ok "docker ready"
+    ui_step "Choosing the branch"; fin_select_branch
+    ui_step "Configuring .env"; fin_configure_env
+    ui_step "Building the image"; fin_build
+    ui_step "Starting the stack"; fin_start
+    ui_step "Installing dependencies and migrating"; fin_install_deps; fin_migrate_central
+    fin_health
+    ui_info "next: docker/dev/bin/dev tenant <slug>"
+}
+
+cmd_financiero() {
+    case "${1:-wizard}" in
+        wizard) fin_wizard ;;
+        up) fin_start; fin_health ;;
+        down) dc stop financiero financiero-db ;;
+        rebuild) fin_build; fin_start; fin_health ;;
+        status) dc ps financiero financiero-db; fin_health ;;
+        logs) dc logs -f financiero ;;
+        shell) dc exec -u www-data -e HOME=/var/www financiero bash ;;
+        db-shell) dc exec -e MYSQL_PWD="$(env_get .env FINANCIERO_DB_PASSWORD)" financiero-db \
+            mariadb -u"$(env_get .env FINANCIERO_DB_USERNAME)" "$(env_get .env FINANCIERO_DB_DATABASE)" ;;
+        *) ui_die "unknown financiero action: $1" ;;
+    esac
+}
+
+# --- tenant: one tenant in AMS and Financiero ---------------------------------
+
+ams_tenant_name() { # slug
+    dc exec -T -u sail -e T_ID="$1" laravel.test php artisan tinker --execute \
+        'echo "RESULT:".App\Models\Tenant::find(getenv("T_ID"))?->name;' 2>/dev/null | sed -n 's/^RESULT://p' | tail -n1
+}
+
+ams_tenant_create() { # slug
+    local slug="$1" out
+    if out=$(ams_artisan tenants:create "$slug" 2>&1); then
+        ui_ok "$(printf '%s\n' "$out" | grep -m1 'created' || echo "AMS tenant '$slug' created")"
+    elif [[ "$out" == *'already exists'* ]]; then
+        ui_ok "AMS tenant '$slug' already exists, kept"; return 0
+    else
+        ui_err "$out"; ui_die "could not create the AMS tenant '$slug'"
+    fi
+    if ui_confirm "Seed '$slug' with test data (users, property tax)?" y; then
+        ui_run "artisan tenants:seed --tenants=$slug" ams_artisan tenants:seed --tenants="$slug" --force ||
+            ui_warn "seeding failed (see above); the tenant is still usable"
+    fi
+}
+
+# The tenant's id in Financiero's central registry; empty when not registered.
+fin_tenant_id() { # slug
+    dc exec -T -u www-data -e HOME=/var/www -e T_DOMAIN="$1" financiero php -r '
+        require "vendor/autoload.php";
+        echo (new App\TenantAmsTokens(App\CentralDatabase::connection()))->idForDomain(getenv("T_DOMAIN")) ?? "";' 2>/dev/null | tail -n1
+}
+
+# Returns 1 when Financiero has no tenant to wire (not running, or single-tenant).
+fin_tenant_create() { # slug
+    local slug="$1" db user pass name
+    if ! service_running financiero; then
+        ui_info "Financiero is not running, skipped (docker/dev/bin/dev financiero, then re-run this)"; return 1
+    fi
+    if ! fin_tenancy; then
+        ui_info "Financiero runs single-tenant (FINANCIERO_TENANCY_ENABLED is not true), skipped"; return 1
+    fi
+    if [ -n "$(fin_tenant_id "$slug")" ]; then ui_ok "Financiero tenant '$slug' already registered, kept"; return 0; fi
+    db="fin_${slug//-/_}"
+    user=$(env_get .env FINANCIERO_DB_USERNAME); user=${user:-financiero}
+    pass=$(env_get .env FINANCIERO_DB_PASSWORD); pass=${pass:-secret}
+    # The tenant's own database (empty schema), on the registry's server.
+    ui_run "create database $db" dc exec -T -e MYSQL_PWD="$pass" financiero-db mariadb -uroot -e \
+        "CREATE DATABASE IF NOT EXISTS \`$db\`; GRANT ALL PRIVILEGES ON \`$db\`.* TO '$user'@'%';" ||
+        ui_die "could not create Financiero's database $db"
+    name=$(ams_tenant_name "$slug"); name=${name:-$slug}
+    ui_run "register-tenant $slug" fin_exec php register-tenant --name="$name" --domain="$slug" \
+        --db-host=financiero-db --db-port=3306 --db-database="$db" --db-username="$user" --db-password="$pass" ||
+        ui_die "could not register '$slug' in Financiero"
+    ui_ok "Financiero tenant '$slug' on http://$slug.$(fin_host) (database $db, empty schema)"
+}
+
+tenant_create() { # slug
+    local slug="$1"
+    UI_STEP_TOTAL=3
+    ui_banner "Tenant $slug" "AMS · Financiero · bridge"
+    valid_slug "$slug" || ui_die "'$slug' is not a valid slug (lowercase letters, digits and inner dashes)."
+    service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/dev setup"
+    ui_step "AMS tenant"; ams_tenant_create "$slug"
+    ui_step "Financiero tenant"
+    if fin_tenant_create "$slug"; then
+        ui_step "Bridge"; bridge_wire "$slug"
+    else
+        ui_step "Bridge"; ui_info "skipped (no Financiero tenant)"
+    fi
+}
+
+cmd_tenant() {
+    local slug="${1:-}"
+    require_docker
+    ui_ask slug "Tenant slug (its id and subdomain, e.g. test1)" ""
+    [ -n "$slug" ] || ui_die "a slug is required: docker/dev/bin/dev tenant <slug>"
+    tenant_create "$slug"
+}
+
+# --- bridge: AMS <-> Financiero for one tenant ---------------------------------
+#
+# 1. mints the tenant's Financiero service token in AMS
+#    (artisan financiero:ensure-service-token), Financiero's AMS_TOKEN;
+# 2. runs Financiero's ams-configure with it, which also generates the inbound
+#    token: with tenancy on both go to the tenant's row in Financiero's central
+#    registry (ams-configure --tenant), otherwise to financiero/.env;
+# 3. stores the inbound token on the AMS tenant (financiero_api_token);
+# 4. checks Financiero -> AMS and AMS -> Financiero.
+
+bridge_preflight() {
+    service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/dev setup"
+    service_running financiero || ui_die "Financiero is not running — docker/dev/bin/dev financiero"
+    [ -f financiero/ams-configure ] || ui_die "financiero/ams-configure not found in this checkout."
+}
+
+bridge_mint_token() { # slug -> SERVICE_TOKEN
+    local out
+    out=$(ams_artisan financiero:ensure-service-token "$1" --scheme=http --host="$(app_domain)" --port=80 2>&1) ||
+        { ui_err "$out"; ui_die "could not mint the token (does tenant '$1' exist? docker/dev/bin/dev tenant $1)"; }
+    SERVICE_TOKEN=$(printf '%s\n' "$out" | sed -n 's/.*--token="\([^"]*\)".*/\1/p' | tail -n1)
+    [ -n "$SERVICE_TOKEN" ] || { ui_err "$out"; ui_die "no token in the command's output"; }
+    ui_ok "minted a fresh service token for '$1' (older ones for this tenant are revoked)"
+}
+
+bridge_configure_financiero() { # slug -> INBOUND_TOKEN
+    local slug="$1" out
+    if fin_tenancy; then
+        # One installation, many tenants: the AMS URL is shared (.env), the
+        # tokens are the tenant's (central registry).
+        env_set financiero/.env AMS_SCHEME http
+        env_set financiero/.env AMS_HOST "$(app_domain)"
+        env_set financiero/.env AMS_PORT 80
+        out=$(fin_exec php ams-configure --tenant="$slug" --token="$SERVICE_TOKEN" 2>&1) ||
+            { ui_err "$out"; ui_die "ams-configure failed (is '$slug' registered in Financiero? docker/dev/bin/dev tenant $slug)"; }
+        INBOUND_TOKEN=$(printf '%s\n' "$out" | sed -n 's/^ams_inbound_token=\([^ ]*\).*/\1/p' | tail -n1)
+        [ -n "$INBOUND_TOKEN" ] || { ui_err "$out"; ui_die "no inbound token in ams-configure's output"; }
+    else
+        fin_exec php ams-configure --scheme=http --host="$(app_domain)" --port=80 --token="$SERVICE_TOKEN" >/dev/null
+        INBOUND_TOKEN=$(env_get financiero/.env AMS_INBOUND_TOKEN)
+        [ -n "$INBOUND_TOKEN" ] || ui_die "ams-configure did not leave an AMS_INBOUND_TOKEN in financiero/.env"
+    fi
+    ui_ok "Financiero's '$slug' now calls http://$slug.$(app_domain)"
+}
+
+bridge_store_inbound_token() { # slug
+    local out
+    out=$(dc exec -T -u sail -e T_DOMAIN="$1" -e T_TOKEN="$INBOUND_TOKEN" laravel.test php artisan tinker --execute '
+        $t = App\Models\Tenant::whereRelation("domains", "domain", getenv("T_DOMAIN"))->first();
+        if (! $t) { echo "RESULT:no-tenant"; return; }
+        $t->financiero_api_token = getenv("T_TOKEN"); $t->save(); echo "RESULT:ok";' 2>&1) || true
+    case "$out" in
+        *RESULT:ok*) ui_ok "stored the inbound token on AMS tenant '$1' (financiero_api_token)" ;;
+        *RESULT:no-tenant*) ui_die "no tenant with domain '$1' in AMS" ;;
+        *) ui_err "$out"; ui_die "could not store the token via tinker" ;;
+    esac
+}
+
+# The token Financiero presents to AMS: the tenant's (registry) or .env's.
+fin_service_token() { # slug
+    if fin_tenancy; then
+        dc exec -T -u www-data -e HOME=/var/www -e T_DOMAIN="$1" financiero php -r '
+            require "vendor/autoload.php";
+            $tokens = new App\TenantAmsTokens(App\CentralDatabase::connection());
+            $id = $tokens->idForDomain(getenv("T_DOMAIN"));
+            echo $id === null ? "" : ($tokens->find($id)["ams_token"] ?? "");' 2>/dev/null | tail -n1
+    else
+        env_get financiero/.env AMS_TOKEN
+    fi
+}
+
+bridge_check_financiero_to_ams() { # slug
+    local url code
+    url="http://$1.$(app_domain)/private/api/financiero/health"
+    code=$(fin_exec curl -s -o /dev/null -m 10 -w '%{http_code}' -H "Authorization: Bearer $(fin_service_token "$1")" \
+        -H 'Accept: application/json' "$url" || true)
+    if [ "$code" = 200 ]; then ui_ok "Financiero -> AMS   200 (/private/api/financiero/health)"; return 0; fi
+    ui_err "Financiero -> AMS   got '${code:-none}' from $url"
+    if grep -q "office/api" financiero/ams/Helpers.php 2>/dev/null; then
+        ui_warn "this Financiero calls AMS under /office/api, which AMS serves from the entity-portals branch on."
+    fi
+    return 1
+}
+
+bridge_check_ams_to_financiero() { # slug
+    local out
+    out=$(dc exec -T -u sail -e T_DOMAIN="$1" laravel.test php artisan tinker --execute '
+        try {
+            tenancy()->initialize(App\Models\Tenant::whereRelation("domains", "domain", getenv("T_DOMAIN"))->firstOrFail());
+            echo "RESULT:" . json_encode((new App\Private\Services\Financiero\FinancieroApiClient)->get("/health"));
+        } catch (Throwable $e) { echo "RESULT:error " . $e->getMessage(); }' 2>&1) || true
+    if [[ "$out" == *'RESULT:{'* && "$out" == *'"ok"'* ]]; then ui_ok "AMS -> Financiero   200 (FinancieroApiClient /health)"; return 0; fi
+    ui_err "AMS -> Financiero   $(printf '%s' "$out" | sed -n 's/.*RESULT:\(.*\)/\1/p' | head -c 300)"
+    return 1
+}
+
+bridge_checks() { # slug
+    local bad=0
+    bridge_check_financiero_to_ams "$1" || bad=1
+    bridge_check_ams_to_financiero "$1" || bad=1
+    return $bad
+}
+
+bridge_wire() { # slug
+    local slug="$1"
+    SERVICE_TOKEN=''; INBOUND_TOKEN=''
+    bridge_preflight
+    bridge_mint_token "$slug"
+    bridge_configure_financiero "$slug"
+    bridge_store_inbound_token "$slug"
+    if bridge_checks "$slug"; then ui_ok "bridge of '$slug' works both ways"
+    else ui_warn "bridge checks of '$slug' failed (see above)"; return 1; fi
+}
+
+cmd_bridge() {
+    local check='' slug=''
+    if [ "${1:-}" = check ]; then check=1; shift; fi
+    slug="${1:-}"
+    require_docker
+    ui_ask slug "Tenant slug" ""
+    [ -n "$slug" ] || ui_die "a slug is required: docker/dev/bin/dev bridge <slug>"
+    if [ -n "$check" ]; then bridge_checks "$slug"; return; fi
+    ui_banner "AMS <-> Financiero bridge" "tenant $slug · tokens · smoke tests"
+    bridge_wire "$slug"
+}
+
+# --- menu ---------------------------------------------------------------------
+
+cmd_menu() {
+    require_docker
+    local choice slug
+    while :; do
+        choice=''; slug=''
+        ui_banner "AMS dev" "$(service_running laravel.test && echo 'AMS: up' || echo 'AMS: down') · $(service_running financiero && echo "Financiero: up ($(fin_branch))" || echo 'Financiero: down')"
+        ui_choose choice "What do you want to do?" \
+            "setup      — first-time setup (AMS, Financiero, tenants)" \
+            "tenant     — create a tenant (AMS + Financiero + bridge)" \
+            "bridge     — rewire and test a tenant's bridge" \
+            "financiero — Financiero environment (branch, tenancy)" \
+            "up         — start AMS and Financiero" \
+            "down       — stop everything" \
+            "status     — containers" \
+            "logs       — follow AMS logs" \
+            "shell      — shell in the AMS container" \
+            "fin-shell  — shell in the Financiero container" \
+            "quit"
+        case "${choice%% *}" in
+            setup) ( cmd_setup ) || true ;;
+            tenant) ( cmd_tenant ) || true ;;
+            bridge) ( cmd_bridge ) || true ;;
+            financiero) ( cmd_financiero wizard ) || true ;;
+            up) ui_run "docker compose up -d" dc up -d || true ;;
+            down) dc down || true ;;
+            status) dc ps || true ;;
+            logs) dc logs -f laravel.test || true ;;
+            shell) dc exec -u sail laravel.test bash || true ;;
+            fin-shell) dc exec -u www-data -e HOME=/var/www financiero bash || true ;;
+            quit) exit 0 ;;
+        esac
+        ui_interactive || exit 0
+        printf '\n  %sPress Enter to return to the menu…%s' "$C_DIM" "$C_RESET"; read -r _
+    done
+}
+
+# --- main -----------------------------------------------------------------------
+
+POSITIONAL=()
+for arg in "$@"; do
+    case "$arg" in
+        --yes|-y) UI_YES=1 ;;
+        -h|--help) sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) POSITIONAL+=("$arg") ;;
+    esac
+done
+set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
+
+COMMAND="${1:-menu}"
+[ $# -gt 0 ] && shift
+case "$COMMAND" in
+    menu) cmd_menu ;;
+    setup) cmd_setup ;;
+    financiero) cmd_financiero "$@" ;;
+    tenant) cmd_tenant "$@" ;;
+    bridge) cmd_bridge "$@" ;;
+    *) ui_die "unknown command: $COMMAND (docker/dev/bin/dev --help)" ;;
+esac
