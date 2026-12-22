@@ -65,7 +65,7 @@ Everything lands dark. Check command names with `php artisan list` (verified aga
 Environment (AMS):
 - `ADMIN_COMMAND_RUNNER_ENABLED=true`, `ADMIN_COMMAND_RUNNER_USERS=<comma-separated admin ids/emails>`, optional `ADMIN_COMMAND_RUNNER_TIMEOUT` (900), `ADMIN_COMMAND_RUNNER_PHP`.
 - `APP_ADMIN_DOMAINS` (comma-separated hosts for the Admin subapp; unset falls back to the config default), `APP_SITE_DOMAINS` (hosts for the public Ideal10 site).
-- `IDENTITY_ISSUER_ENABLED=true` and `IDENTITY_ISSUER_URL`. When the issuer shares the app host, use a path such as `https://<app host>/cuentas`, because the issuer routes `/`, `/login`, `/logout` are registered first and would otherwise shadow the app. Optional: `IDENTITY_ISSUER_PRIVATE_KEY` / `IDENTITY_ISSUER_PRIVATE_KEY_PATH`, `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL`.
+- `IDENTITY_ISSUER_ENABLED=true` and `IDENTITY_ISSUER_URL`. When the issuer shares the app host, use a path such as `https://<app host>/accounts`, because the issuer routes `/`, `/login`, `/logout` are registered first and would otherwise shadow the app. Optional: `IDENTITY_ISSUER_PRIVATE_KEY` / `IDENTITY_ISSUER_PRIVATE_KEY_PATH`, `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL`.
 - Financiero side (`docs/identity.md` there): `IDENTITY_MODE=idp`, `IDENTITY_ISSUER`, `IDENTITY_CLIENT_ID`, `IDENTITY_CLIENT_SECRET`, `IDENTITY_REDIRECT_URI` (`{deployment}/identity/callback`), `IDENTITY_ENTITY_ID` (entity ULID in AMS).
 
 Commands, in order:
