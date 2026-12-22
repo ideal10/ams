@@ -29,6 +29,8 @@ class AdminCommandRunController extends Controller
     public function index(Request $request, AdminCommandRunner $runner): Response
     {
         $rerun = $request->integer('rerun') ? AdminCommandRun::find($request->integer('rerun')) : null;
+        // ?tenant=<id> (Tenants → "Usar en un script") starts a script for that tenant.
+        $tenant = $request->filled('tenant') ? Tenant::find($request->string('tenant')->toString()) : null;
 
         return Inertia::render('command-runs/Index', [
             'runs' => AdminCommandRun::query()
@@ -45,6 +47,7 @@ class AdminCommandRunController extends Controller
             'features' => collect(TenantFeature::cases())
                 ->map(fn (TenantFeature $feature): array => ['value' => $feature->value, 'label' => $feature->label()])
                 ->values(),
+            'tenant' => $tenant?->only(['id', 'name']),
             'rerun' => $rerun === null ? null : [
                 ...$rerun->only(['kind', 'command', 'arguments', 'code', 'tenant_id']),
                 'script' => $rerun->kind === AdminCommandKind::Script ? $rerun->code : null,
@@ -82,10 +85,17 @@ class AdminCommandRunController extends Controller
             $errors = $runner->validateScript($validated['script']);
 
             if ($errors !== []) {
+                // Every message under `script`, and each line's under
+                // `script.<line>` for the editor to mark (Inertia only
+                // shares the first message of a key).
                 throw ValidationException::withMessages([
                     'script' => collect($errors)
                         ->map(fn (string $message, int $line): string => $line === 0 ? $message : "Línea {$line}: {$message}")
                         ->values()
+                        ->all(),
+                    ...collect($errors)
+                        ->except(0)
+                        ->mapWithKeys(fn (string $message, int $line): array => ["script.{$line}" => $message])
                         ->all(),
                 ]);
             }

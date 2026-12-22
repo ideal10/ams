@@ -258,6 +258,10 @@ echo config('app.name') !== null ? 'booted' : 'not booted';", 'password' => 'pas
             'Línea 5: comillas sin cerrar en los argumentos',
             'Línea 6: comando desconocido o no disponible «tinker»',
         ], session('errors')->get('script'));
+        // Each line's own key, for the editor to mark it.
+        $this->assertSame(['comando desconocido o no disponible «nope:nothing»'], session('errors')->get('script.4'));
+        $this->assertSame(['comillas sin cerrar en los argumentos'], session('errors')->get('script.5'));
+        $this->assertSame(['comando desconocido o no disponible «tinker»'], session('errors')->get('script.6'));
 
         $this->post(route('admin.command-runs.store'), ['kind' => 'script', 'script' => "# nothing\n\n", 'password' => 'password'])
             ->assertSessionHasErrors(['script' => 'El script no tiene comandos.']);
@@ -400,5 +404,19 @@ echo config('app.name') !== null ? 'booted' : 'not booted';", 'password' => 'pas
                     && $feature['label'] === TenantFeature::TenantSettings->label()))
                 ->where('rerun.kind', 'script')
                 ->where('rerun.script', "about\nlist"));
+    }
+
+    public function test_the_index_can_start_a_script_for_a_tenant(): void
+    {
+        $tenantId = (string) Str::ulid();
+        Tenant::withoutEvents(fn () => Tenant::create(['id' => $tenantId, 'name' => 'Script Tenant']));
+
+        $this->get(route('admin.command-runs.index', ['tenant' => $tenantId]))
+            ->assertInertia(fn ($page) => $page->where('tenant', ['id' => $tenantId, 'name' => 'Script Tenant']));
+
+        $this->get(route('admin.command-runs.index', ['tenant' => 'nope']))
+            ->assertInertia(fn ($page) => $page->where('tenant', null));
+        $this->get(route('admin.command-runs.index'))
+            ->assertInertia(fn ($page) => $page->where('tenant', null));
     }
 }

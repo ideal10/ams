@@ -1,46 +1,119 @@
 <script setup lang="ts">
 /**
- * Sistema → Ejecutar comandos: runs an artisan command or a PHP script on the
- * server through the queue (AdminCommandRunController), and lists every run.
- * Only reachable when the runner is enabled for this user
- * (EnsureCommandRunnerIsAvailable); each run asks for the user's password.
+ * Sistema → Ejecutar comandos: runs a script of artisan commands (the
+ * default: one per line, in order, stopping at the first that fails), a
+ * single artisan command or a PHP script on the server through the queue
+ * (AdminCommandRunController), and lists every run. Only reachable when the
+ * runner is enabled for this user (EnsureCommandRunnerIsAvailable); each run
+ * asks for the user's password.
+ *
+ * The script editor (CodeMirror) is loaded on demand; its side panel writes
+ * tenant ids, entity slugs, feature names and templates at the cursor.
+ * `?tenant=<id>` (Tenants → "Usar en un script") starts a script for that
+ * tenant.
  */
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, defineAsyncComponent, h, ref } from 'vue';
 import { show, store } from '@/actions/App/Http/Controllers/AdminCommandRunController';
 import AdminIcon from '@/admin/components/AdminIcon.vue';
+import InsertPanel from '@/admin/components/command-runner/InsertPanel.vue';
+import { scriptLines } from '@/admin/components/command-runner/script';
 import PageHeader from '@/admin/components/PageHeader.vue';
 import InputError from '@/admin/components/form/InputError.vue';
 import AdminLayout from '@/admin/layouts/AdminLayout.vue';
 import { openRow } from '@/admin/lib/admin';
-import type { AdminCommandKind, AdminCommandRun } from '@/admin/types/models/AdminCommandRun';
+import { useTrans } from '@/admin/lib/i18n';
+import type { AdminCommandKind, AdminCommandRun, CommandHelp, ScriptVocabulary } from '@/admin/types/models/AdminCommandRun';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import { formatRunTime, runStatusLabels, runStatusStyles } from './status';
+
+const CommandScriptEditor = defineAsyncComponent({
+    loader: () => import('@/admin/components/command-runner/CommandScriptEditor.vue'),
+    loadingComponent: { render: () => h('div', { class: 'min-h-[22rem] px-6 py-5 font-mono text-sm text-slate-500' }, '…') },
+});
 
 const props = defineProps<{
     runs: LengthAwarePaginator<AdminCommandRun>;
     commands: { name: string; description: string }[];
+    help: CommandHelp[];
     tenants: { id: string; name: string }[];
-    rerun: { kind: AdminCommandKind; command: string | null; arguments: string | null; code: string | null; tenant_id: string | null } | null;
+    entities: { slug: string; name: string; tenant_id: string | null }[];
+    features: { value: string; label: string }[];
+    tenant: { id: string; name: string } | null;
+    rerun: { kind: AdminCommandKind; command: string | null; arguments: string | null; code: string | null; tenant_id: string | null; script: string | null } | null;
 }>();
 
+const __ = useTrans();
+
 const form = useForm({
-    kind: (props.rerun?.kind ?? 'artisan') as AdminCommandKind,
+    kind: (props.rerun?.kind ?? 'script') as AdminCommandKind,
+    script: props.rerun?.script ?? (props.tenant ? `# ${props.tenant.name}\ntenants:feature --tenant=${props.tenant.id}\n` : ''),
     command: props.rerun?.command ?? '',
     arguments: props.rerun?.arguments ?? '',
-    code: props.rerun?.code ?? '',
+    code: props.rerun?.kind === 'php' ? (props.rerun.code ?? '') : '',
     tenant_id: props.rerun?.tenant_id ?? '',
     password: '',
 });
 
+const vocabulary = computed<ScriptVocabulary>(() => ({ help: props.help, tenants: props.tenants, entities: props.entities, features: props.features }));
 const description = computed(() => props.commands.find((command) => command.name === form.command)?.description ?? '');
 
+const editor = ref<{ insert: (text: string) => void; insertLines: (lines: string[]) => void } | null>(null);
+const cursor = ref({ line: 1, atEnd: true });
+const templateTenant = ref<string | null>(props.tenant?.id ?? /--tenant=(\S+)/.exec(form.script)?.[1] ?? null);
+
+const lineCount = computed(() => (form.script === '' ? 0 : form.script.replace(/\n$/, '').split(/\r\n|\r|\n/).length));
+const commandCount = computed(() => scriptLines(form.script).length);
+
+/** The server's errors for each script line (`script.<line>`). */
+const lineErrors = computed<Record<number, string>>(() => {
+    const found: Record<number, string> = {};
+
+    for (const [key, message] of Object.entries(form.errors as Record<string, string | undefined>)) {
+        const line = /^script\.(\d+)$/.exec(key)?.[1];
+
+        if (line && message) {
+            found[Number(line)] = message;
+        }
+    }
+
+    return found;
+});
+const scriptErrors = computed(() => {
+    const lines = Object.entries(lineErrors.value).map(([line, message]) => __('Línea :line: :message', { line, message }));
+
+    return lines.length ? lines : (form.errors.script ? [form.errors.script] : []);
+});
+
+const runLabel = computed(() => {
+    if (form.kind !== 'script') {
+        return __('Ejecutar');
+    }
+
+    return commandCount.value === 1 ? __('Ejecutar 1 comando') : __('Ejecutar :count comandos', { count: commandCount.value });
+});
+
 function submit(): void {
-    form.transform((data) => ({ ...data, tenant_id: data.tenant_id || null }))
-        .post(store.url(), { onFinish: () => form.reset('password') });
+    form.transform((data) => ({
+        kind: data.kind,
+        password: data.password,
+        ...(data.kind === 'script' ? { script: data.script } : {}),
+        ...(data.kind === 'artisan' ? { command: data.command, arguments: data.arguments } : {}),
+        ...(data.kind === 'php' ? { code: data.code, tenant_id: data.tenant_id || null } : {}),
+    })).post(store.url(), { onFinish: () => form.reset('password') });
 }
 
-const kindOption = 'flex flex-1 cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm has-[:checked]:border-emerald-300 has-[:checked]:bg-emerald-50/60';
+const kinds: { value: AdminCommandKind; label: string }[] = [
+    { value: 'script', label: 'Script de comandos' },
+    { value: 'artisan', label: 'Comando artisan' },
+    { value: 'php', label: 'Script PHP' },
+];
+
+const kindDescriptions: Record<AdminCommandKind, string> = {
+    script: 'Un comando artisan por línea. Se ejecutan en orden en una sola ejecución y se detienen en el primero que falle. Las líneas con # son comentarios.',
+    artisan: 'Un comando de la aplicación con sus argumentos.',
+    php: 'Código PHP en una copia arrancada de la aplicación.',
+};
 </script>
 
 <template>
@@ -49,21 +122,55 @@ const kindOption = 'flex flex-1 cursor-pointer items-start gap-3 rounded-xl bord
             <PageHeader :title="__('Ejecutar comandos')" />
         </template>
 
-        <form class="card mb-6 space-y-5" @submit.prevent="submit">
-            <p class="text-sm text-slate-500">{{ __('Se ejecuta en el servidor como el usuario de la aplicación, a través de la cola. Cada ejecución queda abajo con su salida.') }}</p>
-
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <label :class="kindOption">
-                    <input v-model="form.kind" type="radio" value="artisan" class="mt-1">
-                    <span><span class="font-semibold text-slate-900">{{ __('Comando artisan') }}</span><span class="block text-slate-500">{{ __('Un comando de la aplicación con sus argumentos.') }}</span></span>
-                </label>
-                <label :class="kindOption">
-                    <input v-model="form.kind" type="radio" value="php" class="mt-1">
-                    <span><span class="font-semibold text-slate-900">{{ __('Script PHP') }}</span><span class="block text-slate-500">{{ __('Código PHP en una copia arrancada de la aplicación.') }}</span></span>
-                </label>
+        <form class="mb-8 space-y-5" @submit.prevent="submit">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <p class="max-w-3xl text-sm text-slate-500">{{ __(kindDescriptions[form.kind]) }} {{ __('Se ejecuta en el servidor como el usuario de la aplicación, a través de la cola.') }}</p>
+                <div role="tablist" :aria-label="__('Tipo')" class="inline-flex shrink-0 gap-1 rounded-xl bg-slate-200/70 p-1">
+                    <button
+                        v-for="kind in kinds"
+                        :key="kind.value"
+                        type="button"
+                        role="tab"
+                        :aria-selected="form.kind === kind.value ? 'true' : 'false'"
+                        :class="['rounded-lg px-3.5 py-2 text-sm font-semibold transition', form.kind === kind.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900']"
+                        @click="form.kind = kind.value"
+                    >
+                        {{ __(kind.label) }}
+                    </button>
+                </div>
             </div>
 
-            <div v-if="form.kind === 'artisan'" class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div v-if="form.kind === 'script'" class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div class="min-w-0 space-y-3">
+                    <div class="overflow-hidden rounded-2xl bg-slate-900 shadow-xl shadow-slate-900/20">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5 text-xs text-slate-400">
+                            <span>{{ __('script · :lines líneas · :commands comandos', { lines: lineCount, commands: commandCount }) }}</span>
+                            <span>{{ __('Ctrl+Espacio sugerencias · pase el cursor para ayuda') }}</span>
+                        </div>
+                        <CommandScriptEditor
+                            ref="editor"
+                            v-model="form.script"
+                            :vocabulary="vocabulary"
+                            :line-errors="lineErrors"
+                            @cursor="cursor = $event"
+                        />
+                    </div>
+                    <ul v-if="scriptErrors.length" class="space-y-1 text-sm text-red-600">
+                        <li v-for="error in scriptErrors" :key="error">{{ error }}</li>
+                    </ul>
+                </div>
+
+                <InsertPanel
+                    :vocabulary="vocabulary"
+                    :cursor="cursor"
+                    :template-tenant="templateTenant"
+                    @insert="editor?.insert($event)"
+                    @lines="editor?.insertLines($event)"
+                    @pick-tenant="templateTenant = $event"
+                />
+            </div>
+
+            <div v-else-if="form.kind === 'artisan'" class="card grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 <div>
                     <label for="command" class="field-label">{{ __('Comando') }}</label>
                     <input id="command" v-model="form.command" list="artisan-commands" class="field-input font-mono" autocomplete="off" spellcheck="false" placeholder="tenants:feature">
@@ -81,7 +188,7 @@ const kindOption = 'flex flex-1 cursor-pointer items-start gap-3 rounded-xl bord
                 </div>
             </div>
 
-            <div v-else class="space-y-4">
+            <div v-else class="card space-y-4">
                 <div>
                     <label for="tenant" class="field-label">{{ __('Tenant') }}</label>
                     <select id="tenant" v-model="form.tenant_id" class="field-input">
@@ -98,16 +205,17 @@ const kindOption = 'flex flex-1 cursor-pointer items-start gap-3 rounded-xl bord
                 </div>
             </div>
 
-            <div class="flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-end">
-                <div class="sm:w-72">
-                    <label for="password" class="field-label">{{ __('Su contraseña') }}</label>
+            <div class="card flex flex-col gap-4 !py-4 sm:flex-row sm:flex-wrap sm:items-end">
+                <div class="sm:w-64">
+                    <label for="password" class="field-label">{{ __('Confirme con su contraseña') }}</label>
                     <input id="password" v-model="form.password" type="password" class="field-input" autocomplete="current-password" required>
                     <InputError :message="form.errors.password" class="mt-2" />
                 </div>
-                <button type="submit" class="btn-danger !px-5 !py-2.5" :disabled="form.processing">
+                <button type="submit" class="btn-primary !px-5 !py-3" :disabled="form.processing || (form.kind === 'script' && commandCount === 0)">
                     <AdminIcon name="command-line" class="h-4 w-4" />
-                    {{ __('Ejecutar') }}
+                    {{ runLabel }}
                 </button>
+                <p class="flex-1 text-xs text-slate-500 sm:min-w-56">{{ __('Cada línea recibe --no-interaction. Sin terminal: no se puede encadenar otros programas.') }}</p>
             </div>
         </form>
 
