@@ -7,7 +7,7 @@ Read `docs/plans/tenant-settings.md` first (the plan, its "Review (2026-12-07)" 
 - The branch is pushed. On 2026-12-21 it was restacked onto `feature/entity-portals` `02b455eb` (old tip `b5d39f8e`, kept as the pushed `backup/tenant-settings-pre-restack-2026-12-21`) and the dual-read commits were added on top (section 2). No PR yet.
 - Backup branches: `backup/tenant-settings-old` (the pre-implementation plan-only branch), `backup/tenant-settings-pre-restack`, `backup/tenant-settings-pre-main-rebase` and `backup/tenant-settings-pre-restack-2026-12-21`. Do not delete them without asking.
 - Running tests: ParaTest on every thread against the in-memory `mariadb-testing` server, with this worktree's own database:
-  `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_tenant_settings ams-laravel.test-1 bash -lc 'cd /var/www/html/.claude/worktrees/tenant-settings && php artisan test --parallel --processes=$(nproc) --compact [--filter=...]'`
+  `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_tenant_settings ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/tenant-settings && php artisan test --parallel --processes=$(nproc) --compact [--filter=...]'`
   - After a server restart, run `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags first (the branch does not have main's self-preparing test bootstrap yet).
 - Frontend build: `DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_DRIVER=array npm run build`.
 - Do not run `pint --dirty` blindly on `app/Providers/AppServiceProvider.php`: it reorders every import. Restore the file and apply the one-line change by hand.
