@@ -49,8 +49,8 @@ Current responsibilities:
 
 #### Command runner
 
-Runs artisan commands and PHP scripts on the server from the browser, so
-maintenance does not need a shell on the VPS or `docker exec`.
+Runs artisan commands, artisan scripts and PHP scripts on the server from the
+browser, so maintenance does not need a shell on the VPS or `docker exec`.
 
 - Off unless `ADMIN_COMMAND_RUNNER_ENABLED=true`; while off, its routes
   answer 404 and the menu hides it. `ADMIN_COMMAND_RUNNER_USERS`
@@ -67,6 +67,16 @@ maintenance does not need a shell on the VPS or `docker exec`.
   arguments are split like a shell would split them, but no shell runs, so
   they cannot chain other programs. Interactive or endless commands
   (`tinker`, `serve`, `queue:work`, ...) are not offered.
+- A script run is several artisan commands, one per line (blank lines and
+  `#` comments are skipped; a leading `php artisan ` or `artisan ` is
+  dropped). It is one run with one password confirmation: each line runs as
+  its own artisan process, in order, under a `$ artisan <line>` header in the
+  output, and the run stops at the first line that fails, noting how many
+  lines were skipped. Every line is checked before anything runs; errors
+  name the line. The timeout covers the whole script. The script is sent as
+  `script` and kept in the `code` column. The index page also carries each
+  command's arguments and options (`help`), the tenants, entities (slug,
+  name, tenant) and tenant features, for the script editor.
 - A PHP run is fed on standard input to `php`, which boots the app first and,
   if a tenant was chosen, initializes it. Nothing is written to disk and
   nothing is `eval`ed in the web or worker process.
