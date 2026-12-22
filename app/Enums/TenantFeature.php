@@ -46,6 +46,47 @@ enum TenantFeature: string
     }
 
     /**
+     * Features that must be on for this one to work: the Admin's feature
+     * matrix warns when one is turned on without them. None of today's
+     * features needs another; a feature that does names them here.
+     *
+     * @return list<self>
+     */
+    public function requires(): array
+    {
+        return match ($this) {
+            self::TreasuryLedger,
+            self::TenantSettings,
+            self::PdfDocumentRestyle,
+            self::CounterRestyle => [],
+        };
+    }
+
+    /**
+     * Features this one works without but should usually be turned on with:
+     * the matrix shows a softer warning than for `requires()`.
+     *
+     * @return list<self>
+     */
+    public function recommends(): array
+    {
+        return match ($this) {
+            self::TreasuryLedger,
+            self::TenantSettings,
+            self::PdfDocumentRestyle,
+            self::CounterRestyle => [],
+        };
+    }
+
+    /**
+     * Whether `FEATURES_FORCE_OFF` turns the feature off for every tenant.
+     */
+    public function forcedOff(): bool
+    {
+        return in_array($this->value, config('features.force_off', []), true);
+    }
+
+    /**
      * Whether the feature is on for the tenant (the current one by default).
      * Outside a tenant every feature is off.
      */
@@ -70,6 +111,50 @@ enum TenantFeature: string
         Feature::for(self::scope($tenant))->deactivate($this->value);
     }
 
+    /**
+     * The features each tenant has on, by tenant id, in case order, loading
+     * every stored flag of these tenants in one query.
+     *
+     * @param  iterable<Tenant>  $tenants
+     * @return array<string, list<string>>
+     */
+    public static function activeByTenant(iterable $tenants): array
+    {
+        $tenants = collect($tenants);
+
+        if ($tenants->isEmpty()) {
+            return [];
+        }
+
+        Feature::for($tenants->map(fn (Tenant $tenant): string => self::scope($tenant))->all())
+            ->load(array_column(self::cases(), 'value'));
+
+        return $tenants->mapWithKeys(fn (Tenant $tenant): array => [
+            $tenant->getTenantKey() => collect(self::cases())
+                ->filter(fn (self $feature): bool => $feature->active($tenant))
+                ->map(fn (self $feature): string => $feature->value)
+                ->values()
+                ->all(),
+        ])->all();
+    }
+
+    /**
+     * Every feature as the Admin screens show it: value, label, whether it
+     * is forced off, and the features it needs or goes with.
+     *
+     * @return list<array{value: string, label: string, forcedOff: bool, requires: list<string>, recommends: list<string>}>
+     */
+    public static function options(): array
+    {
+        return array_map(fn (self $feature): array => [
+            'value' => $feature->value,
+            'label' => $feature->label(),
+            'forcedOff' => $feature->forcedOff(),
+            'requires' => array_map(fn (self $required): string => $required->value, $feature->requires()),
+            'recommends' => array_map(fn (self $recommended): string => $recommended->value, $feature->recommends()),
+        ], self::cases());
+    }
+
     public static function scope(Tenant $tenant): string
     {
         return 'tenant:'.$tenant->getTenantKey();
@@ -83,10 +168,5 @@ enum TenantFeature: string
         foreach (self::cases() as $feature) {
             Feature::define($feature->value, fn (mixed $scope): bool => false);
         }
-    }
-
-    private function forcedOff(): bool
-    {
-        return in_array($this->value, config('features.force_off', []), true);
     }
 }
