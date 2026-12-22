@@ -1,6 +1,16 @@
-# Handoff: ideal-10.com merge (as of 2026-12-21: restacked onto pdf-document-restyle, landed dark, pushed, no PR yet)
+# Handoff: ideal-10.com merge (as of 2026-12-22: operator tools added locally on top of the 2026-12-21 restack)
 
 Read `docs/plans/ideal10-ecosystem.md` (roadmap; its stack order predates the 2026-12-21 order below) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The 2026-12-21 section is the current state; the older sections are history.
+
+## 2026-12-22: operator tools (tenants, features, script editor)
+
+Asked after enabling features through the command runner was too clumsy. Local commits on this branch only (not pushed); the branch below (`feature/admin-command-runner`) already has the `script` kind and the editor props (`help`, `tenants`, `entities`, `features`).
+- `TenantFeatureSwitcher` (`app/Services`) is the one way to switch a feature: copy-settings before `tenant-settings`, refusal of `FEATURES_FORCE_OFF` features (the command passes `evenIfForcedOff`, keeping its old behaviour), an activity on the tenant per real change. `tenants:feature` uses it.
+- `TenantFeature::requires()` / `recommends()` (both empty for the features of this branch) and `options()` / `activeByTenant()` for the screens. `feature/ica-tax` fills `requires()`. The bridge has no features of its own since 2026-12-31: AMS asks each Financiero what it can do (`docs/financiero-bridge.md`).
+- Entidades → Tenants (`/admin/tenants`, `tenants/Index.vue`, permission `entities.*`: the item shares the directory's matrix row, so `AdminPermissions::sections()` skips repeated keys). The directory's pattern no longer claims `admin.tenants.*`. `POST /admin/tenants` now answers 405 instead of redirecting.
+- Sistema → Funcionalidades (`/admin/funcionalidades`, `tenant-features/Index.vue`, new matrix section `tenant-features` with `view`/`update`; run `app:sync-admin-permissions` on deploy).
+- Command runner: CodeMirror 6 packages pinned (`@codemirror/*`, `@lezer/highlight`), `CommandScriptEditor.vue` (async chunk, about 360 kB) and `InsertPanel.vue`, "Script de comandos" as the default kind, per-line errors (`script.<line>`), `?tenant=<id>` prefill, `Show.vue` per-line sections.
+- Known, not fixed: `npm run build` and `vue-tsc` fail on `@/routes/site/*` unless Wayfinder is generated with `APP_SITE_DOMAINS` set (e.g. `APP_SITE_DOMAINS=localhost npm run build` passes). `WelcomeDirectoryTest` and `SiteMergeFlagsOffTest` fail locally with "Inertia page component file [Welcome] does not exist" (unchanged by this work).
 
 ## 2026-12-21: restack onto pdf-document-restyle and land dark
 

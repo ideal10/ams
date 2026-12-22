@@ -43,8 +43,35 @@ Current responsibilities:
 - tenant domains;
 - entities (`/admin/entities`) and entity levels (`/admin/entity-levels`),
   including each entity's portal switches;
+- the tenants list (`/admin/tenants`) and the tenant features
+  (`/admin/funcionalidades`), described below;
 - central admin users;
 - the command runner (`/admin/command-runs`), described below.
+
+#### Tenants and features
+
+- Entidades → Tenants (`TenantController@index`, permission `entities.view`,
+  the same row of the roles matrix as the directory) lists every tenant with
+  its id (copy button), entity, domains and how many `TenantFeature`s it has
+  on. A tenant's card switches its features and links to its entity and to
+  the command runner (`?tenant=<id>` starts a script for it). Tenants are
+  still created and edited from their entity.
+- Sistema → Funcionalidades (`TenantFeatureController`, permissions
+  `tenant-features.view` and `tenant-features.update`) is the tenant ×
+  feature matrix. Switches are collected in the browser and saved together
+  with the user's password (`PUT /admin/funcionalidades`, `changes[]` of
+  `{tenant_id, feature, on}`); the Tenants card saves single switches there
+  too. Columns of features in `FEATURES_FORCE_OFF` are locked. A feature
+  turned on without the ones it `requires()` (or `recommends()`) gets a
+  warning, not a refusal.
+- Every switch, from the Admin or `tenants:feature`, goes through
+  `App\Services\TenantFeatureSwitcher`: turning `tenant-settings` on runs
+  `tenants:copy-settings` for the tenant first and leaves the feature off if
+  the copy fails; the Admin refuses features forced off (the command can
+  still store them); each real change is logged on the tenant in the
+  central activity log (Auditoría, section Tenants) with who made it.
+  Changes that cannot be applied are reported in the error flash; the rest
+  are saved.
 
 #### Command runner
 
@@ -75,6 +102,18 @@ browser, so maintenance does not need a shell on the VPS or `docker exec`.
   `script` and kept in the `code` column. The index page also carries each
   command's arguments and options (`help`), the tenants, entities (slug,
   name, tenant) and tenant features, for the script editor.
+- The script is the default kind. Its editor
+  (`resources/js/admin/components/command-runner/CommandScriptEditor.vue`,
+  CodeMirror 6, loaded on demand so it stays out of the other pages) colours
+  the line grammar, suggests commands, their options and arguments, tenant
+  ids after `--tenant=`, feature names and entity slugs (Ctrl+Space), shows
+  a command's or option's help on hover, and underlines unknown commands
+  with "¿Quiso decir …?". The side panel (`InsertPanel.vue`) inserts tenant
+  ids, entity slugs, feature names and templates at the cursor. Validation
+  errors come back under `script` and per line under `script.<line>`.
+- A script run's page splits the output by its `$ artisan` headers into one
+  collapsible section per line, marked OK, Falló or Omitido (from the
+  runner's `Stopped at line N` note).
 - A PHP run is fed on standard input to `php`, which boots the app first and,
   if a tenant was chosen, initializes it. Nothing is written to disk and
   nothing is `eval`ed in the web or worker process.

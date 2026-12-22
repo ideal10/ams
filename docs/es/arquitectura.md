@@ -40,8 +40,25 @@ Responsabilidades actuales:
 - CRUD de tenants y dominios;
 - gestión de entidades (`/admin/entities`) y niveles de entidad
   (`/admin/entity-levels`), incluidos los interruptores de portal;
+- la lista de tenants (`/admin/tenants`) y sus funcionalidades
+  (`/admin/funcionalidades`);
 - usuarios administradores centrales;
 - el ejecutor de comandos (`/admin/command-runs`).
+
+#### Tenants y funcionalidades
+
+- Entidades → Tenants lista cada tenant con su id (botón para copiarlo), su
+  entidad, sus dominios y cuántas `TenantFeature` tiene encendidas; usa los
+  permisos de entidades. Su tarjeta cambia sus funcionalidades y lleva a la
+  entidad y al ejecutor de comandos (`?tenant=<id>`).
+- Sistema → Funcionalidades (permisos `tenant-features.view` y
+  `tenant-features.update`) es la matriz tenant × funcionalidad: los cambios
+  se marcan y se guardan juntos con la contraseña del usuario. Las
+  funcionalidades en `FEATURES_FORCE_OFF` quedan bloqueadas.
+- Todo cambio, desde Admin o con `tenants:feature`, pasa por
+  `App\Services\TenantFeatureSwitcher`: al encender `tenant-settings`
+  primero corre `tenants:copy-settings` (si falla, queda apagada) y cada
+  cambio queda en la auditoría del tenant con quién lo hizo.
 
 #### Ejecutor de comandos
 
@@ -62,6 +79,14 @@ entrar al VPS ni usar `docker exec`.
 - Un comando artisan corre como `php artisan <comando> <argumentos>
   --no-interaction`, sin shell. Los comandos interactivos o sin fin
   (`tinker`, `serve`, `queue:work`, ...) no se ofrecen.
+- Un script de comandos (la opción por defecto) tiene un comando artisan por
+  línea y corre en una sola ejecución, en orden, hasta el primero que falle.
+  Su editor (CodeMirror 6, cargado solo en esa página) colorea, sugiere
+  comandos, opciones, ids de tenant, funcionalidades y slugs de entidad,
+  muestra la ayuda al pasar el cursor y marca los comandos desconocidos con
+  "¿Quiso decir …?"; el panel lateral inserta ids, slugs, funcionalidades y
+  plantillas donde está el cursor. La página de la ejecución separa la
+  salida por línea (OK, Falló, Omitido).
 - Un script PHP se pasa por la entrada estándar a `php`, que arranca la
   aplicación y, si se eligió un tenant, lo inicializa.
 - No hay shell, por decisión (2026-12-21). Quien entre a Admin con el
