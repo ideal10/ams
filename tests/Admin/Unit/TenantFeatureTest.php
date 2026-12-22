@@ -26,11 +26,15 @@ class TenantFeatureTest extends TestCase
         }
     }
 
-    public function test_none_of_todays_features_needs_another(): void
+    public function test_only_ica_tax_needs_other_features(): void
     {
         foreach (TenantFeature::cases() as $feature) {
-            $this->assertSame([], $feature->requires(), $feature->value);
+            if ($feature !== TenantFeature::IcaTax) {
+                $this->assertSame([], $feature->requires(), $feature->value);
+            }
         }
+
+        $this->assertSame([TenantFeature::Parties, TenantFeature::TreasuryLedger], TenantFeature::IcaTax->requires());
     }
 
     public function test_options_describe_every_feature_in_order(): void

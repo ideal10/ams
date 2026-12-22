@@ -69,8 +69,7 @@ enum TenantFeature: string
 
     /**
      * Features that must be on for this one to work: the Admin's feature
-     * matrix warns when one is turned on without them. None of today's
-     * features needs another; a feature that does names them here.
+     * matrix warns when one is turned on without them.
      *
      * @return list<self>
      */
@@ -81,6 +80,7 @@ enum TenantFeature: string
             self::TenantSettings,
             self::CounterRestyle,
             self::Parties => [],
+            self::IcaTax => [self::Parties, self::TreasuryLedger],
         };
     }
 
@@ -96,7 +96,8 @@ enum TenantFeature: string
             self::TreasuryLedger,
             self::TenantSettings,
             self::CounterRestyle,
-            self::Parties => [],
+            self::Parties,
+            self::IcaTax => [],
         };
     }
 
