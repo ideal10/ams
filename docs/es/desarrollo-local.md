@@ -80,7 +80,7 @@ pasa cuando la entrada no es una terminal.
 | `docker/dev/bin/dev` (`just menu`) | Menú sobre todo lo de abajo, más up/down/estado/logs/shells |
 | `docker/dev/bin/dev setup` (`just setup`) | Primera instalación: valores de `.env` (dominio, base de datos, Xdebug), composer, Sail con `proxy` y `dns`, clave, `migrate --seed` (solo el usuario admin), assets; luego ofrece Financiero y pregunta qué tenants crear (por defecto `test1 test2`) |
 | `docker/dev/bin/dev financiero` (`just fin-setup`) | Financiero: rama, base de datos, Xdebug, multi-tenancy (activa por defecto si el checkout trae `register-tenant`), imagen, arranque, dependencias, `central-migrate` |
-| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | Un tenant en todas partes: `php artisan tenants:create <slug>` y `tenants:seed` en AMS; con la tenancy de Financiero activa, una base `fin_<slug>` vacía y `register-tenant`; luego el puente |
+| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | Un tenant en todas partes: `php artisan tenants:create <slug>` y `tenants:seed` en AMS, luego ofrece encender todos los feature flags del tenant (`tenants:feature`); con la tenancy de Financiero activa, una base `fin_<slug>` vacía y `register-tenant`; luego el puente |
 | `docker/dev/bin/dev bridge <slug>` (`just bridge <slug>`) | Emite el token de servicio del tenant en AMS, corre `ams-configure` de Financiero (`--tenant` con tenancy), guarda el token entrante en el tenant de AMS y prueba ambas direcciones; `bridge check <slug>` solo prueba |
 
 Un tenant solo necesita un slug: es su id y su subdominio en ambas apps, y

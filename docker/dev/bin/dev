@@ -432,6 +432,26 @@ ams_tenant_create() { # slug
     fi
 }
 
+# Every TenantFeature flag of the checked-out branch, space-separated.
+ams_feature_flags() {
+    dc exec -T -u sail laravel.test php artisan tinker --execute \
+        'echo "RESULT:".implode(" ", array_column(App\Enums\TenantFeature::cases(), "value"));' 2>/dev/null | sed -n 's/^RESULT://p' | tail -n1
+}
+
+ams_tenant_features() { # slug
+    local slug="$1" flags flag
+    flags=$(ams_feature_flags)
+    if [ -z "$flags" ]; then ui_info "no tenant feature flags found"; return 0; fi
+    if ui_confirm "Turn on every feature flag for '$slug' ($flags)?" y; then
+        for flag in $flags; do
+            ui_run "tenants:feature $flag --on" ams_artisan tenants:feature "$flag" --tenant="$slug" --on ||
+                ui_warn "$flag stayed off (see above)"
+        done
+    else
+        ui_info "left off (php artisan tenants:feature <flag> --tenant=$slug --on; list: php artisan tenants:feature)"
+    fi
+}
+
 # The tenant's id in Financiero's central registry; empty when not registered.
 fin_tenant_id() { # slug
     dc exec -T -u www-data -e HOME=/var/www -e T_DOMAIN="$1" financiero php -r '
@@ -465,11 +485,12 @@ fin_tenant_create() { # slug
 
 tenant_create() { # slug
     local slug="$1"
-    UI_STEP_TOTAL=3
-    ui_banner "Tenant $slug" "AMS · Financiero · bridge"
+    UI_STEP_TOTAL=4
+    ui_banner "Tenant $slug" "AMS · feature flags · Financiero · bridge"
     valid_slug "$slug" || ui_die "'$slug' is not a valid slug (lowercase letters, digits and inner dashes)."
     service_running laravel.test || ui_die "AMS is not running — docker/dev/bin/dev setup"
     ui_step "AMS tenant"; ams_tenant_create "$slug"
+    ui_step "Feature flags"; ams_tenant_features "$slug"
     ui_step "Financiero tenant"
     if fin_tenant_create "$slug"; then
         ui_step "Bridge"; bridge_wire "$slug"

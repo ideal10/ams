@@ -85,7 +85,7 @@ without prompts, which is also what happens when stdin is not a terminal.
 | `docker/dev/bin/dev` (`just menu`) | Menu over everything below, plus up/down/status/logs/shells |
 | `docker/dev/bin/dev setup` (`just setup`) | First-time setup: `.env` defaults (domain, database, Xdebug), composer, Sail with `proxy` and `dns`, key, `migrate --seed` (admin user only), assets; then offers Financiero and asks which tenants to create (default `test1 test2`) |
 | `docker/dev/bin/dev financiero` (`just fin-setup`) | Financiero: branch, database, Xdebug, multi-tenancy (default on when the checkout ships `register-tenant`), image, start, dependencies, `central-migrate` |
-| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | One tenant everywhere: `php artisan tenants:create <slug>` and `tenants:seed` in AMS; with Financiero's tenancy on, an empty `fin_<slug>` database plus `register-tenant`; then the bridge |
+| `docker/dev/bin/dev tenant <slug>` (`just tenant <slug>`) | One tenant everywhere: `php artisan tenants:create <slug>` and `tenants:seed` in AMS, then offers to turn on every tenant feature flag (`tenants:feature`); with Financiero's tenancy on, an empty `fin_<slug>` database plus `register-tenant`; then the bridge |
 | `docker/dev/bin/dev bridge <slug>` (`just bridge <slug>`) | Mints the tenant's service token in AMS, runs Financiero's `ams-configure` (`--tenant` with tenancy on), stores the inbound token on the AMS tenant, smoke-tests both directions; `bridge check <slug>` only tests |
 
 A tenant only needs a slug: it becomes the tenant id and its subdomain in both
