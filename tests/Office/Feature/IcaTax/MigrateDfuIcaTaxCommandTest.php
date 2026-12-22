@@ -52,7 +52,7 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
 
     public function test_it_imports_the_registry_declarations_receipts_and_opens_the_ledger(): void
     {
-        $this->artisan('dfu:ica-tax', $this->options())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
 
         $company = Taxpayer::query()->where('legacy_id', 'rl:1')->with('party')->firstOrFail();
         $this->assertSame('900111222', $company->party->identification_number);
@@ -103,11 +103,11 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
 
     public function test_a_second_run_changes_nothing(): void
     {
-        $this->artisan('dfu:ica-tax', $this->options())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
         $counts = [Party::query()->count(), Taxpayer::query()->count(), Declaration::query()->count(), PaymentSlip::query()->count(), Transaction::query()->count()];
         $lines = Declaration::query()->where('legacy_id', '101')->firstOrFail()->lines()->count();
 
-        $this->artisan('dfu:ica-tax', $this->options())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions())->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
 
         $this->assertSame($counts, [Party::query()->count(), Taxpayer::query()->count(), Declaration::query()->count(), PaymentSlip::query()->count(), Transaction::query()->count()]);
         $this->assertSame($lines, Declaration::query()->where('legacy_id', '101')->firstOrFail()->lines()->count());
@@ -115,7 +115,7 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
 
     public function test_a_dry_run_writes_nothing(): void
     {
-        $this->artisan('dfu:ica-tax', $this->options(['--dry-run' => true]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--dry-run' => true]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
 
         $this->assertSame(0, Taxpayer::query()->count());
         $this->assertSame(0, Declaration::query()->count());
@@ -125,29 +125,29 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
 
     public function test_verify_matches_after_an_import_and_fails_on_a_difference(): void
     {
-        $this->artisan('dfu:ica-tax', $this->options(['--verify' => true]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--verify' => true]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
 
         $this->src()->table('tesoreciboscaja')->insert(['id_recibos' => 5001, 'id_recaudo' => 101, 'fecha' => '2024-05-01', 'vigencia' => '2024', 'tipo' => '2', 'estado' => 'S', 'valor' => 36000]);
 
-        $this->artisan('dfu:ica-tax', $this->options(['--verify' => true, '--only' => ['preflight']]))->assertExitCode(1);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--verify' => true, '--only' => ['preflight']]))->assertExitCode(1);
         $this->assertTrue(DB::table('dfu_migration_log')->where('section', 'ica_tax.verify')->where('entity', 'receipts')->exists());
     }
 
     public function test_only_runs_the_named_sections(): void
     {
-        $this->artisan('dfu:ica-tax', $this->options(['--only' => ['catalogs', 'registry']]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--only' => ['catalogs', 'registry']]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
 
         $this->assertSame(2, Taxpayer::query()->count());
         $this->assertSame(0, Declaration::query()->count());
 
-        $this->artisan('dfu:ica-tax', $this->options(['--only' => ['nonsense']]))->assertExitCode(1);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--only' => ['nonsense']]))->assertExitCode(1);
     }
 
     public function test_it_refuses_without_the_parties_and_ledger_flags(): void
     {
         TenantFeature::Parties->deactivate($this->tenant);
 
-        $this->artisan('dfu:ica-tax', $this->options())->assertExitCode(1);
+        $this->artisan('dfu:ica-tax', $this->commandOptions())->assertExitCode(1);
         $this->assertSame(0, Taxpayer::query()->count());
     }
 
@@ -155,7 +155,7 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
-    private function options(array $overrides = []): array
+    private function commandOptions(array $overrides = []): array
     {
         return ['--source-db' => ':memory:', '--source-driver' => 'sqlite', ...$overrides];
     }
