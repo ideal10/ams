@@ -4,11 +4,25 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Vite;
 use PHPUnit\Framework\Assert;
 
 abstract class TestCase extends BaseTestCase
 {
     use CreatesApplication;
+
+    /**
+     * Tests never use a running Vite dev server: with `npm run dev` up, its
+     * public/hot file would switch the asset tags and Inertia's SSR to the dev
+     * server (Inertia renders SSR through it when it is hot), so results would
+     * depend on whether the developer has Vite running.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Vite::useHotFile(storage_path('framework/testing/vite.hot'));
+    }
 
     protected function routeByName(string $name): Route
     {
