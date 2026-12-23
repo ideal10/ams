@@ -52,7 +52,7 @@ Financiero `origin/backup/*`: `main-pre-rebase-2026-12-21`, `main-pre-ica-squash
 
 ## 3. Staging
 
-- AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) = `feature/parties`. `feature/ica-tax` is now the stack tip; whether to move staging to it is the user's decision (not changed).
+- AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) = `feature/document-management` since 2026-12-23, stacked on `feature/ica-tax`.
 - Financiero: staging deploys `main`. Shape: `df4ab5f05` + ONE squash commit of the companion stack + teammates' commits replayed on top. Never base companion branches on the squash.
   - Rebuilt 2026-12-21 (user's request): squash `e1ab1058b` (tree == `feature/ica-tax` `442a00e64`) with 64 teammate commits (Omar Gutierrez 50, richardlo1305 14) replayed unchanged on top; tip `2fbac875b`; Tests, Commit Lint and Deploy Staging green. Backup `backup/main-pre-ica-squash-2026-12-21` (old tip `c5be5669d`). Teammates must reset their local `main` to `origin/main`.
   - How to refresh it: backup branch; `git commit-tree <companion tip>^{tree} -p df4ab5f05 -F <msg>`; `git rebase --onto <new squash> <old squash> <current origin/main>`; check `git range-diff` and that `git diff <old main> <new main>` equals `git diff <old squash> <companion tip>`; push `--force-with-lease=main:<current tip>`. Only with the user's yes.
@@ -81,7 +81,7 @@ Flag order (per tenant, `TenantFeature`): `treasury-ledger` -> `tenant-settings`
 
 ## 5. Deferred tests (nothing has been run locally; the user deferred them)
 
-Run on 2026-12-22 (ParaTest, after `npm ci` and `APP_SITE_DOMAINS=localhost npm run build` in the worktree, which tests need for the Vite manifest): the runner, tenant feature and matrix tests pass on admin-command-runner, site-merge, parties and ica-tax; SSO focused tests pass on oauth-sso. On `ica-tax`, ICA's own tests (first run) fail 13 of 119: all of `MigrateDfuIcaTaxCommandTest`, five `IcaTaxPortalTest` cases (Counter flash errors come back null), `IcaStaffFilingControllerTest::test_the_pages_load_and_the_navigation_lists_ica`, `IcaTaxpayerRegistrationTest::test_without_the_main_line_registration_is_blocked_before_calling_financiero`. Not investigated yet.
+Run on 2026-12-22 (ParaTest, after `npm ci` and `APP_SITE_DOMAINS=localhost npm run build` in the worktree, which tests need for the Vite manifest): the runner, tenant feature and matrix tests pass on admin-command-runner, site-merge, parties and ica-tax; SSO focused tests pass on oauth-sso. On `ica-tax`, the 13 ICA failures of the first run and the Counter sign-in one were fixed on 2026-12-23: all were outdated or badly built tests, except that updating someone else's draft on the Counter answered validation errors instead of 404 (`SaveCounterDeclarationRequest::authorize()`).
 
 Start with the full suite on `feature/ica-tax`, which contains every lower branch:
 
@@ -92,7 +92,7 @@ docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_unders
 
 For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for the other worktrees use their directory name with `-` replaced by `_` (the base database needs `migrate:fresh --seed` first). Then walk down the stack (parties, ideal10_oauth_sso, ...) only if the tip fails.
 
-Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the ICA-specific test lists in [ica-tax-handoff.md](ica-tax-handoff.md) and the per-branch lists in the other handoffs. AMS CI stops at "Build frontend assets" on missing Wayfinder `@/routes/site/*` modules from the site-merge layer (also fails on parties and oauth-sso), so CI PHPUnit has not run on the upper branches; the fix belongs on `feature/ideal10-site-merge`. Financiero CI (GitHub Actions "Tests") runs PHPUnit on every push and is green on `feature/ica-tax`; note its `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`.
+Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the ICA-specific test lists in [ica-tax-handoff.md](ica-tax-handoff.md) and the per-branch lists in the other handoffs. AMS CI used to stop at "Build frontend assets" on missing Wayfinder `@/routes/site/*` modules; `tests.yml` now builds with `APP_SITE_DOMAINS=localhost` (2026-12-23, on `feature/ica-tax`; the branches from `feature/ideal10-site-merge` to `feature/parties` still need it). Financiero CI (GitHub Actions "Tests") runs PHPUnit on every push and is green on `feature/ica-tax`; note its `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`.
 
 ## 6. Open decisions
 
@@ -102,7 +102,7 @@ Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the
 - AMS main's `financiero` submodule pointer now that PR #43 merged (the main checkout shows it modified; left alone; stack branches keep pin `e1eaf6e6e`).
 - Property tax readers are not on parties yet.
 - ICA (details in [ica-tax-handoff.md](ica-tax-handoff.md)): accountant approval of the `ContabilizacionIca` posting rules (including P11 without a budget line); Financiero cash desk does not read AMS ICA slips; Financiero ICA screens not retired; no paz y salvo certificates; Counter has no official-form view or e-mail verification; Office ICA preview sends an empty CSRF token; Counter sign-in limit commit 41079264 belongs lower in the stack (Counter branch).
-- Refreshing the Financiero staging squash with the 2026-12-22 companions, rebasing Financiero `main` onto the new `master` hotfixes (section 3), and whether to move AMS staging to `feature/ica-tax`.
+- Refreshing the Financiero staging squash with the 2026-12-22 companions, rebasing Financiero `main` onto the new `master` hotfixes (section 3).
 
 ## 7. Standing rules
 
