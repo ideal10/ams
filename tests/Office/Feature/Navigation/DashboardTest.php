@@ -35,7 +35,7 @@ class DashboardTest extends TenantTestCase
 
         $this->actingAs(OfficeUser::factory()->create(), 'office')
             ->get(route('office.root'))
-            ->assertInertia(fn ($page) => $page->has('modules', 3));
+            ->assertInertia(fn ($page) => $page->has('modules', 4));
     }
 
     public function test_pending_work_counters_follow_the_routes_the_user_can_reach(): void

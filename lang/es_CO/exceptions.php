@@ -154,6 +154,7 @@ return [
             ],
             'process' => [
                 'none_chosen' => 'Elija por lo menos un expediente.',
+                'too_many' => 'Escoja hasta :max expedientes a la vez, para que se pueda imprimir su inventario.',
                 'unknown' => 'Uno de los expedientes no existe.',
                 'moving' => 'El expediente :file está en la transferencia :transfer, sin recibir.',
                 'disposing' => 'El expediente :file está en la eliminación :elimination.',

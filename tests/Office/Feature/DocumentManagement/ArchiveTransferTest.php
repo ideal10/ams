@@ -88,6 +88,7 @@ class ArchiveTransferTest extends TenantTestCase
         $this->assertRefused('no se puede transferir', fn () => $this->send(['2026-00003']));
         $this->assertRefused('por lo menos un expediente', fn () => $this->send([]));
         $this->assertRefused('no existe', fn () => $this->send(['2026-00009']));
+        $this->assertRefused('hasta 500 expedientes', fn () => $this->send(array_map(fn (int $sequence): string => ArchiveFile::numberOf(2026, $sequence), range(1, 501))));
 
         $this->travelTo('2028-03-09 15:00:00');
         $this->assertSame([], $this->transfersOf($this->luis)->waiting(TransferKind::Primary));

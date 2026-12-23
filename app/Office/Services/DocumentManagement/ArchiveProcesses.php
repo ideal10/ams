@@ -38,6 +38,11 @@ class ArchiveProcesses
             throw new DocumentManagementException('process.none_chosen');
         }
 
+        // Its inventory has to be printed.
+        if (count($numbers) > ArchivePdf::MAX_FILES) {
+            throw new DocumentManagementException('process.too_many', ['max' => ArchivePdf::MAX_FILES]);
+        }
+
         $files = ArchiveFile::query()->whereIn('number', $numbers)->orderBy('id')->lockForUpdate()->get();
 
         return $files->count() === count($numbers) ? $files : throw new DocumentManagementException('process.unknown');

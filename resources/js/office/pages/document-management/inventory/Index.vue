@@ -19,6 +19,8 @@ const props = defineProps<{
     filters: Record<string, string>;
     options: { dependencies: Dependency[]; statuses: Record<string, string>; stages: Record<string, string>; supports: Record<string, string>; alerts: Record<string, string> };
     alerts: Record<string, number>;
+    /** The files a PDF takes; the Excel takes them all. */
+    printLimit: number;
     overdueLoans: number;
     notices: SetupNotice[];
 }>();
@@ -82,6 +84,10 @@ const rows = computed(() => props.files.rows.map((file) => ({
 function print(route: typeof pdf | typeof excel) {
     if (!props.files.total) {
         messages.alert('No hay expedientes para exportar.');
+        return;
+    }
+    if (route === pdf && props.files.total > props.printLimit) {
+        messages.alert(`Un PDF lleva hasta ${props.printLimit} expedientes. Use los filtros o el Excel.`);
         return;
     }
     window.open(route({ query: chosen(props.filters) }).url, '_blank', 'noopener');

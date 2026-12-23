@@ -40,6 +40,7 @@ class DocumentInventoryController extends Controller
                 'dependencies' => $catalog->dependencies(), 'statuses' => ArchiveFileStatus::labels(), 'stages' => ArchiveStage::labels(), 'supports' => ArchiveSupport::labels(), 'alerts' => RetentionAlert::labels(),
             ],
             'alerts' => $inventory->alerts(),
+            'printLimit' => ArchivePdf::MAX_FILES,
             'overdueLoans' => $loans->overdue(),
             'notices' => $setup->missing([ArchiveSetup::SCHEDULE], $request->user()),
         ]);
@@ -48,10 +49,13 @@ class DocumentInventoryController extends Controller
     /** With the filters of the screen in the query. */
     public function pdf(Request $request, DocumentInventory $inventory): PdfBuilder
     {
+        $search = ArchiveFileSearch::fromInput($request->query());
+        abort_if($inventory->search($search, $this->alert($request), 1)['total'] > ArchivePdf::MAX_FILES, 422, 'Son demasiados expedientes para un PDF: use los filtros o el Excel.');
+
         return ArchivePdf::make('inventory', [
-            'files' => $inventory->all(ArchiveFileSearch::fromInput($request->query()), $this->alert($request)),
+            'files' => $inventory->all($search, $this->alert($request)),
             'purpose' => $this->purpose($request),
-            'panel' => ['Fecha' => ArchiveClock::now()->format('d/m/Y')],
+            'panel' => ['Fecha' => ArchiveClock::today()],
         ], 'inventario_documental.pdf', isLandscape: true);
     }
 
