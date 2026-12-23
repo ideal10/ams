@@ -190,6 +190,7 @@ class RoutePermissionMap
 
             self::resource('office.mipg.processes', Permission::ProcessesView, Permission::ProcessesManage, ['index', 'employees'], ['store', 'bring', 'update']),
             self::resource($i.'units', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index'], ['store', 'add_processes', 'update']),
+            self::resource($i.'plans', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index', 'show', 'pdf', 'excel'], ['store', 'describe', 'prioritize', 'capacity', 'store_activity', 'update_activity', 'remove_activity', 'finish_activity', 'approve', 'approve_changes']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 

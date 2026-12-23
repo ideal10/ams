@@ -2,13 +2,11 @@
 
 namespace App\Office\Services\Mipg\DocumentManagement;
 
-use Spatie\LaravelPdf\Enums\Format;
-use Spatie\LaravelPdf\Facades\Pdf;
+use App\Office\Services\Mipg\MipgPdf;
 use Spatie\LaravelPdf\PdfBuilder;
 
 /**
- * The module's PDFs. They always render with dompdf: the document kit prints
- * its page numbers and repeats its header through it.
+ * The module's PDFs.
  */
 final class ArchivePdf
 {
@@ -23,8 +21,6 @@ final class ArchivePdf
      */
     public static function make(string $view, array $data, string $name, bool $isLandscape = false): PdfBuilder
     {
-        $pdf = Pdf::view('pdf.document-management.'.$view, $data)->driver('dompdf')->format(Format::Letter)->name($name);
-
-        return $isLandscape ? $pdf->landscape() : $pdf;
+        return MipgPdf::make('document-management.'.$view, $data, $name, $isLandscape);
     }
 }

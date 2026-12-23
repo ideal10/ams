@@ -23,6 +23,7 @@ use App\Office\Models\Mipg\DocumentManagement\ArchiveFileGrant;
 use App\Office\Models\Mipg\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\Mipg\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSeries;
+use App\Office\Models\Mipg\InternalAudit\AuditPlanRating;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
@@ -76,6 +77,7 @@ class AuditCoverageTest extends TestCase
         ArchiveTransferItem::class => 'File of a transfer, in the audit entry of the transfer.',
         RetentionSeries::class => 'Row of a retention schedule; its changes are part of the audit entry of the schedule.',
         RetentionDocumentType::class => 'Document type of a series, in the audit entry of the retention schedule.',
+        AuditPlanRating::class => 'Rating of a unit, in the audit entry of the annual plan.',
         CounterUser::class => 'Citizen self-registration; high volume and not staff-managed.',
         FinancieroServiceToken::class => 'Secret token; never logged.',
         AdminCommandRun::class => 'The command runner log is itself the audit trail of what Admin users ran.',

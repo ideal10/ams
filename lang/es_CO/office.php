@@ -51,6 +51,8 @@ return [
             'archive_transfer' => 'Transferencia documental',
             'retention_schedule' => 'Tabla de retención documental',
             'audit_unit' => 'Unidad auditable',
+            'audit_plan' => 'Plan anual de auditoría',
+            'audit_plan_activity' => 'Actividad del plan de auditoría',
             'quality_process' => 'Proceso',
             'office_user' => 'Usuario',
             'role' => 'Rol',
