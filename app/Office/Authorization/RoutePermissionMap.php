@@ -191,9 +191,9 @@ class RoutePermissionMap
             self::resource('office.mipg.processes', Permission::ProcessesView, Permission::ProcessesManage, ['index', 'employees'], ['store', 'bring', 'update']),
             self::resource($i.'units', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index'], ['store', 'add_processes', 'update']),
             self::resource($i.'plans', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index', 'show', 'pdf', 'excel'], ['store', 'describe', 'prioritize', 'capacity', 'store_activity', 'update_activity', 'remove_activity', 'finish_activity', 'approve', 'approve_changes']),
-            self::resource($i.'audits', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index', 'show', 'letter'], ['store', 'team', 'sign_commitment', 'approve_programme', 'annul']),
-            self::resource($i.'audits', null, Permission::InternalAuditAudit, [], ['plan', 'declare', 'limit_scope', 'store_risk', 'update_risk', 'delete_risk', 'store_test', 'update_test', 'delete_test']),
-            self::group($i.'my_audits.', [Permission::InternalAuditRespond], ['index', 'show', 'sign_representation', 'letter']),
+            self::resource($i.'audits', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index', 'show', 'letter', 'document'], ['store', 'team', 'sign_commitment', 'approve_programme', 'annul']),
+            self::resource($i.'audits', null, Permission::InternalAuditAudit, [], ['plan', 'declare', 'limit_scope', 'store_risk', 'update_risk', 'delete_risk', 'store_test', 'update_test', 'delete_test', 'store_request', 'update_request', 'delete_request', 'review_request', 'save_paper', 'finish_paper', 'review_paper', 'attach', 'delete_document']),
+            self::group($i.'my_audits.', [Permission::InternalAuditRespond], ['index', 'show', 'sign_representation', 'answer_request', 'document', 'letter']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 

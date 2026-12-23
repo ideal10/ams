@@ -3,9 +3,13 @@ import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiAlert, UiBadge, UiButton, UiDateInput, UiFormGrid, UiFormStatus, UiInput, UiModal, UiPanel, UiPanels, UiTable, UiTabs, UiTextarea, UiDetails, type UiColumn } from '@ideal10/stylebook';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
+import IaDocuments from '@/office/components/internal-audit/IaDocuments.vue';
+import IaFilePicker from '@/office/components/internal-audit/IaFilePicker.vue';
+import IaPaperDialog from '@/office/components/internal-audit/IaPaperDialog.vue';
 import IaPersonField from '@/office/components/internal-audit/IaPersonField.vue';
 import IaRecordHeader from '@/office/components/internal-audit/IaRecordHeader.vue';
 import IaRecordStepper from '@/office/components/internal-audit/IaRecordStepper.vue';
+import IaRequests from '@/office/components/internal-audit/IaRequests.vue';
 import IaRiskDialog from '@/office/components/internal-audit/IaRiskDialog.vue';
 import IaTeamPicker from '@/office/components/internal-audit/IaTeamPicker.vue';
 import IaTestDialog from '@/office/components/internal-audit/IaTestDialog.vue';
@@ -16,14 +20,14 @@ import { useUnsavedChanges } from '@/office/composables/useUnsavedChanges';
 import { shortDate } from '@/office/formatting/archive';
 import * as audits from '@/routes/office/mipg/internal_audit/audits';
 import type { Neighbors } from '@/office/types/documentManagement';
-import { AUDIT_BADGES, type AuditDetail, type AuditOptions, type Auditor, type AuditRisk, type AuditTest } from '@/office/types/internalAudit';
+import { AUDIT_BADGES, RESULT_BADGES, type AuditDetail, type AuditDocument, type AuditOptions, type Auditor, type AuditRisk, type AuditTest } from '@/office/types/internalAudit';
 
-/** An audit and what its step allows: planning, risks and work programme. */
+/** An audit and what its step allows. */
 const props = defineProps<{ audit: AuditDetail; neighbors: Neighbors; canWork: boolean; ownId: string; auditors: Auditor[]; options: AuditOptions }>();
 
-type Tab = 'planning' | 'risks' | 'programme';
+type Tab = 'planning' | 'risks' | 'programme' | 'requests' | 'documents';
 
-const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa' };
+const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa y papeles', requests: 'Solicitudes', documents: 'Documentos' };
 
 const { can } = usePermissions();
 const messages = useMessages();
@@ -37,9 +41,12 @@ const canPlan = computed(() => props.canWork && isPlanning.value);
 const canRate = computed(() => props.canWork && ['planning', 'execution'].includes(status.value));
 /** Once approved, the programme changes with the head of internal control. */
 const canProgramme = computed(() => canPlan.value || (directs && status.value === 'execution'));
+/** A test is changed while planning; in the execution its row opens the working paper. */
+const opensPapers = computed(() => !isPlanning.value);
+const counts = computed<Partial<Record<Tab, number>>>(() => ({ risks: props.audit.risks.length, programme: props.audit.tests.length, requests: props.audit.requests.length, documents: props.audit.documents.length }));
 const ownDeclaration = computed(() => props.audit.members.find(({ id }) => id === props.ownId));
 
-const tabs = computed(() => Object.entries(TABS).map(([key, label]) => ({ key, label, ...(key === 'risks' ? { count: props.audit.risks.length } : key === 'programme' ? { count: props.audit.tests.length } : {}) })));
+const tabs = computed(() => Object.entries(TABS).map(([key, label]) => ({ key, label, ...(key in counts.value ? { count: counts.value[key as Tab] } : {}) })));
 
 const tab = ref<Tab>(isPlanning.value ? 'planning' : 'programme');
 
@@ -93,16 +100,17 @@ const TEST_COLUMNS = computed<UiColumn[]>(() => [
     { key: 'sample', label: 'Muestra' },
     { key: 'assignee', label: 'Auditor' },
     { key: 'due_on', label: 'Fecha límite', align: 'center', nowrap: true, format: (value) => shortDate(value) },
-    { key: 'result_label', label: 'Resultado', align: 'center' },
-    ...(canProgramme.value ? [{ key: 'actions', label: 'Acciones', align: 'center' as const }] : []),
+    { key: 'result', label: 'Resultado', align: 'center' },
+    ...(canProgramme.value ? [{ key: 'actions', label: 'Acciones', align: 'center' as const, nowrap: true }] : []),
 ]);
 
-type Window = 'team' | 'risk' | 'test' | 'conflict' | 'limitation';
+type Window = 'team' | 'risk' | 'test' | 'paper' | 'conflict' | 'limitation';
 const open = ref<Window | null>(null);
 const risk = ref<AuditRisk | null>(null);
 const test = ref<AuditTest | null>(null);
 const team = ref<string[]>([]);
 const text = ref('');
+const files = ref<File[]>([]);
 
 /** What is missing before the programme can be approved. */
 const missing = computed(() => {
@@ -144,7 +152,7 @@ function openWindow(name: Window, value: AuditRisk | AuditTest | null = null) {
         return;
     }
     risk.value = name === 'risk' ? (value as AuditRisk | null) : null;
-    test.value = name === 'test' ? (value as AuditTest | null) : null;
+    test.value = name === 'test' || name === 'paper' ? (value as AuditTest | null) : null;
     team.value = props.audit.members.map(({ id }) => id);
     text.value = name === 'conflict' ? (ownDeclaration.value?.conflict ?? '') : (props.audit.scope_limitation ?? '');
     open.value = name;
@@ -161,7 +169,20 @@ async function remove(name: 'risk' | 'test', row: AuditRisk | AuditTest) {
     }
 }
 
-const openTest = (row: AuditTest) => !row.finished_at && openWindow('test', row);
+const openTest = (row: AuditTest) => (opensPapers.value ? openWindow('paper', row) : canProgramme.value && openWindow('test', row));
+const reviewState = (row: AuditTest) => (row.reviewed_at ? 'Revisado' : row.finished_at ? 'Por revisar' : row.review_note ? 'Devuelto' : '');
+
+const attach = async () => {
+    const answer = await send(audits.attach(number), { files: files.value });
+    files.value = answer ? [] : files.value;
+    finish(answer);
+};
+
+async function removeDocument(document: AuditDocument) {
+    if (!isUnsaved() && await messages.confirm(`¿Eliminar «${document.name}»?`)) {
+        finish(await send(audits.delete_document({ audit: number, document: document.id })));
+    }
+}
 
 async function signCommitment() {
     if (!isUnsaved() && await messages.confirm('¿Firmar la carta de compromiso?', 'El responsable de la unidad verá la auditoría y podrá firmar la suya. Si después cambian el objetivo, el alcance, los criterios o las fechas, se firman otra vez.')) {
@@ -251,17 +272,38 @@ async function annul() {
 
             <template #panel-programme>
                 <div v-if="canProgramme"><UiButton icon="add" label="Prueba" @click="openWindow('test')"></UiButton></div>
-                <UiTable :columns="TEST_COLUMNS" :rows="audit.tests" :openable="canProgramme" empty="El programa todavía no tiene pruebas." @open="openTest">
+                <UiTable :columns="TEST_COLUMNS" :rows="audit.tests" :openable="opensPapers || canProgramme" empty="El programa todavía no tiene pruebas." @open="openTest">
                     <template #cell-name="{ row }"><span :title="row.procedure">{{ row.name }}</span><span class="ui-secondary">{{ row.kind_label }}</span></template>
                     <template #cell-sample="{ row }"><span :title="row.sampling_reason">{{ row.sample || row.population }}</span><span class="ui-secondary">{{ row.sampling_label }}</span></template>
+                    <template #cell-result="{ row }"><UiBadge :tone="RESULT_BADGES[row.result as keyof typeof RESULT_BADGES]" :label="row.result_label"></UiBadge><span class="ui-secondary">{{ reviewState(row) }}</span></template>
                     <template #cell-actions="{ row }">
-                        <span @dblclick.stop><UiButton v-if="!row.finished_at" variant="danger-outline" size="sm" icon="trash" icon-only title="Eliminar" label="Eliminar" :disabled="busy" @click="remove('test', row)"></UiButton></span>
+                        <span class="inline-flex gap-1" @dblclick.stop>
+                            <UiButton v-if="opensPapers && !row.finished_at" size="sm" icon="list" icon-only title="Cambiar la prueba" label="Cambiar la prueba" @click="openWindow('test', row)"></UiButton>
+                            <UiButton v-if="row.result === 'pending' && !row.documents.length" variant="danger-outline" size="sm" icon="trash" icon-only title="Eliminar" label="Eliminar" :disabled="busy" @click="remove('test', row)"></UiButton>
+                        </span>
                     </template>
                 </UiTable>
+            </template>
+
+            <template #panel-requests>
+                <IaRequests :audit="number" :requests="audit.requests" :can-ask="canRate && (!!audit.commitment_signed_at || !isPlanning)" :today="options.today" @written="finish"></IaRequests>
+            </template>
+
+            <template #panel-documents>
+                <UiPanel title="Actas y otros documentos">
+                    <div class="flex flex-col gap-gap">
+                        <IaDocuments :documents="audit.documents" :url-for="(id) => audits.document({ audit: number, document: id }).url" :can-delete="canWork && isActive" empty="No hay documentos." @delete="removeDocument"></IaDocuments>
+                        <template v-if="canWork && isActive">
+                            <IaFilePicker v-model="files" :max-uploads="options.maxUploads"></IaFilePicker>
+                            <div v-if="files.length"><UiButton variant="primary" icon="upload" label="Agregar" :disabled="busy" @click="attach"></UiButton></div>
+                        </template>
+                    </div>
+                </UiPanel>
             </template>
         </UiTabs>
 
         <template #dialogs>
+            <IaPaperDialog v-if="open === 'paper' && test" :audit="number" :test="test" :options="options" :can-work="canWork && status === 'execution'" @written="finish" @close="open = null"></IaPaperDialog>
             <UiModal v-if="open === 'team'" :model-value="true" size="lg" title="Equipo auditor" @update:model-value="open = null">
                 <IaTeamPicker v-model="team" :auditors="candidates"></IaTeamPicker>
                 <template #footer><UiButton variant="primary" icon="check" label="Guardar" :disabled="busy" @click="saveTeam"></UiButton></template>

@@ -167,6 +167,32 @@ export interface AuditRisk {
     is_testable: boolean;
 }
 
+export interface AuditDocument {
+    id: string;
+    name: string;
+    size: number;
+    is_viewable: boolean;
+    uploaded_by: string;
+    uploaded_at: string | null;
+}
+
+export interface InformationRequest {
+    id: string;
+    number: number;
+    description: string;
+    due_on: string;
+    status: 'open' | 'answered' | 'returned' | 'accepted';
+    status_label: string;
+    is_pending: boolean;
+    is_late: boolean;
+    answer: string | null;
+    return_reason: string;
+    requested_by: string;
+    answered_by: string;
+    answered_at: string | null;
+    documents: AuditDocument[];
+}
+
 export interface AuditTest {
     id: string;
     number: number;
@@ -195,6 +221,7 @@ export interface AuditTest {
     reviewed_by: string;
     reviewed_at: string | null;
     review_note: string;
+    documents: AuditDocument[];
 }
 
 export interface AuditDetail extends AuditSummary {
@@ -208,6 +235,8 @@ export interface AuditDetail extends AuditSummary {
     members: TeamMember[];
     risks: AuditRisk[];
     tests: AuditTest[];
+    requests: InformationRequest[];
+    documents: AuditDocument[];
 }
 
 export interface ControlAttribute {
@@ -220,9 +249,14 @@ export interface AuditOptions {
     controlAttributes: ControlAttribute[];
     testKinds: Record<string, string>;
     samplings: Record<string, string>;
+    results: Record<string, string>;
+    maxUploads: number;
     today: string;
 }
 
 export const AUDIT_BADGES: Record<AuditStatus, UiTone> = {
     planning: 'warning', execution: 'warning', communication: 'warning', issued: 'success', closed: 'success', annulled: 'danger',
 };
+
+export const REQUEST_BADGES: Record<InformationRequest['status'], UiTone> = { open: 'warning', answered: 'warning', returned: 'danger', accepted: 'success' };
+export const RESULT_BADGES: Record<AuditTest['result'], UiTone> = { pending: 'neutral', satisfactory: 'success', exception: 'danger', not_applicable: 'neutral' };

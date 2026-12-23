@@ -4,6 +4,7 @@ namespace App\Office\Models\Mipg\InternalAudit;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
+use App\Office\Models\Mipg\InternalAudit\Concerns\HasDocuments;
 use App\Office\Models\OfficeUser;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -49,13 +50,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, AuditMember> $members
  * @property-read Collection<int, AuditRisk> $risks
  * @property-read Collection<int, AuditTest> $tests
+ * @property-read Collection<int, InformationRequest> $requests
  * @property-read OfficeUser|null $commitmentSigner
  * @property-read OfficeUser|null $representationSigner
  * @property-read OfficeUser|null $programmeApprover
  */
 class InternalAudit extends Model
 {
-    use AuditsChanges, HasUlids;
+    use AuditsChanges, HasDocuments, HasUlids;
 
     protected $guarded = ['id'];
 
@@ -102,6 +104,11 @@ class InternalAudit extends Model
     public function tests(): HasMany
     {
         return $this->hasMany(AuditTest::class)->orderBy('number');
+    }
+
+    public function requests(): HasMany
+    {
+        return $this->hasMany(InformationRequest::class)->orderBy('number');
     }
 
     public function commitmentSigner(): BelongsTo

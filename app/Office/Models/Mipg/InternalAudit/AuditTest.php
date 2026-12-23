@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\Mipg\InternalAudit\Sampling;
 use App\Office\Enums\Mipg\InternalAudit\TestKind;
 use App\Office\Enums\Mipg\InternalAudit\TestResult;
+use App\Office\Models\Mipg\InternalAudit\Concerns\HasDocuments;
 use App\Office\Models\OfficeUser;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -47,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AuditTest extends Model
 {
-    use AuditsChanges, HasUlids;
+    use AuditsChanges, HasDocuments, HasUlids;
 
     protected $table = 'internal_audit_tests';
 

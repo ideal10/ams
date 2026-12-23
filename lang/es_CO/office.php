@@ -52,6 +52,8 @@ return [
             'retention_schedule' => 'Tabla de retención documental',
             'audit_unit' => 'Unidad auditable',
             'internal_audit' => 'Auditoría interna',
+            'audit_document' => 'Documento de auditoría',
+            'information_request' => 'Solicitud de información',
             'audit_member' => 'Integrante del equipo auditor',
             'audit_risk' => 'Riesgo de una auditoría',
             'audit_test' => 'Prueba de una auditoría',

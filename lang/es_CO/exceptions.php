@@ -145,11 +145,21 @@ return [
                 'dates' => 'Una fecha final es anterior a la inicial.',
                 'same_delegate' => 'El delegado debe ser alguien distinto del responsable.',
                 'delegate_does_not_sign' => 'La carta la firma el responsable de la unidad, no su delegado.',
+                'own_undeclared' => 'Declare primero si tiene conflictos de interés en esta auditoría.',
                 'undescribed' => 'Falta el responsable de la unidad, el objetivo, el alcance o los criterios.',
                 'without_tests' => 'El programa de trabajo no tiene pruebas.',
                 'undeclared_conflicts' => 'Alguien del equipo no ha declarado si tiene conflictos de interés.',
                 'without_commitment' => 'Falta firmar la carta de compromiso.',
                 'without_representation' => 'El auditado no ha firmado la carta de representación. Si no lo hace, escriba la limitación al alcance.',
+            ],
+            'request' => [
+                'answered' => 'La solicitud ya se respondió.',
+                'not_answered' => 'La solicitud no tiene una respuesta por revisar.',
+                'past_day' => 'La fecha límite ya pasó.',
+                'empty' => 'Escriba una respuesta o agregue un archivo.',
+            ],
+            'document' => [
+                'kept' => 'El documento ya no se puede eliminar.',
             ],
             'risk' => [
                 'incomplete_design' => 'Califique el diseño del control: falta :attribute.',
@@ -157,6 +167,10 @@ return [
             ],
             'test' => [
                 'finished' => 'La prueba ya se hizo.',
+                'started' => 'La prueba ya tiene resultado o evidencia.',
+                'incomplete' => 'Falta el resultado, las fuentes, el detalle o la conclusión.',
+                'not_finished' => 'El papel de trabajo no se ha terminado.',
+                'own_review' => 'Lo revisa alguien distinto de quien lo terminó.',
                 'weak_control' => 'La eficacia operativa solo se prueba en un control con diseño de :threshold o más. Haga una prueba sustantiva.',
                 'unexplained_sample' => 'Diga la población, la muestra y por qué se escogió.',
                 'not_in_team' => 'El auditor asignado no es del equipo.',

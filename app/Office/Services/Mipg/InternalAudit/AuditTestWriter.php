@@ -5,6 +5,7 @@ namespace App\Office\Services\Mipg\InternalAudit;
 use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use App\Office\Enums\Mipg\InternalAudit\Sampling;
 use App\Office\Enums\Mipg\InternalAudit\TestKind;
+use App\Office\Enums\Mipg\InternalAudit\TestResult;
 use App\Office\Exceptions\Mipg\InternalAudit\InternalAuditException;
 use App\Office\Models\Mipg\InternalAudit\AuditTest;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
@@ -64,8 +65,8 @@ class AuditTestWriter
             $this->assertMayChange($audit);
             $test = $audit->tests()->lockForUpdate()->findOrFail($testId);
 
-            if ($test->finished_at !== null) {
-                throw new InternalAuditException('test.finished');
+            if ($test->result !== TestResult::Pending || $test->documents()->exists()) {
+                throw new InternalAuditException('test.started');
             }
 
             $test->delete();

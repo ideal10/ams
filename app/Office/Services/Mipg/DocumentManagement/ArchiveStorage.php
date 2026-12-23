@@ -44,6 +44,17 @@ class ArchiveStorage
      */
     public function store(ArchiveFile $file, UploadedFile $upload): StoredDocument
     {
+        return $this->put(self::ROOT.$file->id, $upload);
+    }
+
+    /**
+     * Stores a file in a folder of the private disk; the other modules of
+     * MIPG use it too.
+     *
+     * @throws DocumentManagementException
+     */
+    public function put(string $folder, UploadedFile $upload): StoredDocument
+    {
         $name = self::safeName($upload->getClientOriginalName());
         $extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
@@ -51,7 +62,7 @@ class ArchiveStorage
             throw new DocumentManagementException('document.format', ['name' => $name, 'formats' => implode(', ', self::EXTENSIONS)]);
         }
 
-        $path = $upload->isValid() ? $this->disk()->putFileAs(self::ROOT.$file->id, $upload, Str::random(32).'.'.$extension) : false;
+        $path = $upload->isValid() ? $this->disk()->putFileAs($folder, $upload, Str::random(32).'.'.$extension) : false;
 
         if (! is_string($path)) {
             throw new DocumentManagementException('document.not_stored', ['name' => $name]);
@@ -70,14 +81,19 @@ class ArchiveStorage
 
     public function download(ArchiveDocument $document, bool $asAttachment): StreamedResponse
     {
-        $isInline = ! $asAttachment && self::isViewable($document->mime_type);
+        return $this->serve(new StoredDocument($document->path, $document->original_name, $document->mime_type, $document->size, $document->sha256), $asAttachment);
+    }
+
+    public function serve(StoredDocument $document, bool $asAttachment): StreamedResponse
+    {
+        $isInline = ! $asAttachment && self::isViewable($document->mimeType);
         $headers = [
-            'Content-Type' => $isInline ? $document->mime_type : 'application/octet-stream',
+            'Content-Type' => $isInline ? $document->mimeType : 'application/octet-stream',
             'Content-Length' => (string) $document->size,
             'Content-Disposition' => HeaderUtils::makeDisposition(
                 $isInline ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
-                $document->original_name,
-                (string) preg_replace('/[^\x20-\x7E]|[%"\\\\]/u', '_', $document->original_name),
+                $document->name,
+                (string) preg_replace('/[^\x20-\x7E]|[%"\\\\]/u', '_', $document->name),
             ),
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-cache',
@@ -85,7 +101,7 @@ class ArchiveStorage
         ];
 
         // The PDF viewer of the browsers breaks inside a sandboxed document.
-        if (! ($isInline && $document->mime_type === 'application/pdf')) {
+        if (! ($isInline && $document->mimeType === 'application/pdf')) {
             $headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox";
         }
 

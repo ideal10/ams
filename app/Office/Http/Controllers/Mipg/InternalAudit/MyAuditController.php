@@ -4,13 +4,17 @@ namespace App\Office\Http\Controllers\Mipg\InternalAudit;
 
 use App\Http\Controllers\Controller;
 use App\Office\Services\Mipg\InternalAudit\AuditLetter;
+use App\Office\Services\Mipg\InternalAudit\InformationRequestWriter;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditAccess;
+use App\Office\Services\Mipg\InternalAudit\InternalAuditFiles;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditWriter;
 use App\Office\Services\Mipg\InternalAudit\MyAuditCatalog;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\PdfBuilder;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * MECI > Mis Auditorías: what the person signed in answers for. Anything else
@@ -33,6 +37,19 @@ class MyAuditController extends Controller
         $writer->signRepresentation($audits->find($audit));
 
         return response()->json(['message' => 'Carta de representación firmada.']);
+    }
+
+    public function answerRequest(Request $request, string $audit, string $information, MyAuditCatalog $audits, InformationRequestWriter $writer): JsonResponse
+    {
+        $data = $request->validate(['answer' => ['nullable', 'string', 'max:5000'], ...InternalAuditFiles::rules()], attributes: ['answer' => 'respuesta', 'files' => 'archivos']);
+        $writer->answer($audits->find($audit), $information, trim((string) ($data['answer'] ?? '')), $data['files'] ?? []);
+
+        return response()->json(['message' => 'Información entregada.']);
+    }
+
+    public function document(Request $request, string $audit, string $document, MyAuditCatalog $audits, InternalAuditFiles $files): StreamedResponse
+    {
+        return $files->serve($audits->document($audits->find($audit), $document), $request->boolean('download'));
     }
 
     public function letter(string $audit, string $letter, MyAuditCatalog $audits): PdfBuilder

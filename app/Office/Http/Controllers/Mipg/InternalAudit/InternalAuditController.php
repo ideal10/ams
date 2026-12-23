@@ -7,9 +7,11 @@ use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use App\Office\Enums\Mipg\InternalAudit\ControlAttribute;
 use App\Office\Enums\Mipg\InternalAudit\Sampling;
 use App\Office\Enums\Mipg\InternalAudit\TestKind;
+use App\Office\Enums\Mipg\InternalAudit\TestResult;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\Neighbors;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
+use App\Office\Services\Mipg\DocumentManagement\ArchiveStorage;
 use App\Office\Services\Mipg\InternalAudit\AuditLetter;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditAccess;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditCatalog;
@@ -63,7 +65,7 @@ class InternalAuditController extends Controller
             'canWork' => $access->worksOn($audit),
             'ownId' => $access->userId,
             'auditors' => $access->directs ? InternalAuditWriter::auditors() : [],
-            'options' => ['controlAttributes' => ControlAttribute::form(), 'testKinds' => TestKind::labels(), 'samplings' => Sampling::labels(), 'today' => ArchiveClock::today()],
+            'options' => ['controlAttributes' => ControlAttribute::form(), 'testKinds' => TestKind::labels(), 'samplings' => Sampling::labels(), 'results' => TestResult::labels(), 'maxUploads' => ArchiveStorage::maxUploads(), 'today' => ArchiveClock::today()],
         ]);
     }
 

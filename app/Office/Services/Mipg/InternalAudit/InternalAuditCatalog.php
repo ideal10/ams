@@ -9,6 +9,7 @@ use App\Office\Models\Mipg\InternalAudit\AuditMember;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanActivity;
 use App\Office\Models\Mipg\InternalAudit\AuditRisk;
 use App\Office\Models\Mipg\InternalAudit\AuditTest;
+use App\Office\Models\Mipg\InternalAudit\InformationRequest;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,7 +63,7 @@ class InternalAuditCatalog
      */
     public function detail(InternalAudit $audit): array
     {
-        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
+        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'tests.documents.uploader', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'documents.uploader', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
 
         return [
             ...self::summary($audit),
@@ -77,6 +78,8 @@ class InternalAuditCatalog
                 'is_testable' => $risk->control !== '' && $risk->design_rating >= $audit->control_threshold,
             ])->all(),
             'tests' => $audit->tests->map(self::test(...))->all(),
+            'requests' => $audit->requests->map(self::request(...))->all(),
+            'documents' => $audit->documents->map(InternalAuditFiles::row(...))->all(),
         ];
     }
 
@@ -127,6 +130,21 @@ class InternalAuditCatalog
             'kind' => $test->kind->value, 'kind_label' => $test->kind->label(), 'sampling' => $test->sampling->value, 'sampling_label' => $test->sampling->label(),
             'assignee' => $test->assignee->name, 'due_on' => $test->due_on?->toDateString(), 'result' => $test->result->value, 'result_label' => $test->result->label(),
             'finished_by' => $test->finisher->name ?? '', 'finished_at' => ArchiveClock::moment($test->finished_at), 'reviewed_by' => $test->reviewer->name ?? '', 'reviewed_at' => ArchiveClock::moment($test->reviewed_at),
+            'documents' => $test->documents->map(InternalAuditFiles::row(...))->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function request(InformationRequest $request): array
+    {
+        return [
+            ...$request->only(['id', 'number', 'description', 'answer', 'return_reason']),
+            'due_on' => $request->due_on->toDateString(), 'status' => $request->status->value, 'status_label' => $request->status->label(), 'is_pending' => $request->status->isPending(),
+            'is_late' => $request->status->isPending() && $request->due_on->toDateString() < ArchiveClock::today(),
+            'requested_by' => $request->requester->name, 'answered_by' => $request->answerer->name ?? '', 'answered_at' => ArchiveClock::moment($request->answered_at),
+            'documents' => $request->documents->map(InternalAuditFiles::row(...))->all(),
         ];
     }
 }

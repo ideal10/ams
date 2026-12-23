@@ -1,5 +1,6 @@
 <?php
 
+use App\Office\Http\Controllers\Mipg\InternalAudit\AuditExecutionController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditProgrammeController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
@@ -68,12 +69,27 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
             Route::put('/{audit}/tests/{test}', 'saveTest')->name('update_test');
             Route::delete('/{audit}/tests/{test}', 'deleteTest')->name('delete_test');
         });
+
+        Route::controller(AuditExecutionController::class)->group(function () {
+            Route::post('/{audit}/requests', 'saveRequest')->name('store_request');
+            Route::put('/{audit}/requests/{information}', 'saveRequest')->name('update_request');
+            Route::delete('/{audit}/requests/{information}', 'deleteRequest')->name('delete_request');
+            Route::post('/{audit}/requests/{information}/review', 'reviewRequest')->name('review_request');
+            Route::put('/{audit}/tests/{test}/paper', 'savePaper')->name('save_paper');
+            Route::post('/{audit}/tests/{test}/finish', 'finishPaper')->name('finish_paper');
+            Route::post('/{audit}/tests/{test}/review', 'reviewPaper')->name('review_paper');
+            Route::post('/{audit}/documents', 'attach')->name('attach');
+            Route::get('/{audit}/documents/{document}', 'document')->name('document');
+            Route::delete('/{audit}/documents/{document}', 'deleteDocument')->name('delete_document');
+        });
     });
 
     Route::controller(MyAuditController::class)->prefix('my_audits')->name('my_audits.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{audit}', 'show')->name('show');
         Route::post('/{audit}/sign_representation', 'signRepresentation')->name('sign_representation');
+        Route::post('/{audit}/requests/{information}/answer', 'answerRequest')->name('answer_request');
+        Route::get('/{audit}/documents/{document}', 'document')->name('document');
         Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
     });
 });
