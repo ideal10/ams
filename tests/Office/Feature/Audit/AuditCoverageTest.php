@@ -16,6 +16,8 @@ use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
+use App\Office\Models\DocumentManagement\ArchiveEliminationItem;
+use App\Office\Models\DocumentManagement\ArchiveEliminationObservation;
 use App\Office\Models\DocumentManagement\ArchiveFileGrant;
 use App\Office\Models\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
@@ -68,6 +70,8 @@ class AuditCoverageTest extends TestCase
         PropertyMutationEffect::class => 'Insert-only ledger of an apply; each subject change it records is audited on the subject itself.',
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
         ArchiveDocument::class => 'Document of a file, in the audit entry of the file.',
+        ArchiveEliminationItem::class => 'File of an elimination, in the audit entry of the elimination.',
+        ArchiveEliminationObservation::class => 'Observation to an elimination, in the audit entry of the elimination.',
         ArchiveFileGrant::class => 'Access to a file, in the audit entry of the file.',
         ArchiveTransferItem::class => 'File of a transfer, in the audit entry of the transfer.',
         RetentionSeries::class => 'Row of a retention schedule; its changes are part of the audit entry of the schedule.',

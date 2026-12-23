@@ -23,6 +23,9 @@ use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
+use App\Office\Models\DocumentManagement\ArchiveElimination;
+use App\Office\Models\DocumentManagement\ArchiveEliminationItem;
+use App\Office\Models\DocumentManagement\ArchiveEliminationObservation;
 use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\ArchiveFileGrant;
 use App\Office\Models\DocumentManagement\ArchiveLoan;
@@ -195,6 +198,9 @@ class AppServiceProvider extends ServiceProvider
             'agreement_installment' => AgreementInstallment::class,
             'agreement_payment' => AgreementPayment::class,
             'archive_document' => ArchiveDocument::class,
+            'archive_elimination' => ArchiveElimination::class,
+            'archive_elimination_item' => ArchiveEliminationItem::class,
+            'archive_elimination_observation' => ArchiveEliminationObservation::class,
             'archive_file' => ArchiveFile::class,
             'archive_file_grant' => ArchiveFileGrant::class,
             'archive_loan' => ArchiveLoan::class,

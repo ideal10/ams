@@ -2,10 +2,12 @@
 
 namespace App\Office\Services\DocumentManagement;
 
+use App\Office\Enums\DocumentManagement\ArchiveEliminationStatus;
 use App\Office\Enums\DocumentManagement\ArchiveLoanStatus;
 use App\Office\Enums\DocumentManagement\ArchiveTransferStatus;
 use App\Office\Exceptions\DocumentManagement\DocumentManagementException;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
+use App\Office\Models\DocumentManagement\ArchiveElimination;
 use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\ArchiveLoan;
 use App\Office\Models\DocumentManagement\ArchiveTransfer;
@@ -51,6 +53,19 @@ class ArchiveProcesses
 
         if ($transfer !== null) {
             throw new DocumentManagementException('process.moving', ['file' => $file->number, 'transfer' => $transfer->number]);
+        }
+    }
+
+    /**
+     * @throws DocumentManagementException
+     */
+    public function assertNotDisposing(ArchiveFile $file): void
+    {
+        $elimination = ArchiveElimination::query()->whereIn('status', ArchiveEliminationStatus::ACTIVE)
+            ->whereHas('items', fn (Builder $items): Builder => $items->where('archive_file_id', $file->id)->where('excluded_reason', ''))->first();
+
+        if ($elimination !== null) {
+            throw new DocumentManagementException('process.disposing', ['file' => $file->number, 'elimination' => $elimination->number]);
         }
     }
 

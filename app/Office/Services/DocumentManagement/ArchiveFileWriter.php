@@ -253,6 +253,7 @@ class ArchiveFileWriter
             }
 
             $this->processes->assertNotMoving($locked);
+            $this->processes->assertNotDisposing($locked);
             $locked->addAuditChanges(['reopening_reason' => ['old' => null, 'new' => $reason]]);
             $locked->fill([
                 'status' => ArchiveFileStatus::Open, 'closed_on' => null, 'management_years' => null, 'central_years' => null, 'disposition' => null,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Office\Http\Controllers\DocumentManagement\ArchiveEliminationController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveFileController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLoanController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLocationController;
@@ -95,5 +96,22 @@ Route::prefix('document_management')->name('document_management.')->group(functi
         Route::post('/{transfer}/annul', 'annul')->name('annul');
         Route::get('/{transfer}/record', 'record')->name('record');
         Route::get('/{transfer}/inventory', 'inventory')->name('inventory');
+    });
+
+    Route::controller(ArchiveEliminationController::class)->prefix('eliminations')->name('eliminations.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{elimination}', 'show')->name('show');
+        Route::post('/{elimination}/publish', 'publish')->name('publish');
+        Route::post('/{elimination}/observations', 'observe')->name('observe');
+        Route::post('/{elimination}/observations/{observation}/answer', 'answer')->name('answer');
+        Route::post('/{elimination}/exclude', 'exclude')->name('exclude');
+        Route::post('/{elimination}/approve', 'approve')->name('approve');
+        Route::post('/{elimination}/execute', 'execute')->name('execute');
+        Route::post('/{elimination}/purge', 'purge')->name('purge');
+        Route::post('/{elimination}/annul', 'annul')->name('annul');
+        Route::get('/{elimination}/record', 'record')->name('record');
+        Route::get('/{elimination}/inventory', 'inventory')->name('inventory');
     });
 });

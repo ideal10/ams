@@ -33,6 +33,7 @@ class ArchiveTransferWriter
 
             foreach ($files as $file) {
                 $this->processes->assertNotMoving($file);
+                $this->processes->assertNotDisposing($file);
                 $this->processes->assertNotLent($file);
                 $this->processes->assertIntact($file);
             }

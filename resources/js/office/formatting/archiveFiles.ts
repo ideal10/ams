@@ -1,10 +1,12 @@
 import type { UiTone } from '@ideal10/stylebook';
 import { counted, plain } from '@/office/formatting/archive';
-import type { FileStatus, SeriesOption, TransferStatus } from '@/office/types/documentManagement';
+import type { EliminationStatus, FileStatus, SeriesOption, TransferStatus } from '@/office/types/documentManagement';
 
 export const FILE_BADGES: Record<FileStatus, UiTone> = { open: 'success', closed: 'neutral', eliminated: 'danger' };
 
 export const TRANSFER_BADGES: Record<TransferStatus, UiTone> = { sent: 'warning', received: 'success', annulled: 'danger' };
+
+export const ELIMINATION_BADGES: Record<EliminationStatus, UiTone> = { proposed: 'warning', published: 'neutral', approved: 'neutral', executed: 'success', annulled: 'danger' };
 
 const DISPOSITIONS: Record<string, string> = { CT: 'conservación total', S: 'selección', E: 'eliminación' };
 

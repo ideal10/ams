@@ -4,6 +4,7 @@ namespace App\Office\Models\DocumentManagement;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\DocumentManagement\AccessLevel;
+use App\Office\Enums\DocumentManagement\ArchiveEliminationStatus;
 use App\Office\Enums\DocumentManagement\ArchiveFileStatus;
 use App\Office\Enums\DocumentManagement\ArchiveStage;
 use App\Office\Enums\DocumentManagement\ArchiveSupport;
@@ -125,6 +126,11 @@ class ArchiveFile extends Model
         return $this->hasMany(ArchiveTransferItem::class);
     }
 
+    public function eliminationItems(): HasMany
+    {
+        return $this->hasMany(ArchiveEliminationItem::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(OfficeUser::class, 'created_by');
@@ -172,6 +178,8 @@ class ArchiveFile extends Model
     #[Scope]
     protected function idle(Builder $query): void
     {
-        $query->whereDoesntHave('transferItems.transfer', fn (Builder $transfer): Builder => $transfer->where('status', ArchiveTransferStatus::Sent));
+        $query->whereDoesntHave('transferItems.transfer', fn (Builder $transfer): Builder => $transfer->where('status', ArchiveTransferStatus::Sent))
+            ->whereDoesntHave('eliminationItems', fn (Builder $items): Builder => $items->where('excluded_reason', '')
+                ->whereHas('elimination', fn (Builder $elimination): Builder => $elimination->whereIn('status', ArchiveEliminationStatus::ACTIVE)));
     }
 }

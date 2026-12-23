@@ -269,3 +269,44 @@ export interface ArchiveTransferDetail extends ArchiveTransfer {
     /** How many of its files the person may not see. */
     hidden: number;
 }
+
+export type EliminationStatus = 'proposed' | 'published' | 'approved' | 'executed' | 'annulled';
+
+export interface ArchiveElimination {
+    id: string;
+    number: string;
+    reason: string;
+    status: EliminationStatus;
+    status_label: string;
+    published_from: string | null;
+    published_until: string | null;
+    published_at_place: string;
+    record_number: string;
+    record_date: string | null;
+    method: string;
+    annulment_reason: string;
+    /** Without the excluded ones. */
+    files_count: number;
+    proposed_by: string;
+    proposed_at: string;
+    finished_by: string;
+    finished_at: string;
+}
+
+export interface EliminationObservation {
+    id: string;
+    date: string;
+    person: string;
+    text: string;
+    /** '' until it is answered. */
+    answer: string;
+}
+
+export interface ArchiveEliminationDetail extends ArchiveElimination {
+    files: (ArchiveFileRow & { excluded_reason: string })[];
+    /** How many of its files the person may not see. */
+    hidden: number;
+    observations: EliminationObservation[];
+    /** Electronic documents that could not be deleted from the server. */
+    pending_deletion: number;
+}

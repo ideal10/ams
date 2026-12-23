@@ -6,6 +6,8 @@ use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\RetentionSchedule;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\DocumentManagement\ArchiveAccess;
+use App\Office\Services\DocumentManagement\ArchiveEliminationCatalog;
+use App\Office\Services\DocumentManagement\ArchiveEliminationWriter;
 use App\Office\Services\DocumentManagement\ArchiveFileCatalog;
 use App\Office\Services\DocumentManagement\ArchiveFileWriter;
 use App\Office\Services\DocumentManagement\ArchiveLoanCatalog;
@@ -106,6 +108,16 @@ trait BuildsArchive
     protected function transferWriterOf(OfficeUser $user): ArchiveTransferWriter
     {
         return app()->make(ArchiveTransferWriter::class, ['access' => ArchiveAccess::of($user), 'catalog' => $this->transfersOf($user)]);
+    }
+
+    protected function eliminationsOf(OfficeUser $user): ArchiveEliminationCatalog
+    {
+        return new ArchiveEliminationCatalog($this->catalogOf($user));
+    }
+
+    protected function eliminationWriterOf(OfficeUser $user): ArchiveEliminationWriter
+    {
+        return app()->make(ArchiveEliminationWriter::class, ['access' => ArchiveAccess::of($user), 'catalog' => $this->eliminationsOf($user)]);
     }
 
     /**
