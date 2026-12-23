@@ -6,8 +6,10 @@ use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use App\Office\Enums\Mipg\InternalAudit\FindingStatus;
 use App\Office\Models\Mipg\InternalAudit\AuditDocument;
 use App\Office\Models\Mipg\InternalAudit\AuditFinding;
+use App\Office\Models\Mipg\InternalAudit\AuditReport;
 use App\Office\Models\Mipg\InternalAudit\InformationRequest;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
+use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -49,12 +51,13 @@ class MyAuditCatalog
      */
     public function detail(InternalAudit $audit): array
     {
-        $audit->load(['members.user', 'commitmentSigner', 'representationSigner', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'findings.responder', 'findings.decider', 'findings.documents.uploader']);
+        $audit->load(['members.user', 'commitmentSigner', 'representationSigner', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'findings.responder', 'findings.decider', 'findings.documents.uploader', 'reports']);
 
         $isOpen = self::isOpen($audit);
 
         return [
-            ...InternalAuditCatalog::summary($audit), 'pending' => $this->pending($audit), 'can_sign' => $isOpen && $audit->representation_signed_at === null && $this->access->isAny($audit->auditee_identification),
+            ...InternalAuditCatalog::summary($audit), 'pending' => $this->pending($audit), 'reports' => $audit->reports->whereNotNull('issued_at')->map(fn (AuditReport $report): array => ['version' => $report->version, 'issued_at' => ArchiveClock::moment($report->issued_at), 'correction_reason' => $report->correction_reason])->values()->all(),
+            'can_sign' => $isOpen && $audit->representation_signed_at === null && $this->access->isAny($audit->auditee_identification),
             'requests' => $audit->requests->map(InternalAuditCatalog::request(...))->all(), 'can_answer' => $isOpen,
             'findings' => $audit->findings->where('status', '!=', FindingStatus::Draft)->map(self::finding(...))->values()->all(), 'can_respond' => $audit->status === AuditStatus::Communication, 'needs_plan' => self::needsPlan($audit),
         ];

@@ -154,6 +154,15 @@ return [
                 'without_commitment' => 'Falta firmar la carta de compromiso.',
                 'without_representation' => 'El auditado no ha firmado la carta de representación. Si no lo hace, escriba la limitación al alcance.',
             ],
+            'report' => [
+                'issued' => 'El informe ya se emitió. Para cambiarlo, corríjalo: se crea otra versión.',
+                'nothing_to_issue' => 'No hay un informe por emitir.',
+                'already_correcting' => 'Ya hay una versión por emitir.',
+                'undecided_findings' => 'Hay hallazgos sin comunicar o sin decidir.',
+                'incomplete' => 'Falta el resultado, la conclusión o los destinatarios.',
+                'without_summary' => 'Falta el resumen de los hallazgos: :numbers.',
+                'without_plan' => 'La unidad no ha enviado su plan de mejoramiento. Si no lo hace, escriba por qué se emite sin él.',
+            ],
             'improvement' => [
                 'already_open' => 'La auditoría ya tiene plan de mejoramiento.',
                 'findings_undecided' => 'El plan se formula cuando Control Interno decide todos los hallazgos y confirma alguno.',

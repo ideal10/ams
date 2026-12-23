@@ -10,6 +10,7 @@ import IaPaperDialog from '@/office/components/internal-audit/IaPaperDialog.vue'
 import IaPersonField from '@/office/components/internal-audit/IaPersonField.vue';
 import IaRecordHeader from '@/office/components/internal-audit/IaRecordHeader.vue';
 import IaRecordStepper from '@/office/components/internal-audit/IaRecordStepper.vue';
+import IaReport from '@/office/components/internal-audit/IaReport.vue';
 import IaRequests from '@/office/components/internal-audit/IaRequests.vue';
 import IaRiskDialog from '@/office/components/internal-audit/IaRiskDialog.vue';
 import IaTeamPicker from '@/office/components/internal-audit/IaTeamPicker.vue';
@@ -27,9 +28,9 @@ import { AUDIT_BADGES, RESULT_BADGES, type AuditDetail, type AuditDocument, type
 /** An audit and what its step allows. */
 const props = defineProps<{ audit: AuditDetail; neighbors: Neighbors; canWork: boolean; ownId: string; auditors: Auditor[]; options: AuditOptions }>();
 
-type Tab = 'planning' | 'risks' | 'programme' | 'requests' | 'findings' | 'documents';
+type Tab = 'planning' | 'risks' | 'programme' | 'requests' | 'findings' | 'report' | 'documents';
 
-const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa y papeles', requests: 'Solicitudes', findings: 'Hallazgos', documents: 'Documentos' };
+const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa y papeles', requests: 'Solicitudes', findings: 'Hallazgos', report: 'Informe', documents: 'Documentos' };
 
 const { can } = usePermissions();
 const messages = useMessages();
@@ -50,7 +51,7 @@ const ownDeclaration = computed(() => props.audit.members.find(({ id }) => id ==
 
 const tabs = computed(() => Object.entries(TABS).map(([key, label]) => ({ key, label, ...(key in counts.value ? { count: counts.value[key as Tab] } : {}) })));
 
-const tab = ref<Tab>(isPlanning.value ? 'planning' : status.value === 'execution' ? 'programme' : 'findings');
+const tab = ref<Tab>(isPlanning.value ? 'planning' : status.value === 'execution' ? 'programme' : status.value === 'communication' ? 'findings' : 'report');
 
 const draft = () => ({
     title: props.audit.title, auditee: props.audit.auditee_identification, delegate: props.audit.delegate_identification, objective: props.audit.objective ?? '', scope: props.audit.scope ?? '',
@@ -106,6 +107,8 @@ const TEST_COLUMNS = computed<UiColumn[]>(() => [
     ...(canProgramme.value ? [{ key: 'actions', label: 'Acciones', align: 'center' as const, nowrap: true }] : []),
 ]);
 
+const report = ref<InstanceType<typeof IaReport> | null>(null);
+
 type Window = 'team' | 'risk' | 'test' | 'paper' | 'conflict' | 'limitation';
 const open = ref<Window | null>(null);
 const risk = ref<AuditRisk | null>(null);
@@ -133,9 +136,11 @@ const candidates = computed(() => [...props.auditors, ...props.audit.members.fil
 function isUnsaved(): boolean {
     if (hasChanges.value) {
         messages.alert('Guarde primero los cambios de la planeación.');
+    } else if (report.value?.hasChanges) {
+        messages.alert('Guarde primero los cambios del informe.');
     }
 
-    return hasChanges.value;
+    return hasChanges.value || !!report.value?.hasChanges;
 }
 
 async function finish(answer: Written | null) {
@@ -294,6 +299,11 @@ async function annul() {
 
             <template #panel-findings>
                 <IaFindings :audit="audit" :can-work="canWork" :directs="directs" :today="options.today" @written="finish"></IaFindings>
+            </template>
+
+            <!-- Kept in the page, not removed: what is being written stays when another tab is read. -->
+            <template #panel-report>
+                <IaReport ref="report" :audit="audit" :can-work="canWork" :directs="directs" :results="options.reportResults" @written="finish"></IaReport>
             </template>
 
             <template #panel-documents>

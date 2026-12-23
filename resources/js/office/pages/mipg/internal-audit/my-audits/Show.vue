@@ -15,7 +15,7 @@ import { show as showPlan } from '@/routes/office/mipg/internal_audit/my_plans';
 import { AUDIT_BADGES, CRITICALITY_BADGES, FINDING_BADGES, REQUEST_BADGES, type AuditFinding, type AuditSummary, type InformationRequest } from '@/office/types/internalAudit';
 
 /** An audit as who is audited sees it. */
-const props = defineProps<{ audit: AuditSummary & { pending: string[]; can_sign: boolean; can_answer: boolean; requests: InformationRequest[]; findings: AuditFinding[]; can_respond: boolean; needs_plan: boolean } }>();
+const props = defineProps<{ audit: AuditSummary & { pending: string[]; can_sign: boolean; can_answer: boolean; requests: InformationRequest[]; findings: AuditFinding[]; can_respond: boolean; needs_plan: boolean; reports: { version: number; issued_at: string; correction_reason: string }[] } }>();
 
 const messages = useMessages();
 const { busy, send } = useArchiveRequest();
@@ -36,6 +36,12 @@ const audited = computed(() => [
     { label: 'Carta de representación', value: props.audit.representation_signed_at ? `${props.audit.representation_signed_by} · ${props.audit.representation_signed_at}` : 'Sin firmar' },
 ]);
 
+const REPORT_COLUMNS: UiColumn[] = [
+    { key: 'version', label: 'Versión', align: 'center', width: '6rem' },
+    { key: 'issued_at', label: 'Emitido', align: 'center', nowrap: true },
+    { key: 'correction_reason', label: 'Corrige' },
+    { key: 'print', label: 'Imprimir', align: 'center', nowrap: true },
+];
 const FINDING_COLUMNS: UiColumn[] = [
     { key: 'number', label: 'N°', align: 'center', width: '4rem' },
     { key: 'title', label: 'Hallazgo' },
@@ -125,6 +131,14 @@ const saveAnswer = async () => finish(await send(mine.answer_request({ audit: nu
             <UiButton v-if="audit.needs_plan" variant="primary" icon="list" label="Formular plan de mejoramiento" :disabled="busy" @click="openPlan"></UiButton>
             <UiButton v-if="audit.improvement_plan" icon="list" :label="`Plan ${audit.improvement_plan}`" :href="showPlan(audit.improvement_plan).url"></UiButton>
         </IaRecordHeader>
+        <UiPanel v-if="audit.reports.length" title="Informes" flush>
+            <UiTable :columns="REPORT_COLUMNS" :rows="audit.reports" row-key="version" bare>
+                <template #cell-print="{ row }">
+                    <UiButton as="a" size="sm" icon="print" label="Ejecutivo" target="_blank" :href="mine.report({ audit: number, version: row.version, kind: 'executive' }).url"></UiButton>
+                    <UiButton as="a" size="sm" icon="print" label="Detallado" target="_blank" :href="mine.report({ audit: number, version: row.version, kind: 'detailed' }).url"></UiButton>
+                </template>
+            </UiTable>
+        </UiPanel>
         <UiPanel v-if="audit.findings.length" title="Hallazgos" flush>
             <template v-if="audit.answers_until" #actions><span class="text-muted">Reunión preliminar {{ shortDate(audit.preliminary_on) }} · plazo para responder {{ shortDate(audit.answers_until) }}</span></template>
             <UiTable :columns="FINDING_COLUMNS" :rows="audit.findings" openable bare @open="openFinding">

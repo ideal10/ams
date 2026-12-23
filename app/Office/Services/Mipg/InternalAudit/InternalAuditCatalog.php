@@ -64,7 +64,7 @@ class InternalAuditCatalog
      */
     public function detail(InternalAudit $audit): array
     {
-        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'tests.documents.uploader', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'documents.uploader', 'findings.test', 'findings.responder', 'findings.decider', 'findings.documents.uploader', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
+        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'tests.documents.uploader', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'documents.uploader', 'findings.test', 'findings.responder', 'findings.decider', 'findings.documents.uploader', 'reports.issuer', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
 
         return [
             ...self::summary($audit),
@@ -81,6 +81,7 @@ class InternalAuditCatalog
             'tests' => $audit->tests->map(self::test(...))->all(),
             'requests' => $audit->requests->map(self::request(...))->all(),
             'findings' => $audit->findings->map(self::finding(...))->all(),
+            'reports' => $audit->reports->map(AuditReportContent::row(...))->all(),
             'documents' => $audit->documents->map(InternalAuditFiles::row(...))->all(),
         ];
     }

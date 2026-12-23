@@ -45,6 +45,7 @@ use App\Office\Models\Mipg\InternalAudit\AuditMember;
 use App\Office\Models\Mipg\InternalAudit\AuditPlan;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanActivity;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanRating;
+use App\Office\Models\Mipg\InternalAudit\AuditReport;
 use App\Office\Models\Mipg\InternalAudit\AuditRisk;
 use App\Office\Models\Mipg\InternalAudit\AuditTest;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
@@ -234,6 +235,7 @@ class AppServiceProvider extends ServiceProvider
             'audit_plan' => AuditPlan::class,
             'audit_plan_activity' => AuditPlanActivity::class,
             'audit_plan_rating' => AuditPlanRating::class,
+            'audit_report' => AuditReport::class,
             'audit_risk' => AuditRisk::class,
             'audit_test' => AuditTest::class,
             'audit_unit' => AuditUnit::class,

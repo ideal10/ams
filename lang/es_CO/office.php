@@ -59,6 +59,7 @@ return [
             'improvement_action' => 'Acción de mejoramiento',
             'action_progress' => 'Avance de una acción de mejoramiento',
             'audit_member' => 'Integrante del equipo auditor',
+            'audit_report' => 'Informe de auditoría',
             'audit_risk' => 'Riesgo de una auditoría',
             'audit_test' => 'Prueba de una auditoría',
             'audit_plan' => 'Plan anual de auditoría',

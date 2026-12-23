@@ -270,7 +270,25 @@ export interface AuditDetail extends AuditSummary {
     tests: AuditTest[];
     requests: InformationRequest[];
     findings: AuditFinding[];
+    reports: AuditReport[];
     documents: AuditDocument[];
+}
+
+export interface AuditReport {
+    id: string;
+    version: number;
+    strengths: string | null;
+    result: string;
+    conclusion: string | null;
+    benefit: string | null;
+    /** Finding id => its summary, for the executive report. */
+    summaries: Record<string, string>;
+    without_plan_reason: string;
+    recipients: string;
+    correction_reason: string;
+    issued_by: string;
+    /** Null while it is a draft. */
+    issued_at: string | null;
 }
 
 export interface ControlAttribute {
@@ -284,6 +302,7 @@ export interface AuditOptions {
     testKinds: Record<string, string>;
     samplings: Record<string, string>;
     results: Record<string, string>;
+    reportResults: Record<string, string>;
     maxUploads: number;
     today: string;
 }

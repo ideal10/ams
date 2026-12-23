@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Mipg\InternalAudit;
 
 use App\Http\Controllers\Controller;
 use App\Office\Services\Mipg\InternalAudit\AuditLetter;
+use App\Office\Services\Mipg\InternalAudit\AuditReportContent;
 use App\Office\Services\Mipg\InternalAudit\FindingWriter;
 use App\Office\Services\Mipg\InternalAudit\ImprovementPlanCatalog;
 use App\Office\Services\Mipg\InternalAudit\ImprovementPlanWriter;
@@ -69,6 +70,12 @@ class MyAuditController extends Controller
     public function document(Request $request, string $audit, string $document, MyAuditCatalog $audits, InternalAuditFiles $files): StreamedResponse
     {
         return $files->serve($audits->document($audits->find($audit), $document), $request->boolean('download'));
+    }
+
+    /** A report already issued. */
+    public function report(string $audit, int $version, string $kind, MyAuditCatalog $audits): PdfBuilder
+    {
+        return AuditReportContent::pdf($audits->find($audit)->reports()->whereNotNull('issued_at')->where('version', $version)->firstOrFail(), $kind === 'detailed');
     }
 
     public function letter(string $audit, string $letter, MyAuditCatalog $audits): PdfBuilder

@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Mipg\InternalAudit;
 use App\Http\Controllers\Controller;
 use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use App\Office\Enums\Mipg\InternalAudit\ControlAttribute;
+use App\Office\Enums\Mipg\InternalAudit\ReportResult;
 use App\Office\Enums\Mipg\InternalAudit\Sampling;
 use App\Office\Enums\Mipg\InternalAudit\TestKind;
 use App\Office\Enums\Mipg\InternalAudit\TestResult;
@@ -65,7 +66,7 @@ class InternalAuditController extends Controller
             'canWork' => $access->worksOn($audit),
             'ownId' => $access->userId,
             'auditors' => $access->directs ? InternalAuditWriter::auditors() : [],
-            'options' => ['controlAttributes' => ControlAttribute::form(), 'testKinds' => TestKind::labels(), 'samplings' => Sampling::labels(), 'results' => TestResult::labels(), 'maxUploads' => ArchiveStorage::maxUploads(), 'today' => ArchiveClock::today()],
+            'options' => ['controlAttributes' => ControlAttribute::form(), 'testKinds' => TestKind::labels(), 'samplings' => Sampling::labels(), 'results' => TestResult::labels(), 'reportResults' => ReportResult::labels(), 'maxUploads' => ArchiveStorage::maxUploads(), 'today' => ArchiveClock::today()],
         ]);
     }
 

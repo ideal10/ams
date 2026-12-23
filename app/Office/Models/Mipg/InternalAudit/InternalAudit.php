@@ -56,6 +56,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, InformationRequest> $requests
  * @property-read Collection<int, AuditFinding> $findings
  * @property-read ImprovementPlan|null $improvementPlan
+ * @property-read Collection<int, AuditReport> $reports
  * @property-read OfficeUser|null $commitmentSigner
  * @property-read OfficeUser|null $representationSigner
  * @property-read OfficeUser|null $programmeApprover
@@ -124,6 +125,11 @@ class InternalAudit extends Model
     public function improvementPlan(): HasOne
     {
         return $this->hasOne(ImprovementPlan::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(AuditReport::class)->orderBy('version');
     }
 
     public function commitmentSigner(): BelongsTo

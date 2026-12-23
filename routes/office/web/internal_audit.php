@@ -4,6 +4,7 @@ use App\Office\Http\Controllers\Mipg\InternalAudit\AuditExecutionController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditFindingController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditProgrammeController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\AuditReportController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\ImprovementPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\InternalAuditController;
@@ -92,6 +93,13 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
             Route::post('/{audit}/findings/{finding}/decide', 'decide')->name('decide_finding');
             Route::post('/{audit}/communicate', 'communicate')->name('communicate');
         });
+
+        Route::controller(AuditReportController::class)->group(function () {
+            Route::put('/{audit}/report', 'save')->name('save_report');
+            Route::post('/{audit}/report/issue', 'issue')->name('issue_report');
+            Route::post('/{audit}/report/correct', 'correct')->name('correct_report');
+            Route::get('/{audit}/report/{version}/{kind}', 'pdf')->whereNumber('version')->whereIn('kind', ['executive', 'detailed'])->name('report');
+        });
     });
 
     Route::controller(ImprovementPlanController::class)->group(function () {
@@ -133,6 +141,7 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
         Route::post('/{audit}/requests/{information}/answer', 'answerRequest')->name('answer_request');
         Route::post('/{audit}/findings/{finding}/respond', 'respond')->name('respond_finding');
         Route::post('/{audit}/plan', 'openPlan')->name('open_plan');
+        Route::get('/{audit}/report/{version}/{kind}', 'report')->whereNumber('version')->whereIn('kind', ['executive', 'detailed'])->name('report');
         Route::get('/{audit}/documents/{document}', 'document')->name('document');
         Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
     });
