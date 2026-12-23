@@ -3,6 +3,7 @@
 use App\Office\Http\Controllers\DocumentManagement\ArchiveFileController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLocationController;
 use App\Office\Http\Controllers\DocumentManagement\CentralArchiveController;
+use App\Office\Http\Controllers\DocumentManagement\DocumentInventoryController;
 use App\Office\Http\Controllers\DocumentManagement\RetentionScheduleController;
 use App\Office\Http\Controllers\ModuleIndexController;
 use Illuminate\Support\Facades\Route;
@@ -62,5 +63,11 @@ Route::prefix('document_management')->name('document_management.')->group(functi
         Route::get('/', 'index')->name('index');
         Route::get('/{location}/files', 'files')->name('files');
         Route::get('/{location}/label', 'label')->name('label');
+    });
+
+    Route::controller(DocumentInventoryController::class)->prefix('inventory')->name('inventory.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/pdf', 'pdf')->name('pdf');
+        Route::get('/excel', 'excel')->name('excel');
     });
 });

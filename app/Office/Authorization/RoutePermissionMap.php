@@ -177,6 +177,7 @@ class RoutePermissionMap
             self::resource($d.'archive_files', Permission::ArchiveFilesView, Permission::ArchiveFilesManage, ['index', 'show', 'parties', 'document', 'control_sheet', 'document_index', 'label'], ['update', 'withdraw', 'closing_options', 'close', 'reopen', 'locate', 'grant', 'revoke', 'employees']),
             self::resource($d.'archive_files', null, Permission::ArchiveFilesCreate, [], ['create', 'store', 'add_documents']),
             self::group($d.'central_archive.', [Permission::CentralArchiveView], ['index', 'files', 'label']),
+            self::group($d.'inventory.', [Permission::DocumentInventoryView], ['index', 'pdf', 'excel']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 
