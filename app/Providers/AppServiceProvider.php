@@ -53,6 +53,8 @@ use App\Office\Models\Mipg\InternalAudit\ImprovementAction;
 use App\Office\Models\Mipg\InternalAudit\ImprovementPlan;
 use App\Office\Models\Mipg\InternalAudit\InformationRequest;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
+use App\Office\Models\Mipg\InternalAudit\LegalReport;
+use App\Office\Models\Mipg\InternalAudit\LegalReportKind;
 use App\Office\Models\Mipg\Processes\QualityProcess;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Parties\Party;
@@ -227,6 +229,8 @@ class AppServiceProvider extends ServiceProvider
             'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
             'action_progress' => ActionProgress::class,
+            'legal_report' => LegalReport::class,
+            'legal_report_kind' => LegalReportKind::class,
             'improvement_action' => ImprovementAction::class,
             'improvement_plan' => ImprovementPlan::class,
             'audit_document' => AuditDocument::class,

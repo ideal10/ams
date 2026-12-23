@@ -163,6 +163,14 @@ return [
                 'without_summary' => 'Falta el resumen de los hallazgos: :numbers.',
                 'without_plan' => 'La unidad no ha enviado su plan de mejoramiento. Si no lo hace, escriba por qué se emite sin él.',
             ],
+            'legal_report' => [
+                'repeated' => 'El calendario ya tiene ese informe para el mismo periodo.',
+                'delivered' => 'El informe ya se presentó.',
+                'not_delivered' => 'El informe no se ha presentado.',
+                'not_applicable' => 'El informe está marcado como que no aplica.',
+                'without_address' => 'Este informe se publica: escriba la dirección donde quedó.',
+                'without_evidence' => 'Agregue el archivo o la dirección donde quedó.',
+            ],
             'improvement' => [
                 'already_open' => 'La auditoría ya tiene plan de mejoramiento.',
                 'findings_undecided' => 'El plan se formula cuando Control Interno decide todos los hallazgos y confirma alguno.',

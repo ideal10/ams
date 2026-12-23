@@ -319,6 +319,43 @@ export const CRITICALITY_BADGES: Record<AuditFinding['criticality'], UiTone> = {
 /** The parts of a finding, in the order the guide writes them. */
 export const FINDING_PARTS = { criterion: 'Criterio', condition: 'Condición', cause: 'Causa', effect: 'Efecto', recommendation: 'Recomendación' } as const;
 
+export interface LegalReport {
+    id: string;
+    name: string;
+    legal_basis: string;
+    addressee: string;
+    is_published: boolean;
+    kind_notes: string;
+    period: string;
+    due_on: string | null;
+    done_on: string | null;
+    url: string;
+    notes: string;
+    not_applicable_reason: string;
+    state: 'overdue' | 'soon' | 'pending' | 'undated' | 'delivered' | 'late' | 'not_applicable';
+    state_label: string;
+    delivered_by: string;
+    documents: AuditDocument[];
+}
+
+export interface LegalReportKind {
+    number: number;
+    name: string;
+    legal_basis: string;
+    addressee: string;
+    frequency: 'annual' | 'semiannual' | 'quarterly' | 'occasional';
+    frequency_label: string;
+    /** One for each period: MM-DD, MM-V3 for the third Friday, or empty. */
+    due_days: string[];
+    is_published: boolean;
+    notes: string;
+    is_active: boolean;
+}
+
+export const LEGAL_BADGES: Record<LegalReport['state'], UiTone> = {
+    overdue: 'danger', soon: 'warning', pending: 'neutral', undated: 'warning', delivered: 'success', late: 'success', not_applicable: 'neutral',
+};
+
 export interface ImprovementPlanRow {
     id: string;
     number: string;

@@ -55,6 +55,8 @@ return [
             'audit_document' => 'Documento de auditoría',
             'information_request' => 'Solicitud de información',
             'audit_finding' => 'Hallazgo de auditoría',
+            'legal_report' => 'Informe de ley',
+            'legal_report_kind' => 'Tipo de informe de ley',
             'improvement_plan' => 'Plan de mejoramiento',
             'improvement_action' => 'Acción de mejoramiento',
             'action_progress' => 'Avance de una acción de mejoramiento',

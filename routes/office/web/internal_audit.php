@@ -8,6 +8,7 @@ use App\Office\Http\Controllers\Mipg\InternalAudit\AuditReportController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\ImprovementPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\InternalAuditController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\LegalReportController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\MyAuditController;
 use App\Office\Http\Controllers\Mipg\Processes\ProcessController;
 use Illuminate\Support\Facades\Route;
@@ -133,6 +134,20 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
     });
 
     Route::get('/my_employees', [ProcessController::class, 'employees'])->name('my_plans.employees');
+
+    Route::controller(LegalReportController::class)->prefix('legal_reports')->name('legal_reports.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/excel', 'excel')->name('excel');
+        Route::post('/plan', 'plan')->name('plan');
+        Route::post('/kinds', 'storeKind')->name('store_kind');
+        Route::put('/kinds/{kind}', 'updateKind')->name('update_kind');
+        Route::post('/', 'store')->name('store');
+        Route::put('/{report}', 'update')->name('update');
+        Route::delete('/{report}', 'destroy')->name('destroy');
+        Route::post('/{report}/deliver', 'deliver')->name('deliver');
+        Route::post('/{report}/reopen', 'reopen')->name('reopen');
+        Route::get('/{report}/documents/{document}', 'document')->name('document');
+    });
 
     Route::controller(MyAuditController::class)->prefix('my_audits')->name('my_audits.')->group(function () {
         Route::get('/', 'index')->name('index');

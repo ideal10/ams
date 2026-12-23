@@ -196,6 +196,8 @@ class RoutePermissionMap
             self::group($i.'my_audits.', [Permission::InternalAuditRespond], ['index', 'show', 'sign_representation', 'answer_request', 'respond_finding', 'open_plan', 'report', 'document', 'letter']),
             self::resource($i.'improvement_plans', Permission::InternalAuditView, Permission::InternalAuditAudit, ['index', 'show', 'pdf', 'excel', 'document'], ['store', 'update', 'store_action', 'update_action', 'delete_action', 'submit', 'opinion', 'verify', 'return_action', 'report', 'request_change']),
             self::resource($i.'improvement_plans', null, Permission::InternalAuditDirect, [], ['send_back', 'approve', 'decide_change']),
+            self::resource($i.'legal_reports', Permission::InternalAuditView, Permission::InternalAuditAudit, ['index', 'excel', 'document'], ['deliver']),
+            self::resource($i.'legal_reports', null, Permission::InternalAuditDirect, [], ['plan', 'store_kind', 'update_kind', 'store', 'update', 'destroy', 'reopen']),
             self::group($i.'my_plans.', [Permission::InternalAuditRespond], ['show', 'pdf', 'document', 'employees', 'store_action', 'update_action', 'delete_action', 'submit', 'report', 'request_change']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
