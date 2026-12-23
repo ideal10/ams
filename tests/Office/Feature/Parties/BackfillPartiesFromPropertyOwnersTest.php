@@ -35,7 +35,7 @@ class BackfillPartiesFromPropertyOwnersTest extends TenantTestCase
         $new = $this->owner(2024, 'PEREZ GOMEZ JUAN CARLOS', 'cc', '1006');
         $company = $this->owner(2024, 'ACME S.A.S.', 'nit', '900.123.456-7');
 
-        $this->backfill()->expectsOutputToContain('3 owner(s) linked, 2 part(ies) created, 0 owner(s) flagged')->assertExitCode(0);
+        $this->backfill('3 owner(s) linked, 2 part(ies) created, 0 owner(s) flagged');
 
         $party = Party::where('identification_number', '1006')->sole();
         $this->assertSame(['PEREZ GOMEZ JUAN CARLOS', IdType::CC, PersonType::Natural], [$party->name, $party->identification_type, $party->person_type]);
@@ -59,7 +59,7 @@ class BackfillPartiesFromPropertyOwnersTest extends TenantTestCase
         $match = $this->owner(2024, 'LOPEZ MARIA', 'cc', '7007');
         $other = $this->owner(2023, 'JUAN RODRIGUEZ', 'cc', '7007');
 
-        $this->backfill()->expectsOutputToContain('1 owner(s) linked, 0 part(ies) created, 6 owner(s) flagged')->assertExitCode(0);
+        $this->backfill('1 owner(s) linked, 0 part(ies) created, 6 owner(s) flagged');
 
         foreach ([$blank, $zeros, $short] as $owner) {
             $this->assertSame([null, PartyLinkIssue::PlaceholderIdentification], [$owner->fresh()->party_id, $owner->fresh()->party_link_issue]);
@@ -77,22 +77,30 @@ class BackfillPartiesFromPropertyOwnersTest extends TenantTestCase
         $account = TaxpayerAccountFactory::new()->create(['taxpayer_identification' => '1006']);
         $stranger = TaxpayerAccountFactory::new()->create(['taxpayer_identification' => '2002']);
 
-        $this->artisan('parties:backfill-property-owners', ['--tenant' => $this->tenant->id, '--dry-run' => true])
-            ->expectsOutputToContain('(dry run): 1 owner(s) linked, 1 part(ies) created')
-            ->assertExitCode(0);
+        $this->backfill('(dry run): 1 owner(s) linked, 1 part(ies) created', ['--dry-run' => true]);
         $this->assertSame(0, Party::count());
         $this->assertNull($owner->fresh()->party_id);
 
-        $this->backfill()->assertExitCode(0);
-        $this->backfill()->expectsOutputToContain('0 owner(s) linked, 0 part(ies) created, 0 owner(s) flagged, 0 taxpayer account(s) linked')->assertExitCode(0);
+        $this->backfill('1 owner(s) linked, 1 part(ies) created, 0 owner(s) flagged, 1 taxpayer account(s) linked');
+        $this->backfill('0 owner(s) linked, 0 part(ies) created, 0 owner(s) flagged, 0 taxpayer account(s) linked');
 
         $party = Party::sole();
         $this->assertSame([$party->id, $party->id, null], [$owner->fresh()->party_id, $account->fresh()->party_id, $stranger->fresh()->party_id]);
     }
 
-    private function backfill(): mixed
+    /**
+     * Runs the command and enters the tenant again, which the command leaves.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    private function backfill(string $output, array $options = []): void
     {
-        return $this->artisan('parties:backfill-property-owners', ['--tenant' => $this->tenant->id]);
+        $this->artisan('parties:backfill-property-owners', ['--tenant' => $this->tenant->id, ...$options])
+            ->expectsOutputToContain($output)
+            ->assertExitCode(0)
+            ->run();
+
+        tenancy()->initialize($this->tenant);
     }
 
     private function owner(int $year, string $name, string $type, string $number): PropertyOwner

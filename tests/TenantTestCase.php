@@ -28,7 +28,7 @@ use Stancl\Tenancy\Events\TenantCreated;
  * schema is built once per process by {@see DatabaseTruncation}, which also
  * moves parallel workers onto their own central database.
  *
- * If a test changes the tenant schema (drops a table, for instance), the next
+ * If a test changes the tenant schema (drops a table or a column), the next
  * test detects the drift and re-provisions the database from scratch.
  */
 class TenantTestCase extends TestCase
@@ -48,6 +48,13 @@ class TenantTestCase extends TestCase
      * @var list<string>
      */
     private static array $baselineTables = [];
+
+    /**
+     * Columns of those tables, as `table.column`, sorted.
+     *
+     * @var list<string>
+     */
+    private static array $baselineColumns = [];
 
     /**
      * Rows the tenant migrations seed (permission catalog, default roles),
@@ -117,6 +124,7 @@ class TenantTestCase extends TestCase
 
         if (! $databaseIsProvisioned) {
             self::$baselineTables = $this->tenantTables();
+            self::$baselineColumns = $this->tenantColumns();
             self::$baselineRows = $this->tenantRows(self::$baselineTables);
         } elseif (! $this->resetTenantDatabase()) {
             $this->reprovisionTenantDatabase();
@@ -195,7 +203,7 @@ class TenantTestCase extends TestCase
     {
         $tables = $this->tenantTables();
 
-        if (array_diff(self::$baselineTables, $tables) !== []) {
+        if (array_diff(self::$baselineTables, $tables) !== [] || array_diff(self::$baselineColumns, $this->tenantColumns()) !== []) {
             return false;
         }
 
@@ -268,6 +276,16 @@ class TenantTestCase extends TestCase
     {
         return array_column(DB::connection()->select(
             "select table_name as name from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE'"
+        ), 'name');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tenantColumns(): array
+    {
+        return array_column(DB::connection()->select(
+            "select concat(table_name, '.', column_name) as name from information_schema.columns where table_schema = database() order by name"
         ), 'name');
     }
 
