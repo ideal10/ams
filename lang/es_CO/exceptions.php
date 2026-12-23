@@ -152,6 +152,21 @@ return [
                 'party_unknown' => 'El tercero no existe o no está activo en Financiero.',
                 'parties_unavailable' => 'Financiero no responde y de allí salen los terceros. Intente más tarde.',
             ],
+            'process' => [
+                'lent' => 'El expediente :file está prestado (préstamo :loan): primero debe devolverse.',
+            ],
+            'loan' => [
+                'file_unknown' => 'El expediente :file no existe o no tiene acceso a él.',
+                'only_for_oneself' => 'Solo quien custodia el expediente puede registrar el préstamo a otra persona.',
+                'already_asked' => 'Esa persona ya tiene o ya pidió este expediente.',
+                'with_another' => 'El expediente está prestado a :name: primero debe devolverse.',
+                'not_attended' => 'Solo quien custodia el expediente puede atender el préstamo.',
+                'not_own' => 'Solo quien pidió el préstamo puede retirar la solicitud.',
+                'status_changed' => 'El préstamo ya cambió de estado. Actualice la página.',
+                'without_paper' => 'Solo se prestan expedientes con documentos en papel que no se hayan eliminado.',
+                'reserved' => 'Es un expediente reservado: primero hay que dar acceso al funcionario.',
+                'past_day' => 'Elija hasta cuándo se presta: hoy o después.',
+            ],
             'location' => [
                 'wrong_holder' => 'La ubicación que la contiene no sirve: debe estar activa, ser del mismo archivo y de un nivel superior.',
                 'repeated' => 'Ya existe esa ubicación en el mismo lugar.',

@@ -159,6 +159,8 @@ export interface ArchiveFileDetail extends ArchiveFileRow {
     access_reason: string;
     location_id: string | null;
     index_hash: string;
+    /** "ANA PEREZ (hasta el 2026-12-30)", '' while it is in its place. */
+    lent_to: string;
     created_by: string;
     revision: number;
     can_manage: boolean;
@@ -207,4 +209,31 @@ export interface Paged<T> {
     total: number;
     page: number;
     pages: number;
+}
+
+export type LoanStatus = 'requested' | 'delivered' | 'overdue' | 'returned' | 'rejected';
+
+export interface ArchiveLoan {
+    id: string;
+    number: string;
+    file: string;
+    subject: string;
+    series: string;
+    dependency_name: string;
+    borrower_identification: string;
+    borrower_name: string;
+    reason: string;
+    due_on: string;
+    folios: number;
+    note: string;
+    status: LoanStatus;
+    status_label: string;
+    requested_by: string;
+    requested_at: string;
+    delivered_by: string;
+    delivered_at: string;
+    finished_by: string;
+    finished_at: string;
+    can_attend: boolean;
+    is_own: boolean;
 }

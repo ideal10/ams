@@ -8,6 +8,8 @@ use App\Office\Models\OfficeUser;
 use App\Office\Services\DocumentManagement\ArchiveAccess;
 use App\Office\Services\DocumentManagement\ArchiveFileCatalog;
 use App\Office\Services\DocumentManagement\ArchiveFileWriter;
+use App\Office\Services\DocumentManagement\ArchiveLoanCatalog;
+use App\Office\Services\DocumentManagement\ArchiveLoanWriter;
 use App\Office\Services\DocumentManagement\RetentionScheduleWriter;
 use App\Office\Services\DocumentManagement\RetentionSeriesRow;
 use Closure;
@@ -82,6 +84,16 @@ trait BuildsArchive
     protected function writerOf(OfficeUser $user): ArchiveFileWriter
     {
         return app()->make(ArchiveFileWriter::class, ['access' => ArchiveAccess::of($user), 'catalog' => $this->catalogOf($user)]);
+    }
+
+    protected function loanWriterOf(OfficeUser $user): ArchiveLoanWriter
+    {
+        return app()->make(ArchiveLoanWriter::class, ['access' => ArchiveAccess::of($user)]);
+    }
+
+    protected function loansOf(OfficeUser $user): ArchiveLoanCatalog
+    {
+        return new ArchiveLoanCatalog(ArchiveAccess::of($user), $this->catalogOf($user));
     }
 
     /**

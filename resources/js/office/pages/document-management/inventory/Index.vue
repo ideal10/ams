@@ -19,6 +19,7 @@ const props = defineProps<{
     filters: Record<string, string>;
     options: { dependencies: Dependency[]; statuses: Record<string, string>; stages: Record<string, string>; supports: Record<string, string>; alerts: Record<string, string> };
     alerts: Record<string, number>;
+    overdueLoans: number;
     notices: SetupNotice[];
 }>();
 
@@ -96,6 +97,7 @@ function print(route: typeof pdf | typeof excel) {
             <template #note>
                 <ArchiveSetupNotices :notices="notices"></ArchiveSetupNotices>
                 <UiAlert v-if="alertText" tone="warning">{{ alertText }}Fíltrelos en Retención cumplida.</UiAlert>
+                <UiAlert v-if="overdueLoans" tone="warning">Préstamos vencidos sin devolver: {{ overdueLoans }}. Véalos en Préstamos.</UiAlert>
                 <p class="text-note text-muted">El PDF y el Excel llevan todos los expedientes de los filtros, no solo esta página.<template v-if="canOpenFiles"> Abra uno con doble clic.</template></p>
             </template>
             <template #filters>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Office\Http\Controllers\DocumentManagement\ArchiveFileController;
+use App\Office\Http\Controllers\DocumentManagement\ArchiveLoanController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLocationController;
 use App\Office\Http\Controllers\DocumentManagement\CentralArchiveController;
 use App\Office\Http\Controllers\DocumentManagement\DocumentInventoryController;
@@ -69,5 +70,17 @@ Route::prefix('document_management')->name('document_management.')->group(functi
         Route::get('/', 'index')->name('index');
         Route::get('/pdf', 'pdf')->name('pdf');
         Route::get('/excel', 'excel')->name('excel');
+    });
+
+    Route::controller(ArchiveLoanController::class)->prefix('loans')->name('loans.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/options', 'options')->name('options');
+        Route::get('/files', 'files')->name('files');
+        Route::post('/', 'store')->name('store');
+        Route::post('/{loan}/deliver', 'deliver')->name('deliver');
+        Route::post('/{loan}/receive', 'receive')->name('receive');
+        Route::post('/{loan}/reject', 'reject')->name('reject');
+        Route::post('/{loan}/withdraw', 'withdraw')->name('withdraw');
+        Route::get('/{loan}/pdf', 'pdf')->name('pdf');
     });
 });

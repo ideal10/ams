@@ -114,6 +114,11 @@ class ArchiveFile extends Model
         return $this->hasMany(ArchiveFileGrant::class)->orderBy('created_at');
     }
 
+    public function loans(): HasMany
+    {
+        return $this->hasMany(ArchiveLoan::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(OfficeUser::class, 'created_by');

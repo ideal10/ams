@@ -45,6 +45,7 @@ return [
             'persuasive_invoice_generation' => 'Generación de facturas persuasivas',
             'mass_account_statement_generation' => 'Generación masiva de estados de cuenta',
             'archive_file' => 'Expediente',
+            'archive_loan' => 'Préstamo de expediente',
             'archive_location' => 'Ubicación de archivo',
             'retention_schedule' => 'Tabla de retención documental',
             'office_user' => 'Usuario',

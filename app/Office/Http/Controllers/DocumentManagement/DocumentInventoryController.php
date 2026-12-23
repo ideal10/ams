@@ -10,6 +10,7 @@ use App\Office\Enums\DocumentManagement\RetentionAlert;
 use App\Office\Services\DocumentManagement\ArchiveClock;
 use App\Office\Services\DocumentManagement\ArchiveFileCatalog;
 use App\Office\Services\DocumentManagement\ArchiveFileSearch;
+use App\Office\Services\DocumentManagement\ArchiveLoanCatalog;
 use App\Office\Services\DocumentManagement\ArchivePdf;
 use App\Office\Services\DocumentManagement\ArchiveSetup;
 use App\Office\Services\DocumentManagement\ArchiveSpreadsheet;
@@ -27,7 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class DocumentInventoryController extends Controller
 {
-    public function index(Request $request, ArchiveFileCatalog $catalog, DocumentInventory $inventory, ArchiveSetup $setup): Response
+    public function index(Request $request, ArchiveFileCatalog $catalog, DocumentInventory $inventory, ArchiveLoanCatalog $loans, ArchiveSetup $setup): Response
     {
         $search = ArchiveFileSearch::fromInput($request->query());
         $alert = $this->alert($request);
@@ -39,6 +40,7 @@ class DocumentInventoryController extends Controller
                 'dependencies' => $catalog->dependencies(), 'statuses' => ArchiveFileStatus::labels(), 'stages' => ArchiveStage::labels(), 'supports' => ArchiveSupport::labels(), 'alerts' => RetentionAlert::labels(),
             ],
             'alerts' => $inventory->alerts(),
+            'overdueLoans' => $loans->overdue(),
             'notices' => $setup->missing([ArchiveSetup::SCHEDULE], $request->user()),
         ]);
     }

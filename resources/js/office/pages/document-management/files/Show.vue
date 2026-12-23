@@ -15,6 +15,7 @@ import { useUnsavedChanges } from '@/office/composables/useUnsavedChanges';
 import { fileSize, shortDate } from '@/office/formatting/archive';
 import { FILE_BADGES } from '@/office/formatting/archiveFiles';
 import * as files from '@/routes/office/document_management/archive_files';
+import { index as loans } from '@/routes/office/document_management/loans';
 import type { ArchiveDocumentRow, ArchiveFileDetail, ArchiveFileOptions, Person } from '@/office/types/documentManagement';
 
 /**
@@ -56,6 +57,7 @@ const documentData = computed(() => [
     { label: 'Cierre', value: shortDate(props.file.closed_on) },
     { label: 'Fechas extremas', value: props.file.first_date ? `${shortDate(props.file.first_date)} a ${shortDate(props.file.last_date)}` : '' },
     { label: 'Folios', value: String(props.file.folios) },
+    ...(props.file.lent_to ? [{ label: 'Prestado a', value: props.file.lent_to }] : []),
 ]);
 
 const DOCUMENT_COLUMNS = computed<UiColumn[]>(() => [
@@ -220,6 +222,7 @@ async function revoke(person: Person) {
         <UiDocumentCard :status="{ label: file.status_label, tone: FILE_BADGES[file.status] }" :data="documentData"></UiDocumentCard>
         <div class="flex flex-wrap items-center gap-2">
             <UiButton v-if="canChange && file.status === 'closed' && file.stage === 'management'" icon="undo" label="Reabrir" :disabled="busy" @click="reopen"></UiButton>
+            <UiButton v-if="hasPaper && file.status !== 'eliminated' && can('document_management.archive_loans.create')" icon="arrow-right" label="Prestar" :href="loans({ query: { file: number } }).url"></UiButton>
             <UiButton v-if="hasPaper" as="a" icon="list" label="Hoja de control" :href="files.control_sheet(number).url" target="_blank" rel="noopener"></UiButton>
             <UiButton v-if="file.support !== 'physical'" as="a" icon="list" label="Índice electrónico" :href="files.document_index(number).url" target="_blank" rel="noopener"></UiButton>
             <UiButton v-if="hasPaper" as="a" icon="badge" label="Rótulo" :href="files.label(number).url" target="_blank" rel="noopener"></UiButton>

@@ -4,8 +4,10 @@ namespace App\Office\Services\DocumentManagement;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\DocumentManagement\AccessLevel;
+use App\Office\Enums\DocumentManagement\ArchiveStage;
 use App\Office\Exceptions\DocumentManagement\OrganizationUnavailable;
 use App\Office\Models\DocumentManagement\ArchiveFile;
+use App\Office\Models\DocumentManagement\ArchiveLoan;
 use App\Office\Models\OfficeUser;
 use App\Office\Services\Financiero\FinancieroOrganization;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,6 +101,21 @@ final readonly class ArchiveAccess
         return $file->access_level !== AccessLevel::Reserved && ($this->isKeeper || $this->isOf($file->dependency_code));
     }
 
+    /**
+     * Whether the user hands the paper over and receives it back: in the
+     * central archive, only its keeper.
+     */
+    public function keeps(ArchiveFile $file): bool
+    {
+        return $this->isKeeper || ($file->stage === ArchiveStage::Management && $this->manages($file));
+    }
+
+    /** Whether the user asked for the loan, or it is for them. */
+    public function askedFor(ArchiveLoan $loan): bool
+    {
+        return $loan->requested_by === $this->userId || ($this->document !== '' && $loan->borrower_identification === $this->document);
+    }
+
     /** Whether the user may open files for a dependency. */
     public function worksFor(int $dependency): bool
     {
@@ -112,6 +129,12 @@ final readonly class ArchiveAccess
 
     private function isGranted(ArchiveFile $file): bool
     {
-        return $this->document !== '' && $file->grants()->where('identification_number', $this->document)->exists();
+        if ($this->document === '') {
+            return false;
+        }
+
+        return $file->relationLoaded('grants')
+            ? $file->grants->contains('identification_number', $this->document)
+            : $file->grants()->where('identification_number', $this->document)->exists();
     }
 }

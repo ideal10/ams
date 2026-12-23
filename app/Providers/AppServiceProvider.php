@@ -25,6 +25,7 @@ use App\Office\Models\Authorization\Role;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
 use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\ArchiveFileGrant;
+use App\Office\Models\DocumentManagement\ArchiveLoan;
 use App\Office\Models\DocumentManagement\ArchiveLocation;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\DocumentManagement\RetentionSchedule;
@@ -194,6 +195,7 @@ class AppServiceProvider extends ServiceProvider
             'archive_document' => ArchiveDocument::class,
             'archive_file' => ArchiveFile::class,
             'archive_file_grant' => ArchiveFileGrant::class,
+            'archive_loan' => ArchiveLoan::class,
             'archive_location' => ArchiveLocation::class,
             'assessment' => Assessment::class,
             'assessment_detail' => AssessmentDetail::class,

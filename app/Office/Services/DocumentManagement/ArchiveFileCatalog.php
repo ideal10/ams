@@ -3,6 +3,7 @@
 namespace App\Office\Services\DocumentManagement;
 
 use App\Office\Enums\DocumentManagement\ArchiveFileStatus;
+use App\Office\Enums\DocumentManagement\ArchiveLoanStatus;
 use App\Office\Enums\DocumentManagement\ArchiveSupport;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
 use App\Office\Models\DocumentManagement\ArchiveFile;
@@ -116,6 +117,7 @@ final readonly class ArchiveFileCatalog
     public function detail(ArchiveFile $file): array
     {
         $file->loadMissing(['documents.registrar', 'grants.granter', 'creator']);
+        $loan = $file->loans()->where('status', ArchiveLoanStatus::Delivered)->first();
 
         return [
             ...$this->row($file),
@@ -123,6 +125,7 @@ final readonly class ArchiveFileCatalog
             'access_reason' => $file->access_reason,
             'location_id' => $file->location_id,
             'index_hash' => $file->index_hash,
+            'lent_to' => $loan === null ? '' : "{$loan->borrower_name} (hasta el {$loan->due_on->toDateString()})",
             'created_by' => $file->creator->name,
             'revision' => $file->revision,
             'can_manage' => $this->access->manages($file),
@@ -130,7 +133,7 @@ final readonly class ArchiveFileCatalog
             'documents' => self::documents($file->documents),
             'grants' => $file->grants->map(fn (ArchiveFileGrant $grant): array => [
                 'identification_number' => $grant->identification_number, 'name' => $grant->name,
-                'granted_by' => $grant->granter->name, 'granted_at' => self::moment($grant->created_at),
+                'granted_by' => $grant->granter->name, 'granted_at' => ArchiveClock::moment($grant->created_at),
             ])->all(),
         ];
     }
@@ -247,17 +250,11 @@ final readonly class ArchiveFileCatalog
                 },
                 'is_viewable' => ArchiveStorage::isViewable($document->mime_type),
                 'registered_by' => $document->registrar->name,
-                'registered_at' => self::moment($document->created_at),
+                'registered_at' => ArchiveClock::moment($document->created_at),
             ];
             $last += $folios;
         }
 
         return $rows;
-    }
-
-    /** "2026-12-22 10:00", in the time of the entity. */
-    private static function moment(mixed $date): string
-    {
-        return $date?->setTimezone(config('app.user_timezone'))->format('Y-m-d H:i') ?? '';
     }
 }
