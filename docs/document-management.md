@@ -16,7 +16,7 @@ nothing is asked to Financiero.
 2. Migrate the tenant and run `php artisan office:sync-permissions`: existing
    tenants do not have the module's permissions yet.
 3. `php artisan tenants:feature document-management --tenant=<id> --on`.
-4. Give `document_management.archive.keep` to whoever keeps the archive, and
+4. Give `mipg.archive.keep` to whoever keeps the archive, and
    write the identification number of each user, which is what ties them to
    their position in Financiero.
 
@@ -25,7 +25,7 @@ screens stay as they are. The two archives do not know each other.
 
 ### Inside Financiero
 
-Financiero hosts the module in one page, `/ams-document_management`, reached
+Financiero hosts the module in one page, `/ams-mipg`, reached
 from its own menus: the screens in Herramientas MIPG, and the schedules and places in
 Parametrización (its `docs/ams-modules.md`). There the AMS navigation bar is left out. Whoever opens it is signed in
 with the mirror of their Financiero user. A user AMS did not have starts with
@@ -35,14 +35,18 @@ to the staff.
 
 ## Where things are
 
+It is part of the MIPG module (`/office/mipg/document_management`), as property
+tax is of Treasury. The next MIPG screens go beside it; the module's index is
+behind the same feature while there is nothing else.
+
 | | |
 |---|---|
-| Models, enums, exceptions | `app/Office/{Models,Enums,Exceptions}/DocumentManagement` |
-| Rules | `app/Office/Services/DocumentManagement` |
-| Controllers, routes | `app/Office/Http/Controllers/DocumentManagement`, `routes/office/web/document_management.php` |
-| Pages, components, styles | `resources/js/office/{pages,components}/document-management`, layout `DocumentManagement.vue` |
+| Models, enums, exceptions | `app/Office/{Models,Enums,Exceptions}/Mipg/DocumentManagement` |
+| Rules | `app/Office/Services/Mipg/DocumentManagement` |
+| Controllers, routes | `app/Office/Http/Controllers/Mipg/DocumentManagement`, `routes/office/web/mipg.php` |
+| Pages, components, styles | `resources/js/office/pages/mipg/document-management`, `resources/js/office/components/document-management`, layout `DocumentManagement.vue` |
 | Prints | `resources/views/pdf/document-management` |
-| Tests | `tests/Office/Feature/DocumentManagement` |
+| Tests | `tests/Office/Feature/Mipg/DocumentManagement` |
 
 - `…Writer` services are the only ones that write: each one locks, checks,
   saves and audits in one transaction. `…Catalog` services read.

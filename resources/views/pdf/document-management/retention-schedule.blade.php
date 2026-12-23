@@ -1,5 +1,5 @@
 @php
-    use App\Office\Enums\DocumentManagement\FinalDisposition;
+    use App\Office\Enums\Mipg\DocumentManagement\FinalDisposition;
 
     $act = fn (?string $act, $date): string => trim($act.' '.$date?->format('Y-m-d')) ?: '—';
     $columns = $isChart ? 5 : 9;

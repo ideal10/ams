@@ -59,7 +59,7 @@ class RoleManagementTest extends TenantTestCase
             ->get(route('office.authorization.roles.create'))
             ->assertInertia(fn ($page) => $page
                 ->component('authorization/roles/Create')
-                ->has('permissionGroups', 4)
+                ->has('permissionGroups', 5)
                 ->where('permissionGroups.0.module', 'treasury')
             );
     }

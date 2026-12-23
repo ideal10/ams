@@ -9,7 +9,7 @@ import Navbar from '@/office/components/navbars/Navbar.vue';
 import DmMessages from '@/office/components/document-management/DmMessages.vue';
 import { pendingRequests } from '@/office/composables/useArchiveRequest';
 import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
-import { index as moduleIndex } from '@/routes/office/document_management';
+import { index as moduleIndex } from '@/routes/office/mipg';
 
 /**
  * The document management screens: the Office frame (top bar, action bar,

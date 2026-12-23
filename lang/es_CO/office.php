@@ -64,9 +64,9 @@ return [
             'label' => 'Recursos humanos',
             'description' => 'Planillas de nómina y sus formatos.',
         ],
-        'document_management' => [
-            'label' => 'Gestión documental',
-            'description' => 'Expedientes, archivo central, inventario, préstamos, transferencias y disposición final.',
+        'mipg' => [
+            'label' => 'Herramientas MIPG',
+            'description' => 'Gestión documental: expedientes, archivo central, inventario, préstamos, transferencias y disposición final.',
         ],
         'administration' => [
             'label' => 'Administración',
@@ -90,6 +90,7 @@ return [
         'collections' => 'Recaudo',
         'electronic_payments' => 'Pagos en Línea',
         'documents' => 'Documentos',
+        'document_management' => 'Gestión documental',
         'administrative_acts' => 'Actos administrativos',
         'payroll_sheets' => 'Planillas de nómina',
         'invoices' => 'Facturas Liquidación',
@@ -228,7 +229,7 @@ return [
         'modules' => [
             'treasury' => 'Tesorería',
             'human_resources' => 'Recursos humanos',
-            'document_management' => 'Gestión documental',
+            'mipg' => 'Herramientas MIPG',
             'authorization' => 'Administración',
             'audit' => 'Auditoría',
         ],

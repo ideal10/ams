@@ -6,7 +6,7 @@ import DmDialog from '@/office/components/document-management/DmDialog.vue';
 import DmField from '@/office/components/document-management/DmField.vue';
 import { useArchiveRequest } from '@/office/composables/useArchiveRequest';
 import { retentionOf } from '@/office/formatting/archiveFiles';
-import { closing_options } from '@/routes/office/document_management/archive_files';
+import { closing_options } from '@/routes/office/mipg/document_management/archive_files';
 import type { ArchiveFileDetail, SeriesOption } from '@/office/types/documentManagement';
 
 /** The window that closes a file: the day, and the series of the table in force that day. */

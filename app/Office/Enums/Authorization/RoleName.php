@@ -55,9 +55,13 @@ enum RoleName: string
             self::HumanResources => [
                 Permission::PayrollSheetsView, Permission::PayrollSheetsCreate, Permission::PayrollSheetsDelete,
             ],
+            // Those of document management, not of whatever else MIPG gets.
             self::ArchiveKeeper => array_values(array_filter(
                 Permission::cases(),
-                fn (Permission $permission): bool => $permission->module() === 'document_management',
+                fn (Permission $permission): bool => $permission->module() === 'mipg' && in_array($permission->resource(), [
+                    'retention_schedules', 'archive_locations', 'archive_files', 'central_archive', 'document_inventory',
+                    'archive_loans', 'archive_transfers', 'archive_eliminations', 'archive',
+                ], true),
             )),
         };
     }

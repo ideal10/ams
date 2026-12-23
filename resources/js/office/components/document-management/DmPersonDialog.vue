@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { UiButton, UiInput, UiModal, UiTable } from '@ideal10/stylebook';
 import { useArchiveRequest } from '@/office/composables/useArchiveRequest';
 import { plain } from '@/office/formatting/archive';
-import { employees, parties } from '@/routes/office/document_management/archive_files';
+import { employees, parties } from '@/routes/office/mipg/document_management/archive_files';
 import type { Person } from '@/office/types/documentManagement';
 
 /**

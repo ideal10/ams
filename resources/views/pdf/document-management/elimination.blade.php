@@ -7,7 +7,7 @@
     Parameters: array $elimination (ArchiveEliminationCatalog::detail()).
 --}}
 @php
-    use App\Office\Services\DocumentManagement\InventoryRow;
+    use App\Office\Services\Mipg\DocumentManagement\InventoryRow;
 
     $files = array_filter($elimination['files'], fn (array $file): bool => $file['excluded_reason'] === '');
 @endphp

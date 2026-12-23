@@ -14,9 +14,10 @@ Route::get('/embed/login', EmbedLoginController::class)->name('embed.login');
 
 // Modules
 
-// The feature is checked before the permissions: turned off, the module answers 404 to everyone.
+// Document management is all there is in MIPG, so its feature covers the module's index too.
+// It is checked before the permissions: turned off, the module answers 404 to everyone.
 Route::middleware(['auth:office', EnsureTenantFeature::class.':'.TenantFeature::DocumentManagement->value, AuthorizeRoutePermission::class])
-    ->group(__DIR__.'/web/document_management.php');
+    ->group(__DIR__.'/web/mipg.php');
 
 Route::middleware(['auth:office', AuthorizeRoutePermission::class])->group(function () {
     require __DIR__.'/web/treasury.php';

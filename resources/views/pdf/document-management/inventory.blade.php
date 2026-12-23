@@ -9,7 +9,7 @@
     - array<string, string> $panel   rows of the header, two at most.
 --}}
 @php
-    use App\Office\Services\DocumentManagement\InventoryRow;
+    use App\Office\Services\Mipg\DocumentManagement\InventoryRow;
 
     $offices = array_unique(array_column($files, 'dependency_name'));
 @endphp

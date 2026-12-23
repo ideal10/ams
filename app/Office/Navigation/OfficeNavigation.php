@@ -20,7 +20,7 @@ class OfficeNavigation
         return [
             self::treasury(),
             self::humanResources(),
-            ...(self::featureActive(TenantFeature::DocumentManagement) ? [self::documentManagement()] : []),
+            ...(self::featureActive(TenantFeature::DocumentManagement) ? [self::mipg()] : []),
             self::administration(),
         ];
     }
@@ -155,18 +155,21 @@ class OfficeNavigation
         );
     }
 
-    private static function documentManagement(): NavigationModule
+    private static function mipg(): NavigationModule
     {
-        $prefix = 'office.document_management.';
+        $mipg = 'office.mipg.';
+        $prefix = $mipg.'document_management.';
 
-        return new NavigationModule('document_management', $prefix.'index', [$prefix], 'archive', [
-            NavigationItem::link('home', $prefix.'index'),
-            NavigationItem::link('archive_files', $prefix.'archive_files.index'),
-            NavigationItem::link('central_archive', $prefix.'central_archive.index'),
-            NavigationItem::link('document_inventory', $prefix.'inventory.index'),
-            NavigationItem::link('archive_loans', $prefix.'loans.index'),
-            NavigationItem::link('archive_transfers', $prefix.'transfers.index'),
-            NavigationItem::link('archive_eliminations', $prefix.'eliminations.index'),
+        return new NavigationModule('mipg', $mipg.'index', [$mipg], 'archive', [
+            NavigationItem::link('home', $mipg.'index'),
+            NavigationItem::group('document_management', [
+                NavigationItem::link('archive_files', $prefix.'archive_files.index'),
+                NavigationItem::link('central_archive', $prefix.'central_archive.index'),
+                NavigationItem::link('document_inventory', $prefix.'inventory.index'),
+                NavigationItem::link('archive_loans', $prefix.'loans.index'),
+                NavigationItem::link('archive_transfers', $prefix.'transfers.index'),
+                NavigationItem::link('archive_eliminations', $prefix.'eliminations.index'),
+            ]),
             NavigationItem::group('settings', [
                 NavigationItem::link('retention_schedules', $prefix.'retention_schedules.index'),
                 NavigationItem::link('archive_locations', $prefix.'locations.index'),

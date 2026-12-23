@@ -274,7 +274,7 @@ class EntityControllerTest extends TestCase
                 ->component('entities/Edit')
                 ->where('entity.id', $entity->id)
                 ->where('urls', ['financiero' => null, 'counter' => null, 'office' => null])
-                ->where('modules', ['treasury', 'document_management'])
+                ->where('modules', ['treasury', 'mipg'])
                 ->where('tenants', [['id' => $tenantId, 'name' => 'Propio']])
                 ->where('parents', [['id' => $other->id, 'name' => $other->name]])
                 ->where('tenant.id', $tenantId)

@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Unit;
 
-use App\Office\Services\DocumentManagement\ColombianHolidays;
+use App\Office\Services\Mipg\DocumentManagement\ColombianHolidays;
 use Carbon\CarbonImmutable;
 use PHPUnit\Framework\TestCase;
 

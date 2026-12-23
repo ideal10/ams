@@ -3,7 +3,7 @@
 namespace App\Office\Services\Financiero;
 
 use App\Enums\TenantFeature;
-use App\Office\Exceptions\DocumentManagement\OrganizationUnavailable;
+use App\Office\Exceptions\Mipg\DocumentManagement\OrganizationUnavailable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;

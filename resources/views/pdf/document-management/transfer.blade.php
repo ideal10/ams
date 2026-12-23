@@ -5,7 +5,7 @@
     Parameters: array $transfer (ArchiveTransferCatalog::detail()).
 --}}
 @php
-    use App\Office\Services\DocumentManagement\InventoryRow;
+    use App\Office\Services\Mipg\DocumentManagement\InventoryRow;
 
     [$returned, $accepted] = collect($transfer['files'])->partition(fn (array $file): bool => $file['is_accepted'] === false);
     $notes = trim("{$transfer['notes']}\n{$transfer['finishing_note']}");
