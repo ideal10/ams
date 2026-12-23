@@ -56,6 +56,15 @@ enum TenantFeature: string
      */
     case IcaTax = 'ica-tax';
 
+    /**
+     * Opens the document management module: retention schedules, archive
+     * locations and files, loans, transfers and eliminations. It reads the
+     * dependencies and who works in them from Financiero; the screens that need
+     * them say so when it cannot answer. Off, the module does not exist and
+     * Financiero is not asked.
+     */
+    case DocumentManagement = 'document-management';
+
     public function label(): string
     {
         return match ($this) {
@@ -64,6 +73,7 @@ enum TenantFeature: string
             self::CounterRestyle => 'Nuevo diseño del portal ciudadano',
             self::Parties => 'Terceros compartidos con Financiero',
             self::IcaTax => 'Industria y comercio en AMS',
+            self::DocumentManagement => 'Gestión documental',
         };
     }
 
@@ -79,7 +89,8 @@ enum TenantFeature: string
             self::TreasuryLedger,
             self::TenantSettings,
             self::CounterRestyle,
-            self::Parties => [],
+            self::Parties,
+            self::DocumentManagement => [],
             self::IcaTax => [self::Parties, self::TreasuryLedger],
         };
     }
@@ -97,6 +108,7 @@ enum TenantFeature: string
             self::TenantSettings,
             self::CounterRestyle,
             self::Parties,
+            self::DocumentManagement,
             self::IcaTax => [],
         };
     }

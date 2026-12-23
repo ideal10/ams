@@ -58,6 +58,10 @@ return [
             'label' => 'Recursos humanos',
             'description' => 'Planillas de nómina y sus formatos.',
         ],
+        'document_management' => [
+            'label' => 'Gestión documental',
+            'description' => 'Expedientes, archivo central, inventario, préstamos, transferencias y disposición final.',
+        ],
         'administration' => [
             'label' => 'Administración',
             'description' => 'Roles, usuarios y registro de auditoría.',
@@ -128,6 +132,14 @@ return [
         'users' => 'Usuarios',
         'entity_settings' => 'Datos de la entidad',
         'activity_log' => 'Auditoría',
+        'archive_files' => 'Expedientes',
+        'central_archive' => 'Archivo Central',
+        'document_inventory' => 'Inventario Documental',
+        'archive_loans' => 'Préstamos',
+        'archive_transfers' => 'Transferencias',
+        'archive_eliminations' => 'Disposición Final',
+        'retention_schedules' => 'Tabla de Retención Documental',
+        'archive_locations' => 'Ubicaciones de Archivo',
     ],
 
     'authorization' => [
@@ -148,6 +160,7 @@ return [
             'resolve' => 'Marcar como registradas las',
             'assign_roles' => 'Asignar roles a',
             'file' => 'Presentar',
+            'keep' => 'Encargarse del',
         ],
 
         'resources' => [
@@ -195,11 +208,21 @@ return [
             'users' => 'Usuarios',
             'entity_settings' => 'Datos de la entidad',
             'activity_log' => 'Registro de auditoría',
+            'retention_schedules' => 'Tablas de retención documental',
+            'archive_locations' => 'Ubicaciones de archivo',
+            'archive_files' => 'Expedientes',
+            'central_archive' => 'Archivo central',
+            'document_inventory' => 'Inventario documental',
+            'archive_loans' => 'Préstamos de expedientes',
+            'archive_transfers' => 'Transferencias documentales',
+            'archive_eliminations' => 'Eliminaciones documentales',
+            'archive' => 'Archivo de la entidad',
         ],
 
         'modules' => [
             'treasury' => 'Tesorería',
             'human_resources' => 'Recursos humanos',
+            'document_management' => 'Gestión documental',
             'authorization' => 'Administración',
             'audit' => 'Auditoría',
         ],
@@ -210,6 +233,7 @@ return [
             'billing_clerk' => 'Auxiliar de facturación',
             'auditor' => 'Auditor',
             'human_resources' => 'Recursos humanos',
+            'archive_keeper' => 'Encargado del archivo',
         ],
     ],
 

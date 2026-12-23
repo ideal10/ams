@@ -137,6 +137,29 @@ enum Permission: string
     case PayrollSheetsCreate = 'human_resources.payroll_sheets.create';
     case PayrollSheetsDelete = 'human_resources.payroll_sheets.delete';
 
+    case RetentionSchedulesView = 'document_management.retention_schedules.view';
+    case RetentionSchedulesCreate = 'document_management.retention_schedules.create';
+    case RetentionSchedulesManage = 'document_management.retention_schedules.manage';
+    case ArchiveLocationsView = 'document_management.archive_locations.view';
+    case ArchiveLocationsCreate = 'document_management.archive_locations.create';
+    case ArchiveLocationsManage = 'document_management.archive_locations.manage';
+    case ArchiveFilesView = 'document_management.archive_files.view';
+    case ArchiveFilesCreate = 'document_management.archive_files.create';
+    case ArchiveFilesManage = 'document_management.archive_files.manage';
+    case CentralArchiveView = 'document_management.central_archive.view';
+    case DocumentInventoryView = 'document_management.document_inventory.view';
+    case ArchiveLoansView = 'document_management.archive_loans.view';
+    case ArchiveLoansCreate = 'document_management.archive_loans.create';
+    case ArchiveLoansManage = 'document_management.archive_loans.manage';
+    case ArchiveTransfersView = 'document_management.archive_transfers.view';
+    case ArchiveTransfersCreate = 'document_management.archive_transfers.create';
+    case ArchiveTransfersManage = 'document_management.archive_transfers.manage';
+    case ArchiveEliminationsView = 'document_management.archive_eliminations.view';
+    case ArchiveEliminationsCreate = 'document_management.archive_eliminations.create';
+    case ArchiveEliminationsManage = 'document_management.archive_eliminations.manage';
+    /** The archive keeper: sees every file and answers for the central archive. */
+    case ArchiveKeep = 'document_management.archive.keep';
+
     case RolesView = 'authorization.roles.view';
     case RolesManage = 'authorization.roles.manage';
     case UsersView = 'authorization.users.view';

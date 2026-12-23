@@ -126,6 +126,10 @@ return [
             'request_reviewed' => 'La solicitud ya fue revisada.',
             'request_pending' => 'Ya tiene una solicitud de inscripción pendiente para esa identificación.',
         ],
+
+        'document_management' => [
+            'organization_unavailable' => 'Financiero no responde y de allí salen las dependencias y los funcionarios. Intente más tarde.',
+        ],
     ],
 
     'generic' => [

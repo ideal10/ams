@@ -20,6 +20,7 @@ class OfficeNavigation
         return [
             self::treasury(),
             self::humanResources(),
+            ...(self::featureActive(TenantFeature::DocumentManagement) ? [self::documentManagement()] : []),
             self::administration(),
         ];
     }
@@ -152,6 +153,25 @@ class OfficeNavigation
                 NavigationItem::link('payroll_sheets', 'office.payroll_sheets.index'),
             ],
         );
+    }
+
+    private static function documentManagement(): NavigationModule
+    {
+        $prefix = 'office.document_management.';
+
+        return new NavigationModule('document_management', $prefix.'index', [$prefix], 'archive', [
+            NavigationItem::link('home', $prefix.'index'),
+            NavigationItem::link('archive_files', $prefix.'archive_files.index'),
+            NavigationItem::link('central_archive', $prefix.'central_archive.index'),
+            NavigationItem::link('document_inventory', $prefix.'inventory.index'),
+            NavigationItem::link('archive_loans', $prefix.'loans.index'),
+            NavigationItem::link('archive_transfers', $prefix.'transfers.index'),
+            NavigationItem::link('archive_eliminations', $prefix.'eliminations.index'),
+            NavigationItem::group('settings', [
+                NavigationItem::link('retention_schedules', $prefix.'retention_schedules.index'),
+                NavigationItem::link('archive_locations', $prefix.'locations.index'),
+            ]),
+        ]);
     }
 
     private static function administration(): NavigationModule

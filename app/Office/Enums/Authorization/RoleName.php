@@ -9,6 +9,7 @@ enum RoleName: string
     case BillingClerk = 'billing_clerk';
     case Auditor = 'auditor';
     case HumanResources = 'human_resources';
+    case ArchiveKeeper = 'archive_keeper';
 
     public function label(): string
     {
@@ -54,6 +55,10 @@ enum RoleName: string
             self::HumanResources => [
                 Permission::PayrollSheetsView, Permission::PayrollSheetsCreate, Permission::PayrollSheetsDelete,
             ],
+            self::ArchiveKeeper => array_values(array_filter(
+                Permission::cases(),
+                fn (Permission $permission): bool => $permission->module() === 'document_management',
+            )),
         };
     }
 }

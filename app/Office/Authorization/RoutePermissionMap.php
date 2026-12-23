@@ -16,6 +16,8 @@ class RoutePermissionMap
 {
     private const TREASURY = 'office.treasury.';
 
+    private const DOCUMENTS = 'office.document_management.';
+
     private const AUDIT = 'office.audit.';
 
     /**
@@ -31,6 +33,7 @@ class RoutePermissionMap
     public const MODULE_INDEX_ROUTES = [
         'office.treasury.index',
         'office.human_resources.index',
+        'office.document_management.index',
         'office.administration.index',
     ];
 

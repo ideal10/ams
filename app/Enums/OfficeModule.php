@@ -11,6 +11,7 @@ enum OfficeModule: string
 {
     case Treasury = 'treasury';
     case HumanResources = 'human_resources';
+    case DocumentManagement = 'document_management';
 
     public function featureName(): string
     {

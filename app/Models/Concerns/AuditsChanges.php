@@ -125,6 +125,7 @@ trait AuditsChanges
         return match (true) {
             str_contains(static::class, '\\Treasury\\') => 'treasury',
             str_contains(static::class, '\\HumanResources\\') => 'human_resources',
+            str_contains(static::class, '\\DocumentManagement\\') => 'document_management',
             str_contains(static::class, '\\Admin\\'), static::class === Tenant::class => 'settings',
             str_contains(static::class, '\\Site\\') => 'site_content',
             default => 'access',
