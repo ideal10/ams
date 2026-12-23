@@ -36,6 +36,7 @@ Leer estos archivos en orden al incorporarse al proyecto:
 - [Puente Financiero](./puente-financiero.md)
 - [Guía de tesorería: AMS y Financiero](./guia-tesoreria-financiero.md) (para funcionarios)
 - [Gestión Documental](./gestion-documental.md)
+- [Auditoría Interna (MECI)](./auditoria-interna.md)
 
 Para temas más avanzados sin traducción, los documentos en inglés son la
 referencia primaria:
