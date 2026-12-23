@@ -28,9 +28,36 @@ class FailRunningJobOnFatalError
 {
     private const FATAL_ERROR_TYPES = [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_PARSE];
 
+    /** What a process that ran out of memory gets to report it. */
+    private const int EXTRA_BYTES = 64 * 1024 * 1024;
+
+    private static bool $isMemoryReserved = false;
+
     private static ?Job $runningJob = null;
 
     private static bool $isShutdownHandlerRegistered = false;
+
+    /**
+     * Gives a process that ran out of memory some more to report it. Laravel
+     * reports the fatal error from its own shutdown function, and when that
+     * runs out of memory again PHP skips the ones left, among them the one
+     * that fails the job. So this has to be called before the framework boots
+     * (bootstrap/app.php).
+     */
+    public static function reserveMemory(): void
+    {
+        if (self::$isMemoryReserved) {
+            return;
+        }
+
+        self::$isMemoryReserved = true;
+
+        register_shutdown_function(static function (): void {
+            if (str_starts_with(error_get_last()['message'] ?? '', 'Allowed memory size')) {
+                ini_set('memory_limit', (string) (memory_get_usage(true) + self::EXTRA_BYTES));
+            }
+        });
+    }
 
     public function handle(JobProcessing|JobProcessed|JobExceptionOccurred $event): void
     {

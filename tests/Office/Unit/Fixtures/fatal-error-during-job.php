@@ -58,6 +58,7 @@ ini_set('memory_limit', (string) (memory_get_usage(true) + 32 * 1024 * 1024));
 
 $hog = [];
 
+// Small pieces, so that hardly anything is left to report the error with.
 while (true) {
-    $hog[] = str_repeat('x', 1024 * 1024);
+    $hog[] = str_repeat('x', 8 * 1024);
 }

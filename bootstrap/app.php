@@ -9,6 +9,7 @@ use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
+use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+
+// Before the framework registers its own shutdown function.
+FailRunningJobOnFatalError::reserveMemory();
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
