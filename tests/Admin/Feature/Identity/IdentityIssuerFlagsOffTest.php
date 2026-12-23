@@ -49,6 +49,8 @@ class IdentityIssuerFlagsOffTest extends TestCase
 
     public function test_nothing_is_sent_to_financiero_or_any_other_host(): void
     {
+        // The Site's 404 page is rendered by the local SSR server, over HTTP.
+        config(['inertia.ssr.enabled' => false]);
         Http::fake();
         Http::preventStrayRequests();
 
