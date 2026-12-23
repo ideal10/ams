@@ -50,6 +50,8 @@ return [
             'archive_location' => 'Ubicación de archivo',
             'archive_transfer' => 'Transferencia documental',
             'retention_schedule' => 'Tabla de retención documental',
+            'audit_unit' => 'Unidad auditable',
+            'quality_process' => 'Proceso',
             'office_user' => 'Usuario',
             'role' => 'Rol',
         ],

@@ -129,6 +129,19 @@ return [
 
         'internal_audit' => [
             'only_head' => 'Solo lo puede hacer el jefe de control interno.',
+            'unit' => [
+                'process_by_hand' => 'Los procesos se agregan con «Agregar procesos».',
+                'without_name' => 'Escriba el nombre.',
+            ],
+        ],
+        'processes' => [
+            'unavailable' => 'Ideal 10 no responde y también guarda los procesos, así que no se guardó nada. Intente más tarde.',
+            'refused' => 'No se guardó. :reason',
+            'unknown_classification' => 'El proceso «:process» no tiene una clase válida en Ideal 10. Corríjalo allí y vuelva a traerlos.',
+        ],
+        'unknown_in_organization' => [
+            'dependency' => 'La dependencia no existe en Ideal 10.',
+            'person' => 'El responsable no tiene un cargo activo en Ideal 10.',
         ],
         'document_management' => [
             'organization_unavailable' => 'Financiero no responde y de allí salen las dependencias y los funcionarios. Intente más tarde.',

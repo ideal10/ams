@@ -121,4 +121,6 @@ Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
             Route::get('/{elimination}/inventory', 'inventory')->name('inventory');
         });
     });
+
+    Route::middleware($behind(TenantFeature::InternalAudit))->group(__DIR__.'/internal_audit.php');
 });

@@ -38,6 +38,8 @@ use App\Office\Models\Mipg\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\Mipg\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSchedule;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSeries;
+use App\Office\Models\Mipg\InternalAudit\AuditUnit;
+use App\Office\Models\Mipg\Processes\QualityProcess;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\ElectronicPayment;
@@ -210,6 +212,7 @@ class AppServiceProvider extends ServiceProvider
             'archive_transfer' => ArchiveTransfer::class,
             'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
+            'audit_unit' => AuditUnit::class,
             'assessment_detail' => AssessmentDetail::class,
             'authorized_invoice' => AuthorizedInvoice::class,
             'clearance_certificate' => ClearanceCertificate::class,
@@ -302,6 +305,7 @@ class AppServiceProvider extends ServiceProvider
             'property_record' => PropertyRecord::class,
             'property_type' => PropertyType::class,
             'publication' => Publication::class,
+            'quality_process' => QualityProcess::class,
             'role' => Role::class,
             'service' => Service::class,
             'site_visit' => SiteVisit::class,

@@ -10,7 +10,7 @@ import type { Person } from '@/office/types/documentManagement';
  * The window that picks a person of Financiero: a third party, searched
  * there, or an employee, filtered here.
  */
-const props = defineProps<{ title: string; source: 'parties' | 'employees'; clearLabel?: string }>();
+const props = defineProps<{ title: string; source: 'parties' | 'employees'; clearLabel?: string; /** Where the people are read from, for another module. */ url?: string }>();
 const emit = defineEmits<{ choose: [person: Person | null]; close: [] }>();
 
 const { busy, get } = useArchiveRequest();
@@ -23,7 +23,7 @@ const shown = computed(() => (props.source === 'parties' ? people.value : people
 
 async function load() {
     const asked = search.value;
-    const answer = await get<{ people: Person[] }>(props.source === 'parties' ? parties().url : employees().url, { search: asked }, true);
+    const answer = await get<{ people: Person[] }>(props.url ?? (props.source === 'parties' ? parties().url : employees().url), { search: asked }, true);
     // A newer search is on its way.
     if (answer && (props.source === 'employees' || asked === search.value)) {
         people.value = answer.people;

@@ -18,6 +18,8 @@ class RoutePermissionMap
 
     private const DOCUMENTS = 'office.mipg.document_management.';
 
+    private const INTERNAL_AUDIT = 'office.mipg.internal_audit.';
+
     private const AUDIT = 'office.audit.';
 
     /**
@@ -65,6 +67,7 @@ class RoutePermissionMap
     {
         $t = self::TREASURY;
         $d = self::DOCUMENTS;
+        $i = self::INTERNAL_AUDIT;
 
         return array_merge(
             self::group($t.'property_tax.index', [Permission::TreasuryAccess], ['']),
@@ -184,6 +187,9 @@ class RoutePermissionMap
             self::resource($d.'eliminations', Permission::ArchiveEliminationsView, Permission::ArchiveEliminationsManage, ['index', 'show', 'record', 'inventory'], ['publish', 'observe', 'answer', 'exclude', 'approve', 'execute', 'purge', 'annul']),
             self::resource($d.'eliminations', null, Permission::ArchiveEliminationsCreate, [], ['create', 'store']),
             self::group($d.'inventory.', [Permission::DocumentInventoryView], ['index', 'pdf', 'excel']),
+
+            self::resource('office.mipg.processes', Permission::ProcessesView, Permission::ProcessesManage, ['index', 'employees'], ['store', 'bring', 'update']),
+            self::resource($i.'units', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index'], ['store', 'add_processes', 'update']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 
