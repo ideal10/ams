@@ -82,7 +82,7 @@ class EntityPortalsTest extends TenantTestCase
             ->where('entity.name', $entity->name)
             ->where('entity.branding.logo', 'logo.png')
             ->where('entity.portals', ['counter'])
-            ->where('entity.modules', ['treasury'])
+            ->where('entity.modules', ['treasury', 'mipg'])
         );
     }
 
