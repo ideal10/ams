@@ -53,7 +53,8 @@ if ($stage === 'processed') {
     event(new JobProcessed('redis', $job));
 }
 
-ini_set('memory_limit', '64M');
+// Above what booting the app took, which PHP refuses to go below.
+ini_set('memory_limit', (string) (memory_get_usage(true) + 32 * 1024 * 1024));
 
 $hog = [];
 
