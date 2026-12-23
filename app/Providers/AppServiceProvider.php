@@ -38,10 +38,14 @@ use App\Office\Models\Mipg\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\Mipg\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSchedule;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSeries;
+use App\Office\Models\Mipg\InternalAudit\AuditMember;
 use App\Office\Models\Mipg\InternalAudit\AuditPlan;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanActivity;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanRating;
+use App\Office\Models\Mipg\InternalAudit\AuditRisk;
+use App\Office\Models\Mipg\InternalAudit\AuditTest;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
+use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\Mipg\Processes\QualityProcess;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Parties\Party;
@@ -215,9 +219,12 @@ class AppServiceProvider extends ServiceProvider
             'archive_transfer' => ArchiveTransfer::class,
             'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
+            'audit_member' => AuditMember::class,
             'audit_plan' => AuditPlan::class,
             'audit_plan_activity' => AuditPlanActivity::class,
             'audit_plan_rating' => AuditPlanRating::class,
+            'audit_risk' => AuditRisk::class,
+            'audit_test' => AuditTest::class,
             'audit_unit' => AuditUnit::class,
             'assessment_detail' => AssessmentDetail::class,
             'authorized_invoice' => AuthorizedInvoice::class,
@@ -283,6 +290,7 @@ class AppServiceProvider extends ServiceProvider
             'interest_discount' => InterestDiscount::class,
             'interest_rate' => InterestRate::class,
             'interest_link' => InterestLink::class,
+            'internal_audit' => InternalAudit::class,
             'invoice' => Invoice::class,
             'ledger_event' => LedgerEvent::class,
             'mass_account_statement_generation' => MassAccountStatementGeneration::class,

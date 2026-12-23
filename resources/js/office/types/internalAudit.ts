@@ -1,3 +1,4 @@
+import type { UiTone } from '@ideal10/stylebook';
 import type { Dependency } from '@/office/types/documentManagement';
 
 /** Who answers for something, as the server keeps it. */
@@ -107,3 +108,121 @@ export interface AuditPlanDetail extends Omit<AuditPlanSummary, 'activities_coun
     capacity: { total: number; deducted: number; available: number; needed: number; balance: number };
     warnings: string[];
 }
+
+export type AuditStatus = 'planning' | 'execution' | 'communication' | 'issued' | 'closed' | 'annulled';
+
+/** A user who may be in a team. */
+export interface Auditor {
+    id: string;
+    name: string;
+}
+
+export interface AuditRow {
+    id: string;
+    number: string;
+    title: string;
+    unit_name: string;
+    dependency_name: string;
+    auditee_name: string;
+    status: AuditStatus;
+    status_label: string;
+    starts_on: string;
+    ends_on: string;
+    is_late: boolean;
+    team: string;
+}
+
+/** What both internal control and who is audited see. */
+export interface AuditSummary extends AuditRow {
+    auditee_identification: string;
+    objective: string | null;
+    scope: string | null;
+    criteria: string | null;
+    scope_limitation: string | null;
+    period_from: string | null;
+    period_until: string | null;
+    opening_on: string | null;
+    commitment_signed_by: string;
+    commitment_signed_at: string | null;
+    representation_signed_by: string;
+    representation_signed_at: string | null;
+}
+
+export interface TeamMember extends Auditor {
+    is_lead: boolean;
+    declared_at: string | null;
+    conflict: string;
+}
+
+export interface AuditRisk {
+    id: string;
+    number: number;
+    description: string;
+    probability: number;
+    impact: number;
+    control: string;
+    design: Record<string, string>;
+    design_rating: number;
+    /** Its control is designed well enough to test how it works. */
+    is_testable: boolean;
+}
+
+export interface AuditTest {
+    id: string;
+    number: number;
+    name: string;
+    criterion: string;
+    procedure: string;
+    risk: string | null;
+    risk_number: number | null;
+    kind: 'operation' | 'substantive';
+    kind_label: string;
+    sampling: 'all' | 'statistical' | 'judgement';
+    sampling_label: string;
+    population: string;
+    sample: string;
+    sampling_reason: string;
+    assigned_to: string;
+    assignee: string;
+    due_on: string | null;
+    result: 'pending' | 'satisfactory' | 'exception' | 'not_applicable';
+    result_label: string;
+    sources: string;
+    details: string | null;
+    conclusion: string | null;
+    finished_by: string;
+    finished_at: string | null;
+    reviewed_by: string;
+    reviewed_at: string | null;
+    review_note: string;
+}
+
+export interface AuditDetail extends AuditSummary {
+    delegate_identification: string;
+    delegate_name: string;
+    understanding: string | null;
+    control_threshold: number;
+    annulment_reason: string;
+    programme_approved_by: string;
+    programme_approved_at: string | null;
+    members: TeamMember[];
+    risks: AuditRisk[];
+    tests: AuditTest[];
+}
+
+export interface ControlAttribute {
+    key: string;
+    label: string;
+    options: { key: string; label: string; points: number }[];
+}
+
+export interface AuditOptions {
+    controlAttributes: ControlAttribute[];
+    testKinds: Record<string, string>;
+    samplings: Record<string, string>;
+    today: string;
+}
+
+export const AUDIT_BADGES: Record<AuditStatus, UiTone> = {
+    planning: 'warning', execution: 'warning', communication: 'warning', issued: 'success', closed: 'success', annulled: 'danger',
+};

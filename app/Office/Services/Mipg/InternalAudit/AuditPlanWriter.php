@@ -132,6 +132,11 @@ class AuditPlanWriter
             }
 
             $this->assertOpen($activity);
+
+            if ($activity->exists && ($kind !== $activity->kind || $unit?->id !== $activity->internal_audit_unit_id) && $activity->hasAudit()) {
+                throw new InternalAuditException('plan.activity_has_audit');
+            }
+
             $activity->fill([
                 'kind' => $kind, 'internal_audit_unit_id' => $unit?->id, 'name' => $data['name'] !== '' ? $data['name'] : $kind->label().' a '.$unit?->identity()['name'],
                 'responsible' => $data['responsible'], 'starts_on' => $data['starts_on'], 'ends_on' => $data['ends_on'], 'auditor_days' => $data['auditor_days'],
@@ -158,6 +163,10 @@ class AuditPlanWriter
         $this->locked($plan, function (AuditPlan $plan) use ($activity, $reason): void {
             $activity = $this->activity($plan, $activity);
             $this->assertOpen($activity);
+
+            if ($activity->hasAudit()) {
+                throw new InternalAuditException('plan.activity_has_audit');
+            }
 
             if (! $plan->isApproved()) {
                 $activity->delete();

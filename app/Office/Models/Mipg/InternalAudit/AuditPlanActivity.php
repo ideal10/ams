@@ -4,10 +4,12 @@ namespace App\Office\Models\Mipg\InternalAudit;
 
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\Mipg\InternalAudit\ActivityKind;
+use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * An activity of the annual plan. Written only by `AuditPlanWriter`.
@@ -58,6 +60,17 @@ class AuditPlanActivity extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(AuditUnit::class, 'internal_audit_unit_id');
+    }
+
+    public function audits(): HasMany
+    {
+        return $this->hasMany(InternalAudit::class, 'internal_audit_plan_activity_id');
+    }
+
+    /** Whether it was opened as an audit that was not annulled. */
+    public function hasAudit(): bool
+    {
+        return $this->audits()->where('status', '!=', AuditStatus::Annulled)->exists();
     }
 
     public function isCancelled(): bool

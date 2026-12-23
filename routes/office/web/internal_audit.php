@@ -1,7 +1,10 @@
 <?php
 
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditPlanController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\AuditProgrammeController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\InternalAuditController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\MyAuditController;
 use App\Office\Http\Controllers\Mipg\Processes\ProcessController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,5 +43,37 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
         Route::post('/{plan}/approve_changes', 'approveChanges')->name('approve_changes');
         Route::get('/{plan}/pdf', 'pdf')->name('pdf');
         Route::get('/{plan}/excel', 'excel')->name('excel');
+    });
+
+    Route::prefix('audits')->name('audits.')->group(function () {
+        Route::controller(InternalAuditController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{audit}', 'show')->name('show');
+            Route::put('/{audit}', 'plan')->name('plan');
+            Route::put('/{audit}/team', 'team')->name('team');
+            Route::post('/{audit}/declare', 'declare')->name('declare');
+            Route::post('/{audit}/sign_commitment', 'signCommitment')->name('sign_commitment');
+            Route::put('/{audit}/limitation', 'limitScope')->name('limit_scope');
+            Route::post('/{audit}/approve_programme', 'approveProgramme')->name('approve_programme');
+            Route::post('/{audit}/annul', 'annul')->name('annul');
+            Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
+        });
+
+        Route::controller(AuditProgrammeController::class)->group(function () {
+            Route::post('/{audit}/risks', 'saveRisk')->name('store_risk');
+            Route::put('/{audit}/risks/{risk}', 'saveRisk')->name('update_risk');
+            Route::delete('/{audit}/risks/{risk}', 'deleteRisk')->name('delete_risk');
+            Route::post('/{audit}/tests', 'saveTest')->name('store_test');
+            Route::put('/{audit}/tests/{test}', 'saveTest')->name('update_test');
+            Route::delete('/{audit}/tests/{test}', 'deleteTest')->name('delete_test');
+        });
+    });
+
+    Route::controller(MyAuditController::class)->prefix('my_audits')->name('my_audits.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{audit}', 'show')->name('show');
+        Route::post('/{audit}/sign_representation', 'signRepresentation')->name('sign_representation');
+        Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
     });
 });

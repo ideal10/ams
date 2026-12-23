@@ -4,9 +4,14 @@ namespace Tests\Office\Feature\Mipg\InternalAudit\Concerns;
 
 use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\RoleName;
+use App\Office\Models\Mipg\InternalAudit\AuditPlan;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
+use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\OfficeUser;
+use App\Office\Services\Mipg\InternalAudit\AuditPlanWriter;
+use App\Office\Services\Mipg\InternalAudit\AuditTestWriter;
 use App\Office\Services\Mipg\InternalAudit\AuditUnitWriter;
+use App\Office\Services\Mipg\InternalAudit\InternalAuditWriter;
 use Closure;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\Client\Request;
@@ -80,6 +85,76 @@ trait BuildsInternalAudit
         return app(AuditUnitWriter::class)->save(null, [
             'kind' => 'dependency', 'name' => $name, 'dependency_code' => 2, 'owner_identification' => '200', 'legal_basis' => '', 'last_audited_on' => null, 'notes' => '', 'is_active' => true, ...$changes,
         ]);
+    }
+
+    /**
+     * The audit of a unit LUIS (200) answers for, just opened by the head,
+     * who stays signed in.
+     *
+     * @param  list<OfficeUser>  $team
+     */
+    protected function openAudit(array $team): InternalAudit
+    {
+        $plan = AuditPlan::query()->where('year', 2026)->first() ?? app(AuditPlanWriter::class)->create(2026);
+        $activity = app(AuditPlanWriter::class)->saveActivity($plan, null, [
+            'kind' => 'audit', 'unit' => $this->unit()->number, 'name' => '', 'responsible' => '', 'starts_on' => '2026-02-01', 'ends_on' => '2026-04-30', 'auditor_days' => 20, 'reason' => 'Prueba',
+        ]);
+
+        if (! $plan->refresh()->isApproved()) {
+            app(AuditPlanWriter::class)->approve($plan, '1', '2026-01-30');
+        }
+
+        return app(InternalAuditWriter::class)->open($activity->id, array_column($team, 'id'))->refresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    protected static function planning(array $changes = []): array
+    {
+        return [
+            'title' => 'Auditoría a Tesorería', 'auditee' => '200', 'delegate' => '300', 'objective' => 'Evaluar los recaudos', 'scope' => 'Los recaudos de 2025', 'criteria' => 'Ley 87 de 1993', 'understanding' => '',
+            'period_from' => '2025-01-01', 'period_until' => '2025-12-31', 'starts_on' => '2026-02-01', 'ends_on' => '2026-04-30', 'opening_on' => null, 'control_threshold' => 70, ...$changes,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    protected static function testData(OfficeUser $auditor, array $changes = []): array
+    {
+        return [
+            'risk' => null, 'kind' => 'substantive', 'name' => 'Recaudos sin consignar', 'criterion' => 'Decreto 1068', 'procedure' => 'Comparar recibos y extractos', 'sampling' => 'all', 'population' => '', 'sample' => '',
+            'sampling_reason' => '', 'assigned_to' => $auditor->id, 'due_on' => null, ...$changes,
+        ];
+    }
+
+    /**
+     * The audit with its letters signed and its programme approved: one test
+     * of the first auditor. The head stays signed in.
+     *
+     * @param  list<OfficeUser>  $team
+     */
+    protected function auditInExecution(OfficeUser $head, array $team, OfficeUser $auditee): InternalAudit
+    {
+        $audit = $this->openAudit($team);
+        app(InternalAuditWriter::class)->plan($audit, self::planning());
+        app(InternalAuditWriter::class)->signCommitment($audit);
+        app(AuditTestWriter::class)->save($audit, null, self::testData($team[0]));
+
+        foreach ($team as $member) {
+            $this->actingAs($member, 'office');
+            app(InternalAuditWriter::class)->declare($audit, '');
+        }
+
+        $this->actingAs($auditee, 'office');
+        app(InternalAuditWriter::class)->signRepresentation($audit);
+        $this->actingAs($head, 'office');
+        app(InternalAuditWriter::class)->approveProgramme($audit);
+
+        return $audit->refresh();
     }
 
     protected function assertRefused(string $message, Closure $action): void

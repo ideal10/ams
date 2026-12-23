@@ -4,6 +4,7 @@ namespace App\Office\Services\Mipg\InternalAudit;
 
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Exceptions\Mipg\InternalAudit\InternalAuditException;
+use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\OfficeUser;
 
 /**
@@ -55,6 +56,18 @@ final readonly class InternalAuditAccess
     public function isAny(?string ...$documents): bool
     {
         return $this->document !== '' && in_array($this->document, $documents, true);
+    }
+
+    /** Whether the user changes the audit: the head, and the auditors of its team. */
+    public function worksOn(InternalAudit $audit): bool
+    {
+        return $this->directs || ($this->audits && $audit->members()->where('office_user_id', $this->userId)->exists());
+    }
+
+    /** Whether the user is who answers for the audited unit, or whom they delegated. */
+    public function answersFor(InternalAudit $audit): bool
+    {
+        return $this->responds && $this->isAny($audit->auditee_identification, $audit->delegate_identification);
     }
 
     /**
