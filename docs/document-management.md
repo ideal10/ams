@@ -23,6 +23,15 @@ nothing is asked to Financiero.
 The archive starts empty: nothing is imported from Financiero, whose own
 screens stay as they are. The two archives do not know each other.
 
+### Inside Financiero
+
+Financiero hosts the module in one page, `/ams-document_management`, reached
+from Herramientas MIPG (its `docs/ams-modules.md`). Whoever opens it is signed in
+with the mirror of their Financiero user. A user AMS did not have starts with
+`OFFICE_EMBED_DEFAULT_ROLE`, **super admin by default, who is a keeper of the
+archive and manages every file**: set a narrower role before giving the menu entry
+to the staff.
+
 ## Where things are
 
 | | |

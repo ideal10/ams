@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiAlert, UiButton, UiDateInput, UiDocumentCard, UiFormGrid, UiInput, UiModal, UiTable, UiTabs, type UiColumn } from '@ideal10/stylebook';
+import { openUrl } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { useArchiveRequest, type Written } from '@/office/composables/useArchiveRequest';
 import { useMessages } from '@/office/composables/useMessages';
@@ -160,7 +161,7 @@ const purge = async () => finish(await send(eliminations.purge(number)));
 
 function openFile(file: string) {
     if (canOpenFiles) {
-        window.open(showFile(file).url, '_blank', 'noopener');
+        openUrl(showFile(file).url, '_blank');
     }
 }
 </script>

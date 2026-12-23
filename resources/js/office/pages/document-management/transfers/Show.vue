@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { openUrl } from '@/shared/embed/bridge';
 import { UiAlert, UiBadge, UiButton, UiCheckbox, UiDetails, UiFilters, UiFormStatus, UiInput, UiPanel, UiSelect, UiTable, type UiColumn, type UiTone } from '@ideal10/stylebook';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { useArchiveRequest, type Written } from '@/office/composables/useArchiveRequest';
@@ -38,7 +39,7 @@ function placeAll() {
 /** In another tab, so the answers are not lost. */
 function openFile(file: TransferredFile) {
     if (canOpenFiles) {
-        window.open(showFile(file.number).url, '_blank', 'noopener');
+        openUrl(showFile(file.number).url, '_blank');
     }
 }
 
