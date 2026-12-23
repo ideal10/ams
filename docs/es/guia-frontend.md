@@ -272,6 +272,22 @@ Reglas:
 - deshabilitar o indicar acciones de larga duración cuando corresponda;
 - mantener los nombres de ruta centralizados en una constante `routePrefix`.
 
+### Fechas
+
+`shared/components/date-picker/DateField.vue` es una fecha escrita como
+`dd/mm/aaaa` en cualquier navegador, con el aspecto del calendario de Financiero.
+Su modelo es `YYYY-MM-DD`, o vacío mientras no haya una fecha completa. `min` y
+`max` bloquean los días por fuera; el servidor igual valida. Las cuentas de
+fechas están en `shared/dates/calendar.ts` y las prueba
+`tests/Visual/calendar-dates.spec.ts`.
+
+```vue
+<DateField id="due" v-model="form.due_on" :min="today"></DateField>
+```
+
+Lo usan las pantallas de gestión documental; las demás siguen con el campo del
+navegador.
+
 ### Confirmando Acciones Destructivas
 
 Nunca construir una UI de confirmación específica de página (intercambio de

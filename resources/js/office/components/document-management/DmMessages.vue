@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { UiAlert, UiButton, UiDateInput, UiInput, UiModal } from '@ideal10/stylebook';
+import { UiAlert, UiButton, UiInput, UiModal } from '@ideal10/stylebook';
+import DateField from '@/shared/components/date-picker/DateField.vue';
 import { useMessages } from '@/office/composables/useMessages';
 
 /** Draws the message `useMessages` has open. */
@@ -39,7 +40,7 @@ function accept() {
             <UiAlert :tone="TONES[state.current.kind]" :message="state.current.text ?? ''"></UiAlert>
             <div v-if="state.current.input" class="flex flex-col gap-1">
                 <label class="text-note text-muted" for="dm-message-input">{{ state.current.input.label }}</label>
-                <UiDateInput v-if="state.current.input.type === 'date'" id="dm-message-input" v-model="value"></UiDateInput>
+                <DateField v-if="state.current.input.type === 'date'" id="dm-message-input" v-model="value"></DateField>
                 <UiInput v-else id="dm-message-input" v-model="value" :maxlength="state.current.input.maxlength"></UiInput>
                 <p v-if="error" class="m-0 text-note text-danger-text" role="alert">{{ error }}</p>
             </div>

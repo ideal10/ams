@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { UiAlert, UiDateInput, UiSelect } from '@ideal10/stylebook';
+import { UiAlert, UiSelect } from '@ideal10/stylebook';
+import DateField from '@/shared/components/date-picker/DateField.vue';
 import DmAction from '@/office/components/document-management/DmAction.vue';
 import DmDialog from '@/office/components/document-management/DmDialog.vue';
 import DmField from '@/office/components/document-management/DmField.vue';
@@ -40,7 +41,7 @@ onMounted(load);
         <div class="flex flex-col gap-gap">
             <p class="text-copy">Al cerrarlo ya no recibe documentos y empieza a contar la retención, con la tabla vigente ese día. Imprima después la hoja de control o el índice para firmarlos.</p>
             <div class="flex flex-wrap items-end gap-gap">
-                <DmField id="closing-date" label="Fecha de cierre" size="md" required><UiDateInput id="closing-date" v-model="date" :min="file.last_date ?? undefined" :max="today" @update:model-value="load"></UiDateInput></DmField>
+                <DmField id="closing-date" label="Fecha de cierre" size="md" required><DateField id="closing-date" v-model="date" :min="file.last_date ?? undefined" :max="today" @change="load"></DateField></DmField>
                 <DmField id="closing-series" label="Serie" size="xl" required>
                     <UiSelect id="closing-series" v-model="seriesId" placeholder="Seleccione la equivalente" :options="seriesOptions"></UiSelect>
                 </DmField>

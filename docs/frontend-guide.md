@@ -278,6 +278,20 @@ Rules:
 - disable or indicate long-running actions when appropriate;
 - keep route names centralized in a `routePrefix` constant.
 
+### Dates
+
+`shared/components/date-picker/DateField.vue` is a date written as `dd/mm/aaaa`
+in any browser, drawn by the stylebook's `UiDateInput`. Its model is
+`YYYY-MM-DD`, or empty while there is no whole date. `min` and `max` lock the
+days outside them; the server still validates. The date arithmetic is in
+`shared/dates/calendar.ts`, tested by `tests/Visual/calendar-dates.spec.ts`.
+
+```vue
+<DateField id="due" v-model="form.due_on" :min="today"></DateField>
+```
+
+The document management pages use it; the others keep the browser's field.
+
 ### Confirming Destructive Actions
 
 Never build a page-specific confirm UI (inline button swaps, custom

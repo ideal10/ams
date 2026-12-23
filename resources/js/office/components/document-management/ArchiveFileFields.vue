@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { UiBadge, UiDateInput, UiFormGrid, UiInput, UiPanel, UiSegmented, UiSelect, UiTextarea } from '@ideal10/stylebook';
+import { UiBadge, UiFormGrid, UiInput, UiPanel, UiSegmented, UiSelect, UiTextarea } from '@ideal10/stylebook';
+import DateField from '@/shared/components/date-picker/DateField.vue';
 import DmField from '@/office/components/document-management/DmField.vue';
 import { retentionOf } from '@/office/formatting/archiveFiles';
 import type { ArchiveFileDetail, ArchiveFileForm, ArchiveFileOptions } from '@/office/types/documentManagement';
@@ -43,7 +44,7 @@ const placeOptions = computed(() => [
                     <span v-else class="text-muted">Opcional. Clic para buscar por documento o nombre</span>
                 </button>
             </div>
-            <DmField id="file-opened" label="Fecha de apertura" required><UiDateInput id="file-opened" v-model="form.opened_on" :max="options.today"></UiDateInput></DmField>
+            <DmField id="file-opened" label="Fecha de apertura" required><DateField id="file-opened" v-model="form.opened_on" :max="options.today"></DateField></DmField>
             <UiSegmented v-model="form.support" label="Soporte" required :options="supportOptions"></UiSegmented>
             <UiSegmented v-model="form.access_level" class="ui-span-2" label="Acceso a la información" required :options="accessOptions"></UiSegmented>
             <DmField v-if="form.access_level !== 'public'" id="file-reason" label="Norma o motivo" size="full" required><UiInput id="file-reason" v-model="form.access_reason" maxlength="300" placeholder="Por qué la información no es pública"></UiInput></DmField>

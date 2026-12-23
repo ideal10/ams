@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, markRaw, ref } from 'vue';
-import { UiDateInput, UiInput, UiPanel } from '@ideal10/stylebook';
+import { UiInput, UiPanel } from '@ideal10/stylebook';
+import DateField from '@/shared/components/date-picker/DateField.vue';
 import DmAction from '@/office/components/document-management/DmAction.vue';
 import DmField from '@/office/components/document-management/DmField.vue';
 import DmOptionField from '@/office/components/document-management/DmOptionField.vue';
@@ -99,7 +100,7 @@ function save() {
                     <div class="flex flex-wrap items-end gap-gap">
                         <DmField :id="`new-type-${document.key}`" label="Tipo documental" size="lg" required><DmOptionField :id="`new-type-${document.key}`" v-model="document.type" :options="types"></DmOptionField></DmField>
                         <DmField :id="`new-name-${document.key}`" label="Nombre" size="xl" required><UiInput :id="`new-name-${document.key}`" v-model="document.name" maxlength="300"></UiInput></DmField>
-                        <DmField :id="`new-date-${document.key}`" label="Fecha" size="md" required><UiDateInput :id="`new-date-${document.key}`" v-model="document.date" :max="today"></UiDateInput></DmField>
+                        <DmField :id="`new-date-${document.key}`" label="Fecha" size="md" required><DateField :id="`new-date-${document.key}`" v-model="document.date" :max="today"></DateField></DmField>
                         <DmField v-if="!document.upload" :id="`new-folios-${document.key}`" label="Folios" size="md" required><UiInput :id="`new-folios-${document.key}`" v-model="document.folios" inputmode="numeric" maxlength="5"></UiInput></DmField>
                     </div>
                 </li>
