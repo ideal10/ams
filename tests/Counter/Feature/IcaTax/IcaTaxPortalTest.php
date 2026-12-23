@@ -71,7 +71,7 @@ class IcaTaxPortalTest extends TenantTestCase
 
         $other = CounterUserFactory::new()->create();
         $this->actingAs($other, 'counter')
-            ->post(route('counter.ica.link'), ['identification_number' => '900123456', 'access_code' => $code, 'role' => 'accountant'])
+            ->post(route('counter.ica.link'), ['identification_number' => '900123456', 'access_code' => $code, 'role' => 'accountant'], ['X-Inertia' => 'true'])
             ->assertSessionHas('counter.error');
         $this->assertSame(1, Representation::count());
     }
@@ -81,7 +81,7 @@ class IcaTaxPortalTest extends TenantTestCase
         $code = app(IcaPortal::class)->issueAccessCode($this->taxpayer, (string) $this->staff->id);
         $link = fn (string $identification, string $typed) => $this->actingAs($this->citizen, 'counter')
             ->from(route('counter.ica.index'))
-            ->post(route('counter.ica.link'), ['identification_number' => $identification, 'access_code' => $typed, 'role' => 'taxpayer']);
+            ->post(route('counter.ica.link'), ['identification_number' => $identification, 'access_code' => $typed, 'role' => 'taxpayer'], ['X-Inertia' => 'true']);
 
         $link('123', $code)->assertSessionHas('counter.error', __('exceptions.office.ica_tax.access_code_invalid'));
         $this->travel(2)->minutes();
@@ -158,7 +158,7 @@ class IcaTaxPortalTest extends TenantTestCase
         $this->assertSame([DeclarationStatus::DRAFT, FiledVia::COUNTER, $this->citizen->id], [$draft->status, $draft->filed_via, $draft->counter_user_id]);
 
         $this->actingAs($this->citizen, 'counter')
-            ->post(route('counter.ica.declarations.sign', $draft), ['password' => 'not-it', 'accept' => '1'])
+            ->post(route('counter.ica.declarations.sign', $draft), ['password' => 'not-it', 'accept' => '1'], ['X-Inertia' => 'true'])
             ->assertSessionHas('counter.error', __('exceptions.office.ica_tax.signature_failed'));
         $this->assertSame(DeclarationStatus::DRAFT, $draft->refresh()->status);
 
@@ -260,7 +260,7 @@ class IcaTaxPortalTest extends TenantTestCase
                 'establishment' => ['name' => 'TIENDA'],
                 'activities' => [$this->activity->id],
                 'role' => 'taxpayer',
-            ])
+            ], ['X-Inertia' => 'true'])
             ->assertSessionHas('counter.error', __('exceptions.office.ica_tax.request_pending'));
 
         $this->actingAs($this->staff, 'office')->get(route('office.treasury.ica_portal.requests'))->assertOk();
@@ -275,7 +275,7 @@ class IcaTaxPortalTest extends TenantTestCase
         $this->assertSame('registration', Representation::query()->where('taxpayer_id', $taxpayer->id)->sole()->verified_by_method);
 
         $this->actingAs($this->staff, 'office')
-            ->post(route('office.treasury.ica_portal.reject', $request), ['note' => 'Tarde'])
+            ->post(route('office.treasury.ica_portal.reject', $request), ['note' => 'Tarde'], ['X-Inertia' => 'true'])
             ->assertSessionHas('office.error', __('exceptions.office.ica_tax.request_reviewed'));
     }
 

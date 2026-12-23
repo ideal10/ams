@@ -2,8 +2,12 @@
 
 namespace App\Counter\Http\Requests\IcaTax;
 
+use App\Counter\Models\CounterUser;
 use App\Office\Enums\Treasury\IcaTax\CalculationMode;
 use App\Office\Http\Requests\Treasury\IcaTax\SaveDeclarationRequest;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\Taxpayer;
+use App\Office\Services\Treasury\IcaTax\IcaPortal;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -18,6 +22,26 @@ class SaveCounterDeclarationRequest extends SaveDeclarationRequest
 {
     /** Keys only staff may send. */
     private const array STAFF_ONLY = ['manual_amounts', 'overrides', 'discount_percentage', 'interest_percentage', 'filed_on', 'paid_on', 'taxpayer_id'];
+
+    /**
+     * Answers 404 before the rules run, so their messages never tell a user
+     * that a taxpayer or a declaration he does not represent exists.
+     */
+    public function authorize(IcaPortal $portal): bool
+    {
+        /** @var CounterUser $user */
+        $user = $this->user('counter');
+        $declaration = $this->route('declaration');
+        $taxpayer = $this->route('taxpayer');
+
+        abort_unless(match (true) {
+            $declaration instanceof Declaration => $portal->canEdit($user, $declaration),
+            $taxpayer instanceof Taxpayer => $portal->representation($user, $taxpayer) !== null,
+            default => false,
+        }, 404);
+
+        return true;
+    }
 
     /**
      * @return array<string, mixed>
