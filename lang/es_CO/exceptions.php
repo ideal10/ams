@@ -153,6 +153,10 @@ return [
                 'parties_unavailable' => 'Financiero no responde y de allí salen los terceros. Intente más tarde.',
             ],
             'process' => [
+                'none_chosen' => 'Elija por lo menos un expediente.',
+                'unknown' => 'Uno de los expedientes no existe.',
+                'moving' => 'El expediente :file está en la transferencia :transfer, sin recibir.',
+                'altered' => 'Expediente :file: el documento :position, «:name», no está o cambió desde que se cargó.',
                 'lent' => 'El expediente :file está prestado (préstamo :loan): primero debe devolverse.',
             ],
             'loan' => [
@@ -166,6 +170,15 @@ return [
                 'without_paper' => 'Solo se prestan expedientes con documentos en papel que no se hayan eliminado.',
                 'reserved' => 'Es un expediente reservado: primero hay que dar acceso al funcionario.',
                 'past_day' => 'Elija hasta cuándo se presta: hoy o después.',
+            ],
+            'transfer' => [
+                'not_eligible' => 'El expediente :file no se puede transferir: debe estar cerrado, con su retención cumplida, y ser de la dependencia.',
+                'only_keeper' => 'Solo el encargado del archivo recibe transferencias.',
+                'without_answer' => 'Falta decir si se acepta el expediente :file.',
+                'without_reason' => 'Escriba por qué se devuelve el expediente :file.',
+                'none_accepted' => 'Si no se acepta ningún expediente, anule la transferencia.',
+                'not_annulled' => 'No puede anular esta transferencia.',
+                'finished' => 'La transferencia ya fue recibida o anulada.',
             ],
             'location' => [
                 'wrong_holder' => 'La ubicación que la contiene no sirve: debe estar activa, ser del mismo archivo y de un nivel superior.',

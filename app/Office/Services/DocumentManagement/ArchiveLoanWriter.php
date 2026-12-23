@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ArchiveLoanWriter
 {
-    public function __construct(private ArchiveAccess $access, private FinancieroOrganization $organization) {}
+    public function __construct(private ArchiveAccess $access, private ArchiveProcesses $processes, private FinancieroOrganization $organization) {}
 
     /**
      * @param  string  $fileNumber  "2026-00012"
@@ -76,6 +76,7 @@ class ArchiveLoanWriter
         DB::transaction(function () use ($loan, $until): void {
             [$loan, $file] = $this->attended($loan, ArchiveLoanStatus::Requested);
             $this->assertLendable($file, $loan->borrower_identification);
+            $this->processes->assertNotMoving($file);
             $holder = $file->loans()->where('status', ArchiveLoanStatus::Delivered)->value('borrower_name');
 
             if ($holder !== null) {

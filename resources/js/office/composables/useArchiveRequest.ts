@@ -37,6 +37,10 @@ function toFormData(data: Payload, form = new FormData(), prefix = ''): FormData
     return form;
 }
 
+function hasFile(value: unknown): boolean {
+    return value instanceof File || (value !== null && typeof value === 'object' && Object.values(value).some(hasFile));
+}
+
 function failure(error: unknown): RequestFailure {
     const data = axios.isAxiosError(error) ? error.response?.data : null;
     const errors = data?.errors ? (Object.values(data.errors) as string[][]).flat() : [];
@@ -93,8 +97,10 @@ export function useArchiveRequest() {
         /** A quiet one, as while typing, does not cover the page with the loading. */
         get: <T>(url: string, params: Payload = {}, isQuiet = false) => run<T>(() => axios.get<T>(url, { params, headers: { Accept: 'application/json' } }), undefined, isQuiet),
 
-        /** Sends as a form, so files can go along. */
+        /** Sends as JSON, or as a form when files go along: PHP drops what a form has over a thousand fields. */
         send: <T = Written>(route: { url: string; method: string }, data: Payload = {}, onFailure?: (failure: RequestFailure) => void) =>
-            run<T>(() => axios.post<T>(route.url, toFormData(route.method === 'post' ? data : { ...data, _method: route.method }), { headers: { Accept: 'application/json' } }), onFailure),
+            run<T>(() => (hasFile(data)
+                ? axios.post<T>(route.url, toFormData(route.method === 'post' ? data : { ...data, _method: route.method }), { headers: { Accept: 'application/json' } })
+                : axios.request<T>({ url: route.url, method: route.method, data, headers: { Accept: 'application/json' } })), onFailure),
     };
 }

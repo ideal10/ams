@@ -27,6 +27,8 @@ use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\ArchiveFileGrant;
 use App\Office\Models\DocumentManagement\ArchiveLoan;
 use App\Office\Models\DocumentManagement\ArchiveLocation;
+use App\Office\Models\DocumentManagement\ArchiveTransfer;
+use App\Office\Models\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\DocumentManagement\RetentionSchedule;
 use App\Office\Models\DocumentManagement\RetentionSeries;
@@ -197,6 +199,8 @@ class AppServiceProvider extends ServiceProvider
             'archive_file_grant' => ArchiveFileGrant::class,
             'archive_loan' => ArchiveLoan::class,
             'archive_location' => ArchiveLocation::class,
+            'archive_transfer' => ArchiveTransfer::class,
+            'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
             'assessment_detail' => AssessmentDetail::class,
             'authorized_invoice' => AuthorizedInvoice::class,

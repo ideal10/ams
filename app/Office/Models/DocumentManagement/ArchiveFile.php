@@ -7,6 +7,7 @@ use App\Office\Enums\DocumentManagement\AccessLevel;
 use App\Office\Enums\DocumentManagement\ArchiveFileStatus;
 use App\Office\Enums\DocumentManagement\ArchiveStage;
 use App\Office\Enums\DocumentManagement\ArchiveSupport;
+use App\Office\Enums\DocumentManagement\ArchiveTransferStatus;
 use App\Office\Enums\DocumentManagement\FinalDisposition;
 use App\Office\Models\OfficeUser;
 use Carbon\CarbonInterface;
@@ -119,6 +120,11 @@ class ArchiveFile extends Model
         return $this->hasMany(ArchiveLoan::class);
     }
 
+    public function transferItems(): HasMany
+    {
+        return $this->hasMany(ArchiveTransferItem::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(OfficeUser::class, 'created_by');
@@ -160,5 +166,12 @@ class ArchiveFile extends Model
     protected function existing(Builder $query): void
     {
         $query->where('status', '!=', ArchiveFileStatus::Eliminated);
+    }
+
+    /** The ones that are in no process that would move or end them. */
+    #[Scope]
+    protected function idle(Builder $query): void
+    {
+        $query->whereDoesntHave('transferItems.transfer', fn (Builder $transfer): Builder => $transfer->where('status', ArchiveTransferStatus::Sent));
     }
 }

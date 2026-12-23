@@ -17,6 +17,7 @@ use App\Models\OAuthClient;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\DocumentManagement\ArchiveDocument;
 use App\Office\Models\DocumentManagement\ArchiveFileGrant;
+use App\Office\Models\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\DocumentManagement\RetentionSeries;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
@@ -68,6 +69,7 @@ class AuditCoverageTest extends TestCase
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
         ArchiveDocument::class => 'Document of a file, in the audit entry of the file.',
         ArchiveFileGrant::class => 'Access to a file, in the audit entry of the file.',
+        ArchiveTransferItem::class => 'File of a transfer, in the audit entry of the transfer.',
         RetentionSeries::class => 'Row of a retention schedule; its changes are part of the audit entry of the schedule.',
         RetentionDocumentType::class => 'Document type of a series, in the audit entry of the retention schedule.',
         CounterUser::class => 'Citizen self-registration; high volume and not staff-managed.',

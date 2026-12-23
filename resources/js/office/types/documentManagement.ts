@@ -237,3 +237,35 @@ export interface ArchiveLoan {
     can_attend: boolean;
     is_own: boolean;
 }
+
+export type TransferStatus = 'sent' | 'received' | 'annulled';
+
+export interface ArchiveTransfer {
+    id: string;
+    number: string;
+    kind: 'primary' | 'secondary';
+    kind_label: string;
+    dependency_name: string;
+    status: TransferStatus;
+    status_label: string;
+    notes: string;
+    finishing_note: string;
+    items_count: number;
+    accepted_count: number;
+    sent_by: string;
+    sent_at: string;
+    finished_by: string;
+    finished_at: string;
+}
+
+export interface TransferredFile extends ArchiveFileRow {
+    /** Null until the transfer is received. */
+    is_accepted: boolean | null;
+    reason: string;
+}
+
+export interface ArchiveTransferDetail extends ArchiveTransfer {
+    files: TransferredFile[];
+    /** How many of its files the person may not see. */
+    hidden: number;
+}

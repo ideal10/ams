@@ -39,6 +39,7 @@ class ArchiveFileWriter
         private ArchiveLocationTree $locations,
         private ArchiveStorage $storage,
         private ArchiveParties $parties,
+        private ArchiveProcesses $processes,
         private FinancieroOrganization $organization,
     ) {}
 
@@ -118,6 +119,7 @@ class ArchiveFileWriter
                 throw new DocumentManagementException('file.only_keeper_locates');
             }
 
+            $this->processes->assertNotMoving($locked);
             $this->assertLocation($locationId, $locked->stage->places(), $locked->location_id);
             $this->auditPlace($locked, $locationId);
             $locked->fill(['location_id' => $locationId, 'folder' => $folder])->save();
@@ -250,6 +252,7 @@ class ArchiveFileWriter
                 throw new DocumentManagementException('file.not_reopened');
             }
 
+            $this->processes->assertNotMoving($locked);
             $locked->addAuditChanges(['reopening_reason' => ['old' => null, 'new' => $reason]]);
             $locked->fill([
                 'status' => ArchiveFileStatus::Open, 'closed_on' => null, 'management_years' => null, 'central_years' => null, 'disposition' => null,

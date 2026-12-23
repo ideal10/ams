@@ -3,6 +3,7 @@
 use App\Office\Http\Controllers\DocumentManagement\ArchiveFileController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLoanController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLocationController;
+use App\Office\Http\Controllers\DocumentManagement\ArchiveTransferController;
 use App\Office\Http\Controllers\DocumentManagement\CentralArchiveController;
 use App\Office\Http\Controllers\DocumentManagement\DocumentInventoryController;
 use App\Office\Http\Controllers\DocumentManagement\RetentionScheduleController;
@@ -82,5 +83,17 @@ Route::prefix('document_management')->name('document_management.')->group(functi
         Route::post('/{loan}/reject', 'reject')->name('reject');
         Route::post('/{loan}/withdraw', 'withdraw')->name('withdraw');
         Route::get('/{loan}/pdf', 'pdf')->name('pdf');
+    });
+
+    Route::controller(ArchiveTransferController::class)->prefix('transfers')->name('transfers.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::get('/candidates', 'candidates')->name('candidates');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{transfer}', 'show')->name('show');
+        Route::post('/{transfer}/receive', 'receive')->name('receive');
+        Route::post('/{transfer}/annul', 'annul')->name('annul');
+        Route::get('/{transfer}/record', 'record')->name('record');
+        Route::get('/{transfer}/inventory', 'inventory')->name('inventory');
     });
 });

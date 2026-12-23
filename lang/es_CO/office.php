@@ -47,6 +47,7 @@ return [
             'archive_file' => 'Expediente',
             'archive_loan' => 'Préstamo de expediente',
             'archive_location' => 'Ubicación de archivo',
+            'archive_transfer' => 'Transferencia documental',
             'retention_schedule' => 'Tabla de retención documental',
             'office_user' => 'Usuario',
             'role' => 'Rol',

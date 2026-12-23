@@ -179,6 +179,8 @@ class RoutePermissionMap
             self::group($d.'central_archive.', [Permission::CentralArchiveView], ['index', 'files', 'label']),
             self::resource($d.'loans', Permission::ArchiveLoansView, Permission::ArchiveLoansManage, ['index', 'pdf'], ['deliver', 'receive', 'reject']),
             self::resource($d.'loans', null, Permission::ArchiveLoansCreate, [], ['options', 'files', 'store', 'withdraw']),
+            self::resource($d.'transfers', Permission::ArchiveTransfersView, Permission::ArchiveTransfersManage, ['index', 'show', 'record', 'inventory'], ['receive', 'annul']),
+            self::resource($d.'transfers', null, Permission::ArchiveTransfersCreate, [], ['create', 'candidates', 'store']),
             self::group($d.'inventory.', [Permission::DocumentInventoryView], ['index', 'pdf', 'excel']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
