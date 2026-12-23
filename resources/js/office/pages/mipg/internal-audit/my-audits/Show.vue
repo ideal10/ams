@@ -11,10 +11,11 @@ import { useArchiveRequest, type Written } from '@/office/composables/useArchive
 import { useMessages } from '@/office/composables/useMessages';
 import { shortDate } from '@/office/formatting/archive';
 import * as mine from '@/routes/office/mipg/internal_audit/my_audits';
+import { show as showPlan } from '@/routes/office/mipg/internal_audit/my_plans';
 import { AUDIT_BADGES, CRITICALITY_BADGES, FINDING_BADGES, REQUEST_BADGES, type AuditFinding, type AuditSummary, type InformationRequest } from '@/office/types/internalAudit';
 
 /** An audit as who is audited sees it. */
-const props = defineProps<{ audit: AuditSummary & { pending: string[]; can_sign: boolean; can_answer: boolean; requests: InformationRequest[]; findings: AuditFinding[]; can_respond: boolean } }>();
+const props = defineProps<{ audit: AuditSummary & { pending: string[]; can_sign: boolean; can_answer: boolean; requests: InformationRequest[]; findings: AuditFinding[]; can_respond: boolean; needs_plan: boolean } }>();
 
 const messages = useMessages();
 const { busy, send } = useArchiveRequest();
@@ -79,6 +80,13 @@ function openAnswer(request: InformationRequest) {
     }
 }
 
+async function openPlan() {
+    const answer = await send(mine.open_plan(number));
+    if (answer?.id) {
+        router.visit(showPlan(String(answer.id)).url);
+    }
+}
+
 const finding = ref<AuditFinding | null>(null);
 /** Empty until the person chooses. */
 const accepts = ref<'' | '1' | '0'>('');
@@ -114,6 +122,8 @@ const saveAnswer = async () => finish(await send(mine.answer_request({ audit: nu
             <UiButton as="a" icon="print" label="Compromiso" target="_blank" :href="mine.letter({ audit: number, letter: 'commitment' }).url"></UiButton>
             <UiButton as="a" icon="print" label="Representación" target="_blank" :href="mine.letter({ audit: number, letter: 'representation' }).url"></UiButton>
             <UiButton v-if="audit.can_sign" variant="primary" icon="check" label="Firmar representación" :disabled="busy" @click="sign"></UiButton>
+            <UiButton v-if="audit.needs_plan" variant="primary" icon="list" label="Formular plan de mejoramiento" :disabled="busy" @click="openPlan"></UiButton>
+            <UiButton v-if="audit.improvement_plan" icon="list" :label="`Plan ${audit.improvement_plan}`" :href="showPlan(audit.improvement_plan).url"></UiButton>
         </IaRecordHeader>
         <UiPanel v-if="audit.findings.length" title="Hallazgos" flush>
             <template v-if="audit.answers_until" #actions><span class="text-muted">Reunión preliminar {{ shortDate(audit.preliminary_on) }} · plazo para responder {{ shortDate(audit.answers_until) }}</span></template>

@@ -98,6 +98,8 @@ class InternalAuditCatalog
             'period_from' => $audit->period_from?->toDateString(),
             'period_until' => $audit->period_until?->toDateString(),
             'opening_on' => $audit->opening_on?->toDateString(),
+            'improvement_plan' => $audit->improvementPlan?->number,
+            'improvement_plan_status' => $audit->improvementPlan?->status->label(),
             'preliminary_on' => $audit->preliminary_on?->toDateString(),
             'answers_until' => $audit->answers_until?->toDateString(),
             'commitment_signed_by' => $audit->commitmentSigner->name ?? '',

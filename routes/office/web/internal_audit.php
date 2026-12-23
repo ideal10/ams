@@ -5,6 +5,7 @@ use App\Office\Http\Controllers\Mipg\InternalAudit\AuditFindingController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditProgrammeController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\ImprovementPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\InternalAuditController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\MyAuditController;
 use App\Office\Http\Controllers\Mipg\Processes\ProcessController;
@@ -93,12 +94,45 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
         });
     });
 
+    Route::controller(ImprovementPlanController::class)->group(function () {
+        Route::prefix('improvement_plans')->name('improvement_plans.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/excel', 'excel')->name('excel');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{plan}', 'update')->name('update');
+            Route::post('/{plan}/opinion', 'opinion')->name('opinion');
+            Route::post('/{plan}/send_back', 'sendBack')->name('send_back');
+            Route::post('/{plan}/approve', 'approve')->name('approve');
+            Route::post('/{plan}/actions/{action}/verify', 'verify')->name('verify');
+            Route::post('/{plan}/actions/{action}/return', 'returnAction')->name('return_action');
+            Route::post('/{plan}/actions/{action}/decide_change', 'decideChange')->name('decide_change');
+        });
+
+        // What its unit does, also from Mis Auditorías.
+        foreach (['improvement_plans', 'my_plans'] as $area) {
+            Route::prefix($area)->name($area.'.')->group(function () {
+                Route::get('/{plan}', 'show')->name('show');
+                Route::get('/{plan}/pdf', 'pdf')->name('pdf');
+                Route::get('/{plan}/documents/{document}', 'document')->name('document');
+                Route::post('/{plan}/submit', 'submit')->name('submit');
+                Route::post('/{plan}/actions', 'saveAction')->name('store_action');
+                Route::put('/{plan}/actions/{action}', 'saveAction')->name('update_action');
+                Route::delete('/{plan}/actions/{action}', 'deleteAction')->name('delete_action');
+                Route::post('/{plan}/actions/{action}/report', 'report')->name('report');
+                Route::post('/{plan}/actions/{action}/request_change', 'requestChange')->name('request_change');
+            });
+        }
+    });
+
+    Route::get('/my_employees', [ProcessController::class, 'employees'])->name('my_plans.employees');
+
     Route::controller(MyAuditController::class)->prefix('my_audits')->name('my_audits.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/{audit}', 'show')->name('show');
         Route::post('/{audit}/sign_representation', 'signRepresentation')->name('sign_representation');
         Route::post('/{audit}/requests/{information}/answer', 'answerRequest')->name('answer_request');
         Route::post('/{audit}/findings/{finding}/respond', 'respond')->name('respond_finding');
+        Route::post('/{audit}/plan', 'openPlan')->name('open_plan');
         Route::get('/{audit}/documents/{document}', 'document')->name('document');
         Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
     });

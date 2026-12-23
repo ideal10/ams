@@ -20,6 +20,7 @@ import { usePermissions } from '@/office/composables/usePermissions';
 import { useUnsavedChanges } from '@/office/composables/useUnsavedChanges';
 import { shortDate } from '@/office/formatting/archive';
 import * as audits from '@/routes/office/mipg/internal_audit/audits';
+import { show as showPlan } from '@/routes/office/mipg/internal_audit/improvement_plans';
 import type { Neighbors } from '@/office/types/documentManagement';
 import { AUDIT_BADGES, RESULT_BADGES, type AuditDetail, type AuditDocument, type AuditOptions, type Auditor, type AuditRisk, type AuditTest } from '@/office/types/internalAudit';
 
@@ -219,10 +220,11 @@ async function annul() {
                 <UiBadge :tone="AUDIT_BADGES[status as keyof typeof AUDIT_BADGES]" :label="audit.status_label"></UiBadge>
                 <span class="text-muted">{{ audit.title }}</span>
             </template>
-            <UiButton v-if="directs && isActive" variant="danger-outline" icon="ban" label="Anular" :disabled="busy" @click="annul"></UiButton>
+            <UiButton v-if="directs && isActive && !audit.improvement_plan" variant="danger-outline" icon="ban" label="Anular" :disabled="busy" @click="annul"></UiButton>
             <UiButton as="a" icon="print" label="Anuncio" target="_blank" :href="audits.letter({ audit: number, letter: 'notice' }).url"></UiButton>
             <UiButton as="a" icon="print" label="Compromiso" target="_blank" :href="audits.letter({ audit: number, letter: 'commitment' }).url"></UiButton>
             <UiButton as="a" icon="print" label="Representación" target="_blank" :href="audits.letter({ audit: number, letter: 'representation' }).url"></UiButton>
+            <UiButton v-if="audit.improvement_plan" icon="list" :label="`Plan ${audit.improvement_plan}`" :title="audit.improvement_plan_status ?? ''" :href="showPlan(audit.improvement_plan).url"></UiButton>
             <UiButton v-if="canWork && isActive" icon="warning" label="Limitación al alcance" @click="openWindow('limitation')"></UiButton>
             <UiButton v-if="canWork && isActive && ownDeclaration" :variant="ownDeclaration.declared_at ? 'outline' : 'primary'" icon="document" label="Declarar conflictos" @click="openWindow('conflict')"></UiButton>
             <UiButton v-if="directs && isPlanning && !audit.commitment_signed_at" variant="primary" icon="check" label="Firmar compromiso" :disabled="busy" @click="signCommitment"></UiButton>

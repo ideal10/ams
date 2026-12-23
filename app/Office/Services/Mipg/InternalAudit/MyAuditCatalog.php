@@ -24,7 +24,7 @@ class MyAuditCatalog
      */
     public function all(): array
     {
-        return $this->query()->with(['members.user', 'requests', 'findings'])->orderByDesc('year')->orderByDesc('sequence')->get()->map(fn (InternalAudit $audit): array => [
+        return $this->query()->with(['members.user', 'requests', 'findings', 'improvementPlan'])->orderByDesc('year')->orderByDesc('sequence')->get()->map(fn (InternalAudit $audit): array => [
             ...InternalAuditCatalog::row($audit), 'pending' => $this->pending($audit),
         ])->all();
     }
@@ -56,7 +56,7 @@ class MyAuditCatalog
         return [
             ...InternalAuditCatalog::summary($audit), 'pending' => $this->pending($audit), 'can_sign' => $isOpen && $audit->representation_signed_at === null && $this->access->isAny($audit->auditee_identification),
             'requests' => $audit->requests->map(InternalAuditCatalog::request(...))->all(), 'can_answer' => $isOpen,
-            'findings' => $audit->findings->where('status', '!=', FindingStatus::Draft)->map(self::finding(...))->values()->all(), 'can_respond' => $audit->status === AuditStatus::Communication,
+            'findings' => $audit->findings->where('status', '!=', FindingStatus::Draft)->map(self::finding(...))->values()->all(), 'can_respond' => $audit->status === AuditStatus::Communication, 'needs_plan' => self::needsPlan($audit),
         ];
     }
 
@@ -70,7 +70,10 @@ class MyAuditCatalog
         if ($audit->status === AuditStatus::Communication) {
             $findings = $audit->findings->filter(fn (AuditFinding $finding): bool => $finding->status === FindingStatus::Communicated && $finding->responded_at === null)->count();
 
-            return $findings === 0 ? [] : [$findings === 1 ? 'Responder un hallazgo' : "Responder {$findings} hallazgos"];
+            return array_values(array_filter([
+                $findings === 0 ? '' : ($findings === 1 ? 'Responder un hallazgo' : "Responder {$findings} hallazgos"),
+                self::needsPlan($audit) ? 'Formular el plan de mejoramiento' : '',
+            ]));
         }
 
         if (! self::isOpen($audit)) {
@@ -93,6 +96,13 @@ class MyAuditCatalog
     private static function finding(AuditFinding $finding): array
     {
         return array_diff_key(InternalAuditCatalog::finding($finding), ['test' => true, 'test_number' => true]);
+    }
+
+    /** Whether the findings are decided, some confirmed, and nobody began the plan. */
+    private static function needsPlan(InternalAudit $audit): bool
+    {
+        return $audit->status === AuditStatus::Communication && $audit->improvementPlan === null
+            && $audit->findings->contains('status', FindingStatus::Confirmed) && ! $audit->findings->contains('status', FindingStatus::Communicated);
     }
 
     /** Whether the audit still receives letters and information. */

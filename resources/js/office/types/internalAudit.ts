@@ -142,6 +142,8 @@ export interface AuditSummary extends AuditRow {
     period_from: string | null;
     period_until: string | null;
     opening_on: string | null;
+    improvement_plan: string | null;
+    improvement_plan_status: string | null;
     preliminary_on: string | null;
     answers_until: string | null;
     commitment_signed_by: string;
@@ -297,3 +299,89 @@ export const CRITICALITY_BADGES: Record<AuditFinding['criticality'], UiTone> = {
 
 /** The parts of a finding, in the order the guide writes them. */
 export const FINDING_PARTS = { criterion: 'Criterio', condition: 'Condición', cause: 'Causa', effect: 'Efecto', recommendation: 'Recomendación' } as const;
+
+export interface ImprovementPlanRow {
+    id: string;
+    number: string;
+    source: string;
+    source_label: string;
+    source_reference: string;
+    unit_name: string;
+    responsible_name: string;
+    status: 'draft' | 'submitted' | 'approved' | 'closed';
+    status_label: string;
+    actions_count: number;
+    verified_count: number;
+    overdue_count: number;
+}
+
+export interface ActionProgress {
+    id: string;
+    date: string;
+    percent: number;
+    description: string;
+    author: string;
+    created_at: string | null;
+    documents: AuditDocument[];
+}
+
+export interface ImprovementAction {
+    id: string;
+    number: number;
+    finding: string | null;
+    finding_code: string;
+    finding_description: string;
+    risk: string;
+    cause: string;
+    kind: string;
+    kind_label: string;
+    action: string;
+    goal: string;
+    indicator: string;
+    responsible_identification: string;
+    responsible_name: string;
+    starts_on: string;
+    ends_on: string;
+    long_term_reason: string;
+    status: 'open' | 'overdue' | 'reported' | 'effective' | 'effective_late' | 'ineffective';
+    status_label: string;
+    done_on: string | null;
+    percent: number;
+    change_status: '' | 'requested' | 'approved' | 'rejected';
+    change_ends_on: string | null;
+    change_action: string | null;
+    change_reason: string;
+    change_record: string;
+    original_ends_on: string | null;
+    goal_percent: number | null;
+    is_recurrent: boolean | null;
+    effectiveness: number | null;
+    verification: string | null;
+    verified_by: string;
+    verified_at: string | null;
+    progress: ActionProgress[];
+    can_execute: boolean;
+}
+
+export interface ImprovementPlanDetail extends Omit<ImprovementPlanRow, 'actions_count' | 'verified_count' | 'overdue_count'> {
+    responsible_identification: string;
+    delegate_identification: string;
+    delegate_name: string;
+    /** Number of the audit it comes from. */
+    audit: string | null;
+    formulated_on: string;
+    return_reason: string;
+    opinion: string | null;
+    opinion_by: string;
+    opinion_at: string | null;
+    approval_record: string;
+    approved_on: string | null;
+    can_formulate: boolean;
+    findings: { id: string; number: number; title: string; cause: string; recommendation: string; criticality_label: string; has_action: boolean }[];
+    actions: ImprovementAction[];
+}
+
+export const PLAN_BADGES: Record<ImprovementPlanRow['status'], UiTone> = { draft: 'warning', submitted: 'warning', approved: 'neutral', closed: 'success' };
+export const ACTION_BADGES: Record<ImprovementAction['status'], UiTone> = {
+    open: 'neutral', overdue: 'danger', reported: 'warning', effective: 'success', effective_late: 'success', ineffective: 'danger',
+};

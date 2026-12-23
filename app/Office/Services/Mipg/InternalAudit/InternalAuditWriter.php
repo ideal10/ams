@@ -198,7 +198,13 @@ class InternalAuditWriter
      */
     public function annul(InternalAudit $audit, string $reason): void
     {
-        $this->lock->head($audit, [AuditStatus::Planning, AuditStatus::Execution, AuditStatus::Communication], fn (InternalAudit $audit) => $audit->update(['status' => AuditStatus::Annulled, 'annulment_reason' => $reason]));
+        $this->lock->head($audit, [AuditStatus::Planning, AuditStatus::Execution, AuditStatus::Communication], function (InternalAudit $audit) use ($reason): void {
+            if ($audit->improvementPlan()->exists()) {
+                throw new InternalAuditException('audit.with_plan');
+            }
+
+            $audit->update(['status' => AuditStatus::Annulled, 'annulment_reason' => $reason]);
+        });
     }
 
     /**

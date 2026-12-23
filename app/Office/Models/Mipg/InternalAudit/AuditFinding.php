@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * What an audit found against its criteria. Its documents are the evidence of
@@ -67,6 +68,11 @@ class AuditFinding extends Model
     public function test(): BelongsTo
     {
         return $this->belongsTo(AuditTest::class, 'internal_audit_test_id');
+    }
+
+    public function actions(): HasMany
+    {
+        return $this->hasMany(ImprovementAction::class, 'internal_audit_finding_id');
     }
 
     public function responder(): BelongsTo

@@ -125,6 +125,10 @@ class FindingWriter
                 throw new InternalAuditException('finding.waiting_answer', ['day' => $audit->answers_until?->format('d/m/Y')]);
             }
 
+            if (! $isConfirmed && $finding->actions()->exists()) {
+                throw new InternalAuditException('finding.with_actions');
+            }
+
             // Against what they argued, or against what was found, it says why.
             if ($reason === '' && (! $isConfirmed || $finding->is_accepted === false)) {
                 throw new InternalAuditException('finding.without_reason');

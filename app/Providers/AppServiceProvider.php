@@ -38,6 +38,7 @@ use App\Office\Models\Mipg\DocumentManagement\ArchiveTransferItem;
 use App\Office\Models\Mipg\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSchedule;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSeries;
+use App\Office\Models\Mipg\InternalAudit\ActionProgress;
 use App\Office\Models\Mipg\InternalAudit\AuditDocument;
 use App\Office\Models\Mipg\InternalAudit\AuditFinding;
 use App\Office\Models\Mipg\InternalAudit\AuditMember;
@@ -47,6 +48,8 @@ use App\Office\Models\Mipg\InternalAudit\AuditPlanRating;
 use App\Office\Models\Mipg\InternalAudit\AuditRisk;
 use App\Office\Models\Mipg\InternalAudit\AuditTest;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
+use App\Office\Models\Mipg\InternalAudit\ImprovementAction;
+use App\Office\Models\Mipg\InternalAudit\ImprovementPlan;
 use App\Office\Models\Mipg\InternalAudit\InformationRequest;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\Mipg\Processes\QualityProcess;
@@ -222,6 +225,9 @@ class AppServiceProvider extends ServiceProvider
             'archive_transfer' => ArchiveTransfer::class,
             'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
+            'action_progress' => ActionProgress::class,
+            'improvement_action' => ImprovementAction::class,
+            'improvement_plan' => ImprovementPlan::class,
             'audit_document' => AuditDocument::class,
             'audit_finding' => AuditFinding::class,
             'audit_member' => AuditMember::class,

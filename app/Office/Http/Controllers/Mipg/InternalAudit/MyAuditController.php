@@ -5,6 +5,8 @@ namespace App\Office\Http\Controllers\Mipg\InternalAudit;
 use App\Http\Controllers\Controller;
 use App\Office\Services\Mipg\InternalAudit\AuditLetter;
 use App\Office\Services\Mipg\InternalAudit\FindingWriter;
+use App\Office\Services\Mipg\InternalAudit\ImprovementPlanCatalog;
+use App\Office\Services\Mipg\InternalAudit\ImprovementPlanWriter;
 use App\Office\Services\Mipg\InternalAudit\InformationRequestWriter;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditAccess;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditFiles;
@@ -23,9 +25,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class MyAuditController extends Controller
 {
-    public function index(MyAuditCatalog $audits, InternalAuditAccess $access): Response
+    public function index(MyAuditCatalog $audits, ImprovementPlanCatalog $plans, InternalAuditAccess $access): Response
     {
-        return Inertia::render('mipg/internal-audit/my-audits/Index', ['audits' => $audits->all(), 'notice' => $access->notice()]);
+        return Inertia::render('mipg/internal-audit/my-audits/Index', ['audits' => $audits->all(), 'plans' => $plans->mine(), 'notice' => $access->notice()]);
     }
 
     public function show(string $audit, MyAuditCatalog $audits): Response
@@ -54,6 +56,14 @@ class MyAuditController extends Controller
         $writer->respond($audits->find($audit), $finding, (bool) $data['is_accepted'], trim((string) ($data['response'] ?? '')), $data['files'] ?? []);
 
         return response()->json(['message' => 'Respuesta enviada.']);
+    }
+
+    /** Begins the improvement plan of the audit. */
+    public function openPlan(string $audit, MyAuditCatalog $audits, ImprovementPlanWriter $writer): JsonResponse
+    {
+        $plan = $writer->openForAudit($audits->find($audit));
+
+        return response()->json(['message' => "Plan {$plan->number} creado. Escriba una acción por cada hallazgo.", 'id' => $plan->number]);
     }
 
     public function document(Request $request, string $audit, string $document, MyAuditCatalog $audits, InternalAuditFiles $files): StreamedResponse

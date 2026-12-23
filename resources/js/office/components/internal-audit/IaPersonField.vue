@@ -5,7 +5,7 @@ import { employees } from '@/routes/office/mipg/processes';
 import type { Person } from '@/office/types/documentManagement';
 
 /** An employee of the entity, picked in a window. The name is only to show it: the server reads it again. */
-defineProps<{ label: string; empty?: string; required?: boolean }>();
+defineProps<{ label: string; empty?: string; required?: boolean; /** Where the employees are read from, for who does not see the processes. */ url?: string }>();
 
 const document = defineModel<string>({ required: true });
 const name = defineModel<string>('name', { default: '' });
@@ -25,6 +25,6 @@ function choose(person: Person | null) {
             <span v-if="document" class="text-note"><strong class="mr-2">{{ document }}</strong>{{ name }}</span>
             <span v-else class="text-note text-muted">{{ empty ?? 'Clic para buscar un funcionario' }}</span>
         </button>
-        <DmPersonDialog v-if="isOpen" :title="label" source="employees" :url="employees().url" :clear-label="document ? 'Quitar' : undefined" @choose="choose" @close="isOpen = false"></DmPersonDialog>
+        <DmPersonDialog v-if="isOpen" :title="label" source="employees" :url="url ?? employees().url" :clear-label="document ? 'Quitar' : undefined" @choose="choose" @close="isOpen = false"></DmPersonDialog>
     </div>
 </template>

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An audit of the annual plan. Its steps are written by `InternalAuditWriter`.
@@ -54,6 +55,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, AuditTest> $tests
  * @property-read Collection<int, InformationRequest> $requests
  * @property-read Collection<int, AuditFinding> $findings
+ * @property-read ImprovementPlan|null $improvementPlan
  * @property-read OfficeUser|null $commitmentSigner
  * @property-read OfficeUser|null $representationSigner
  * @property-read OfficeUser|null $programmeApprover
@@ -117,6 +119,11 @@ class InternalAudit extends Model
     public function findings(): HasMany
     {
         return $this->hasMany(AuditFinding::class)->orderBy('number');
+    }
+
+    public function improvementPlan(): HasOne
+    {
+        return $this->hasOne(ImprovementPlan::class);
     }
 
     public function commitmentSigner(): BelongsTo
