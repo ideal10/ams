@@ -174,6 +174,9 @@ class RoutePermissionMap
             self::resource($d.'retention_schedules', null, Permission::RetentionSchedulesCreate, [], ['create', 'store', 'duplicate', 'read_template']),
             self::resource($d.'locations', Permission::ArchiveLocationsView, Permission::ArchiveLocationsManage, ['index', 'show'], ['update', 'active_toggle']),
             self::resource($d.'locations', null, Permission::ArchiveLocationsCreate, [], ['create', 'store']),
+            self::resource($d.'archive_files', Permission::ArchiveFilesView, Permission::ArchiveFilesManage, ['index', 'show', 'parties', 'document', 'control_sheet', 'document_index', 'label'], ['update', 'withdraw', 'closing_options', 'close', 'reopen', 'locate', 'grant', 'revoke', 'employees']),
+            self::resource($d.'archive_files', null, Permission::ArchiveFilesCreate, [], ['create', 'store', 'add_documents']),
+            self::group($d.'central_archive.', [Permission::CentralArchiveView], ['index', 'files', 'label']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 

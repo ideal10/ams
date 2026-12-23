@@ -77,3 +77,134 @@ export interface Neighbors {
     previous: number | string | null;
     next: number | string | null;
 }
+
+/** What is not set up yet for a screen to be of use. */
+export interface SetupNotice {
+    key: string;
+    is_required: boolean;
+    message: string;
+    url: string | null;
+    button: string;
+}
+
+export interface Person {
+    identification_number: string;
+    name: string;
+    position?: string;
+}
+
+export type FileStatus = 'open' | 'closed' | 'eliminated';
+export type FileStage = 'management' | 'central' | 'historical';
+
+/** A file as the lists show it. */
+export interface ArchiveFileRow {
+    id: string;
+    number: string;
+    series_code: string;
+    series_name: string;
+    dependency_code: number;
+    dependency_name: string;
+    subject: string;
+    party_identification: string;
+    party_name: string;
+    support: string;
+    support_label: string;
+    access_level: string;
+    access_label: string;
+    location: string;
+    box: string;
+    folder: string;
+    notes: string;
+    opened_on: string;
+    closed_on: string | null;
+    first_date: string | null;
+    last_date: string | null;
+    documents_count: number;
+    electronic_count: number;
+    folios: number;
+    size: number;
+    status: FileStatus;
+    status_label: string;
+    stage: FileStage;
+    stage_label: string;
+    management_years: number | null;
+    central_years: number | null;
+    disposition: string | null;
+    disposition_label: string;
+    management_until: string | null;
+    central_until: string | null;
+}
+
+export interface ArchiveDocumentRow {
+    id: string;
+    position: number;
+    type: string;
+    name: string;
+    date: string;
+    support: string;
+    folios: number;
+    folio_range: string;
+    original_name: string;
+    mime_type: string;
+    is_viewable: boolean;
+    size: number;
+    sha256: string;
+    registered_by: string;
+    registered_at: string;
+    withdrawn_reason: string;
+}
+
+export interface ArchiveFileDetail extends ArchiveFileRow {
+    series_id: string;
+    access_reason: string;
+    location_id: string | null;
+    index_hash: string;
+    created_by: string;
+    revision: number;
+    can_manage: boolean;
+    can_read: boolean;
+    documents: ArchiveDocumentRow[];
+    grants: (Person & { granted_by: string; granted_at: string })[];
+}
+
+/** A series a file may be opened or closed in. */
+export interface SeriesOption {
+    id: string;
+    code: string;
+    name: string;
+    dependency_code: number;
+    dependency_name: string;
+    management_years: number;
+    central_years: number;
+    disposition: string;
+    document_types: string[];
+}
+
+export interface ArchiveFileOptions {
+    series: SeriesOption[];
+    supports: Record<string, string>;
+    access_levels: Record<string, string>;
+    locations: PlaceOption[];
+    today: string;
+    max_uploads: number;
+}
+
+export interface ArchiveFileForm {
+    series_id: string;
+    subject: string;
+    party_identification: string;
+    support: string;
+    access_level: string;
+    access_reason: string;
+    location_id: string;
+    folder: string;
+    notes: string;
+    opened_on: string;
+}
+
+export interface Paged<T> {
+    rows: T[];
+    total: number;
+    page: number;
+    pages: number;
+}

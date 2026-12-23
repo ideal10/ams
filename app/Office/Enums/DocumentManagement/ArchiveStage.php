@@ -21,6 +21,20 @@ enum ArchiveStage: string
         };
     }
 
+    /** The archive whose places its files use. */
+    public function places(): self
+    {
+        return $this === self::Management ? self::Management : self::Central;
+    }
+
+    /**
+     * @return array<string, string> value => label
+     */
+    public static function labels(): array
+    {
+        return array_column(array_map(fn (self $case): array => [$case->value, $case->label()], self::cases()), 1, 0);
+    }
+
     /**
      * The archives that have places.
      *

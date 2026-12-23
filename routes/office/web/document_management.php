@@ -1,6 +1,8 @@
 <?php
 
+use App\Office\Http\Controllers\DocumentManagement\ArchiveFileController;
 use App\Office\Http\Controllers\DocumentManagement\ArchiveLocationController;
+use App\Office\Http\Controllers\DocumentManagement\CentralArchiveController;
 use App\Office\Http\Controllers\DocumentManagement\RetentionScheduleController;
 use App\Office\Http\Controllers\ModuleIndexController;
 use Illuminate\Support\Facades\Route;
@@ -32,5 +34,33 @@ Route::prefix('document_management')->name('document_management.')->group(functi
         Route::get('/{location}', 'show')->name('show');
         Route::put('/{location}', 'update')->name('update');
         Route::put('/{location}/active_toggle', 'activeToggle')->name('active_toggle');
+    });
+
+    Route::controller(ArchiveFileController::class)->prefix('archive_files')->name('archive_files.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/parties', 'parties')->name('parties');
+        Route::get('/employees', 'employees')->name('employees');
+        Route::get('/{file}', 'show')->name('show');
+        Route::put('/{file}', 'update')->name('update');
+        Route::post('/{file}/documents', 'addDocuments')->name('add_documents');
+        Route::get('/{file}/documents/{document}', 'document')->name('document');
+        Route::post('/{file}/documents/{document}/withdraw', 'withdraw')->name('withdraw');
+        Route::get('/{file}/closing_options', 'closingOptions')->name('closing_options');
+        Route::post('/{file}/close', 'close')->name('close');
+        Route::post('/{file}/reopen', 'reopen')->name('reopen');
+        Route::post('/{file}/locate', 'locate')->name('locate');
+        Route::post('/{file}/grant', 'grant')->name('grant');
+        Route::post('/{file}/revoke', 'revoke')->name('revoke');
+        Route::get('/{file}/control_sheet', 'controlSheet')->name('control_sheet');
+        Route::get('/{file}/document_index', 'documentIndex')->name('document_index');
+        Route::get('/{file}/label', 'label')->name('label');
+    });
+
+    Route::controller(CentralArchiveController::class)->prefix('central_archive')->name('central_archive.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{location}/files', 'files')->name('files');
+        Route::get('/{location}/label', 'label')->name('label');
     });
 });

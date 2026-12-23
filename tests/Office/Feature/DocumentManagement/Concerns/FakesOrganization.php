@@ -6,6 +6,7 @@ use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\Permission;
 use App\Office\Models\OfficeUser;
 use Database\Factories\Office\Models\OfficeUserFactory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -25,9 +26,13 @@ trait FakesOrganization
         $this->tenant->update(['financiero_api_token' => 'token']);
         Cache::flush();
         Http::preventStrayRequests();
-        Http::fake(['*/organization' => fn () => $this->financieroAnswers
-            ? Http::response($this->organization())
-            : Http::response(['error' => 'The organization could not be read.'], 500)]);
+        $answer = fn (mixed $body) => $this->financieroAnswers ? Http::response($body) : Http::response(['error' => 'It could not be read.'], 500);
+        Http::fake([
+            '*/organization' => fn () => $answer($this->organization()),
+            '*/terceros-search*' => fn () => $answer([['identification_number' => '900', 'name' => 'MARIA LOPEZ', 'is_active' => true]]),
+            // 900 is the only third party.
+            '*/terceros-records*' => fn (Request $request) => $answer(['items' => str_contains(urldecode($request->url()), '=900') ? [['identification_number' => '900', 'name' => 'MARIA LOPEZ', 'is_active' => true]] : []]),
+        ]);
     }
 
     protected function financieroGoesDown(): void

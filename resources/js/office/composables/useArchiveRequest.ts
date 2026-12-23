@@ -66,9 +66,9 @@ export function useArchiveRequest() {
     const messages = useMessages();
     const busy = ref(false);
 
-    async function run<T>(request: () => Promise<{ data: T }>, onFailure?: (failure: RequestFailure) => void): Promise<T | null> {
+    async function run<T>(request: () => Promise<{ data: T }>, onFailure?: (failure: RequestFailure) => void, isQuiet = false): Promise<T | null> {
         busy.value = true;
-        pendingRequests.value++;
+        pendingRequests.value += isQuiet ? 0 : 1;
         let failed: RequestFailure;
         try {
             return (await request()).data;
@@ -76,7 +76,7 @@ export function useArchiveRequest() {
             failed = failure(error);
         } finally {
             busy.value = false;
-            pendingRequests.value--;
+            pendingRequests.value -= isQuiet ? 0 : 1;
         }
         if (onFailure) {
             onFailure(failed);
@@ -90,7 +90,8 @@ export function useArchiveRequest() {
     return {
         busy,
 
-        get: <T>(url: string, params: Payload = {}) => run<T>(() => axios.get<T>(url, { params, headers: { Accept: 'application/json' } })),
+        /** A quiet one, as while typing, does not cover the page with the loading. */
+        get: <T>(url: string, params: Payload = {}, isQuiet = false) => run<T>(() => axios.get<T>(url, { params, headers: { Accept: 'application/json' } }), undefined, isQuiet),
 
         /** Sends as a form, so files can go along. */
         send: <T = Written>(route: { url: string; method: string }, data: Payload = {}, onFailure?: (failure: RequestFailure) => void) =>

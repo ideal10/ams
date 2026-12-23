@@ -4,6 +4,7 @@ namespace App\Office\Services\DocumentManagement;
 
 use App\Office\Enums\DocumentManagement\ArchiveStage;
 use App\Office\Enums\DocumentManagement\LocationKind;
+use App\Office\Models\DocumentManagement\ArchiveFile;
 use App\Office\Models\DocumentManagement\ArchiveLocation;
 
 /**
@@ -116,7 +117,16 @@ class ArchiveLocationTree
      */
     private function fileTotals(): array
     {
-        return [];
+        $places = $this->places();
+        $totals = [];
+
+        foreach (ArchiveFile::query()->existing()->whereNotNull('location_id')->groupBy('location_id')->toBase()->selectRaw('location_id, count(*) as files')->pluck('files', 'location_id') as $id => $files) {
+            for (; $id !== null; $id = $places[$id]['parent_id']) {
+                $totals[$id] = ($totals[$id] ?? 0) + (int) $files;
+            }
+        }
+
+        return $totals;
     }
 
     /**

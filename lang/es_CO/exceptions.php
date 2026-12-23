@@ -129,6 +129,29 @@ return [
 
         'document_management' => [
             'organization_unavailable' => 'Financiero no responde y de allí salen las dependencias y los funcionarios. Intente más tarde.',
+            'document' => [
+                'format' => '«:name» no es de un formato admitido: :formats.',
+                'not_stored' => 'No se pudo cargar «:name». Puede pesar más de lo permitido.',
+                'already_withdrawn' => 'El documento ya fue retirado.',
+                'altered' => 'El documento :position, «:name», no está o cambió desde que se cargó. Retírelo y vuelva a cargarlo.',
+            ],
+            'file' => [
+                'changed_by_another' => 'Otra persona guardó cambios en este expediente. Vuelva a abrirlo para no perderlos.',
+                'eliminated' => 'El expediente fue eliminado.',
+                'only_keeper_locates' => 'El expediente está en el archivo central: solo su encargado puede cambiar la ubicación.',
+                'without_documents' => 'El expediente no tiene documentos.',
+                'closing_day' => 'La fecha de cierre no puede ser futura, ni anterior a la apertura o al último documento.',
+                'not_reopened' => 'Solo se reabre un expediente cerrado que siga en el archivo de gestión.',
+                'employee_unknown' => 'El funcionario no existe o no tiene un cargo activo.',
+                'already_granted' => 'El funcionario ya tiene acceso.',
+                'not_granted' => 'El funcionario no tenía acceso.',
+                'series_unknown' => 'La serie no está en la tabla de retención vigente para su dependencia.',
+                'wrong_location' => 'La ubicación no existe, está inactiva o es de otro archivo.',
+                'not_open' => 'El expediente no está abierto: ya no recibe cambios ni documentos.',
+                'not_managed' => 'El expediente no existe o no puede cambiarlo.',
+                'party_unknown' => 'El tercero no existe o no está activo en Financiero.',
+                'parties_unavailable' => 'Financiero no responde y de allí salen los terceros. Intente más tarde.',
+            ],
             'location' => [
                 'wrong_holder' => 'La ubicación que la contiene no sirve: debe estar activa, ser del mismo archivo y de un nivel superior.',
                 'repeated' => 'Ya existe esa ubicación en el mismo lugar.',

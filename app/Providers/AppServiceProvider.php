@@ -22,6 +22,9 @@ use App\Models\OAuthClient;
 use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
+use App\Office\Models\DocumentManagement\ArchiveDocument;
+use App\Office\Models\DocumentManagement\ArchiveFile;
+use App\Office\Models\DocumentManagement\ArchiveFileGrant;
 use App\Office\Models\DocumentManagement\ArchiveLocation;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\DocumentManagement\RetentionSchedule;
@@ -82,6 +85,7 @@ use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
+use App\Office\Services\DocumentManagement\ArchiveAccess;
 use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
 use App\Site\Models\Client;
@@ -100,6 +104,7 @@ use App\Site\Support\SiteSsrGateway;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -115,6 +120,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(PiiRedactor::class);
+
+        // Resolved for each action, once somebody has signed in.
+        $this->app->bind(ArchiveAccess::class, fn (): ArchiveAccess => ArchiveAccess::of(Auth::guard('office')->user()));
 
         // Only the Site is rendered on the server (see SiteSsrGateway).
         $this->app->singleton(SiteSsrGateway::class);
@@ -183,6 +191,9 @@ class AppServiceProvider extends ServiceProvider
             'agreement' => Agreement::class,
             'agreement_installment' => AgreementInstallment::class,
             'agreement_payment' => AgreementPayment::class,
+            'archive_document' => ArchiveDocument::class,
+            'archive_file' => ArchiveFile::class,
+            'archive_file_grant' => ArchiveFileGrant::class,
             'archive_location' => ArchiveLocation::class,
             'assessment' => Assessment::class,
             'assessment_detail' => AssessmentDetail::class,
