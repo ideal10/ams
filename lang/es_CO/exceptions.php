@@ -152,6 +152,18 @@ return [
                 'without_commitment' => 'Falta firmar la carta de compromiso.',
                 'without_representation' => 'El auditado no ha firmado la carta de representación. Si no lo hace, escriba la limitación al alcance.',
             ],
+            'finding' => [
+                'already_communicated' => 'El hallazgo ya se comunicó y no se cambia. Retírelo con motivo si no procede.',
+                'not_communicated' => 'El hallazgo todavía no se comunica al auditado.',
+                'decided' => 'El hallazgo ya se decidió.',
+                'nothing_to_communicate' => 'No hay hallazgos nuevos por comunicar.',
+                'answers_day' => 'El plazo para responder no puede ser anterior a hoy ni a la reunión preliminar.',
+                'tests_pending' => 'Hay pruebas sin terminar o sin revisar: :numbers.',
+                'tests_without_finding' => 'Hay pruebas que no cumplen y no tienen hallazgo: :numbers.',
+                'without_argument' => 'Escriba por qué no acepta el hallazgo.',
+                'without_reason' => 'Escriba el motivo de la decisión.',
+                'waiting_answer' => 'El auditado no ha respondido y tiene plazo hasta el :day.',
+            ],
             'request' => [
                 'answered' => 'La solicitud ya se respondió.',
                 'not_answered' => 'La solicitud no tiene una respuesta por revisar.',

@@ -1,6 +1,7 @@
 <?php
 
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditExecutionController;
+use App\Office\Http\Controllers\Mipg\InternalAudit\AuditFindingController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditProgrammeController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\AuditUnitController;
@@ -82,6 +83,14 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
             Route::get('/{audit}/documents/{document}', 'document')->name('document');
             Route::delete('/{audit}/documents/{document}', 'deleteDocument')->name('delete_document');
         });
+
+        Route::controller(AuditFindingController::class)->group(function () {
+            Route::post('/{audit}/findings', 'save')->name('store_finding');
+            Route::put('/{audit}/findings/{finding}', 'save')->name('update_finding');
+            Route::delete('/{audit}/findings/{finding}', 'delete')->name('delete_finding');
+            Route::post('/{audit}/findings/{finding}/decide', 'decide')->name('decide_finding');
+            Route::post('/{audit}/communicate', 'communicate')->name('communicate');
+        });
     });
 
     Route::controller(MyAuditController::class)->prefix('my_audits')->name('my_audits.')->group(function () {
@@ -89,6 +98,7 @@ Route::prefix('internal_audit')->name('internal_audit.')->group(function () {
         Route::get('/{audit}', 'show')->name('show');
         Route::post('/{audit}/sign_representation', 'signRepresentation')->name('sign_representation');
         Route::post('/{audit}/requests/{information}/answer', 'answerRequest')->name('answer_request');
+        Route::post('/{audit}/findings/{finding}/respond', 'respond')->name('respond_finding');
         Route::get('/{audit}/documents/{document}', 'document')->name('document');
         Route::get('/{audit}/letters/{letter}', 'letter')->whereIn('letter', ['notice', 'commitment', 'representation'])->name('letter');
     });

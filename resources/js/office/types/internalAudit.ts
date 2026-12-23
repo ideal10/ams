@@ -142,6 +142,8 @@ export interface AuditSummary extends AuditRow {
     period_from: string | null;
     period_until: string | null;
     opening_on: string | null;
+    preliminary_on: string | null;
+    answers_until: string | null;
     commitment_signed_by: string;
     commitment_signed_at: string | null;
     representation_signed_by: string;
@@ -193,6 +195,35 @@ export interface InformationRequest {
     documents: AuditDocument[];
 }
 
+export interface AuditFinding {
+    id: string;
+    number: number;
+    /** Only internal control knows it. */
+    test?: string | null;
+    test_number?: number | null;
+    status: 'draft' | 'communicated' | 'confirmed' | 'withdrawn';
+    status_label: string;
+    title: string;
+    criterion: string;
+    condition: string;
+    cause: string;
+    effect: string;
+    recommendation: string;
+    probability: number;
+    impact: number;
+    is_materialized: boolean;
+    criticality: 'very_low' | 'low' | 'medium' | 'high' | 'very_high';
+    criticality_label: string;
+    response: string | null;
+    is_accepted: boolean | null;
+    responded_by: string;
+    responded_at: string | null;
+    decision_reason: string;
+    decided_by: string;
+    decided_at: string | null;
+    documents: AuditDocument[];
+}
+
 export interface AuditTest {
     id: string;
     number: number;
@@ -236,6 +267,7 @@ export interface AuditDetail extends AuditSummary {
     risks: AuditRisk[];
     tests: AuditTest[];
     requests: InformationRequest[];
+    findings: AuditFinding[];
     documents: AuditDocument[];
 }
 
@@ -260,3 +292,8 @@ export const AUDIT_BADGES: Record<AuditStatus, UiTone> = {
 
 export const REQUEST_BADGES: Record<InformationRequest['status'], UiTone> = { open: 'warning', answered: 'warning', returned: 'danger', accepted: 'success' };
 export const RESULT_BADGES: Record<AuditTest['result'], UiTone> = { pending: 'neutral', satisfactory: 'success', exception: 'danger', not_applicable: 'neutral' };
+export const FINDING_BADGES: Record<AuditFinding['status'], UiTone> = { draft: 'neutral', communicated: 'warning', confirmed: 'danger', withdrawn: 'success' };
+export const CRITICALITY_BADGES: Record<AuditFinding['criticality'], UiTone> = { very_low: 'success', low: 'success', medium: 'warning', high: 'danger', very_high: 'danger' };
+
+/** The parts of a finding, in the order the guide writes them. */
+export const FINDING_PARTS = { criterion: 'Criterio', condition: 'Condición', cause: 'Causa', effect: 'Efecto', recommendation: 'Recomendación' } as const;

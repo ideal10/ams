@@ -39,6 +39,7 @@ use App\Office\Models\Mipg\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSchedule;
 use App\Office\Models\Mipg\DocumentManagement\RetentionSeries;
 use App\Office\Models\Mipg\InternalAudit\AuditDocument;
+use App\Office\Models\Mipg\InternalAudit\AuditFinding;
 use App\Office\Models\Mipg\InternalAudit\AuditMember;
 use App\Office\Models\Mipg\InternalAudit\AuditPlan;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanActivity;
@@ -222,6 +223,7 @@ class AppServiceProvider extends ServiceProvider
             'archive_transfer_item' => ArchiveTransferItem::class,
             'assessment' => Assessment::class,
             'audit_document' => AuditDocument::class,
+            'audit_finding' => AuditFinding::class,
             'audit_member' => AuditMember::class,
             'audit_plan' => AuditPlan::class,
             'audit_plan_activity' => AuditPlanActivity::class,

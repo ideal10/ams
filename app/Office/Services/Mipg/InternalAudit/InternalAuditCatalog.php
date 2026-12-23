@@ -5,6 +5,7 @@ namespace App\Office\Services\Mipg\InternalAudit;
 use App\Office\Enums\Mipg\InternalAudit\ActivityKind;
 use App\Office\Enums\Mipg\InternalAudit\AuditStatus;
 use App\Office\Enums\Mipg\InternalAudit\PlanStatus;
+use App\Office\Models\Mipg\InternalAudit\AuditFinding;
 use App\Office\Models\Mipg\InternalAudit\AuditMember;
 use App\Office\Models\Mipg\InternalAudit\AuditPlanActivity;
 use App\Office\Models\Mipg\InternalAudit\AuditRisk;
@@ -63,7 +64,7 @@ class InternalAuditCatalog
      */
     public function detail(InternalAudit $audit): array
     {
-        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'tests.documents.uploader', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'documents.uploader', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
+        $audit->load(['members.user', 'risks', 'tests.risk', 'tests.assignee', 'tests.finisher', 'tests.reviewer', 'tests.documents.uploader', 'requests.requester', 'requests.answerer', 'requests.documents.uploader', 'documents.uploader', 'findings.test', 'findings.responder', 'findings.decider', 'findings.documents.uploader', 'commitmentSigner', 'representationSigner', 'programmeApprover']);
 
         return [
             ...self::summary($audit),
@@ -79,6 +80,7 @@ class InternalAuditCatalog
             ])->all(),
             'tests' => $audit->tests->map(self::test(...))->all(),
             'requests' => $audit->requests->map(self::request(...))->all(),
+            'findings' => $audit->findings->map(self::finding(...))->all(),
             'documents' => $audit->documents->map(InternalAuditFiles::row(...))->all(),
         ];
     }
@@ -96,6 +98,8 @@ class InternalAuditCatalog
             'period_from' => $audit->period_from?->toDateString(),
             'period_until' => $audit->period_until?->toDateString(),
             'opening_on' => $audit->opening_on?->toDateString(),
+            'preliminary_on' => $audit->preliminary_on?->toDateString(),
+            'answers_until' => $audit->answers_until?->toDateString(),
             'commitment_signed_by' => $audit->commitmentSigner->name ?? '',
             'commitment_signed_at' => ArchiveClock::moment($audit->commitment_signed_at),
             'representation_signed_by' => $audit->representationSigner->name ?? '',
@@ -131,6 +135,20 @@ class InternalAuditCatalog
             'assignee' => $test->assignee->name, 'due_on' => $test->due_on?->toDateString(), 'result' => $test->result->value, 'result_label' => $test->result->label(),
             'finished_by' => $test->finisher->name ?? '', 'finished_at' => ArchiveClock::moment($test->finished_at), 'reviewed_by' => $test->reviewer->name ?? '', 'reviewed_at' => ArchiveClock::moment($test->reviewed_at),
             'documents' => $test->documents->map(InternalAuditFiles::row(...))->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function finding(AuditFinding $finding): array
+    {
+        return [
+            ...$finding->only(['id', 'number', 'title', 'criterion', 'condition', 'cause', 'effect', 'recommendation', 'probability', 'impact', 'is_materialized', 'response', 'is_accepted', 'decision_reason']),
+            'test' => $finding->internal_audit_test_id, 'test_number' => $finding->test?->number, 'status' => $finding->status->value, 'status_label' => $finding->status->label(),
+            'criticality' => $finding->criticality->value, 'criticality_label' => $finding->criticality->label(),
+            'responded_by' => $finding->responder->name ?? '', 'responded_at' => ArchiveClock::moment($finding->responded_at), 'decided_by' => $finding->decider->name ?? '', 'decided_at' => ArchiveClock::moment($finding->decided_at),
+            'documents' => $finding->documents->map(InternalAuditFiles::row(...))->all(),
         ];
     }
 

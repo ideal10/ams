@@ -54,6 +54,7 @@ return [
             'internal_audit' => 'Auditoría interna',
             'audit_document' => 'Documento de auditoría',
             'information_request' => 'Solicitud de información',
+            'audit_finding' => 'Hallazgo de auditoría',
             'audit_member' => 'Integrante del equipo auditor',
             'audit_risk' => 'Riesgo de una auditoría',
             'audit_test' => 'Prueba de una auditoría',

@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Mipg\InternalAudit;
 
 use App\Http\Controllers\Controller;
 use App\Office\Services\Mipg\InternalAudit\AuditLetter;
+use App\Office\Services\Mipg\InternalAudit\FindingWriter;
 use App\Office\Services\Mipg\InternalAudit\InformationRequestWriter;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditAccess;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditFiles;
@@ -45,6 +46,14 @@ class MyAuditController extends Controller
         $writer->answer($audits->find($audit), $information, trim((string) ($data['answer'] ?? '')), $data['files'] ?? []);
 
         return response()->json(['message' => 'Información entregada.']);
+    }
+
+    public function respond(Request $request, string $audit, string $finding, MyAuditCatalog $audits, FindingWriter $writer): JsonResponse
+    {
+        $data = $request->validate(['is_accepted' => ['required', 'boolean'], 'response' => ['nullable', 'string', 'max:10000'], ...InternalAuditFiles::rules()], attributes: ['is_accepted' => 'si acepta el hallazgo', 'response' => 'respuesta', 'files' => 'archivos']);
+        $writer->respond($audits->find($audit), $finding, (bool) $data['is_accepted'], trim((string) ($data['response'] ?? '')), $data['files'] ?? []);
+
+        return response()->json(['message' => 'Respuesta enviada.']);
     }
 
     public function document(Request $request, string $audit, string $document, MyAuditCatalog $audits, InternalAuditFiles $files): StreamedResponse

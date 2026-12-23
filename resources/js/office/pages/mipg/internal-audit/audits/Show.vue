@@ -5,6 +5,7 @@ import { UiAlert, UiBadge, UiButton, UiDateInput, UiFormGrid, UiFormStatus, UiIn
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import IaDocuments from '@/office/components/internal-audit/IaDocuments.vue';
 import IaFilePicker from '@/office/components/internal-audit/IaFilePicker.vue';
+import IaFindings from '@/office/components/internal-audit/IaFindings.vue';
 import IaPaperDialog from '@/office/components/internal-audit/IaPaperDialog.vue';
 import IaPersonField from '@/office/components/internal-audit/IaPersonField.vue';
 import IaRecordHeader from '@/office/components/internal-audit/IaRecordHeader.vue';
@@ -25,9 +26,9 @@ import { AUDIT_BADGES, RESULT_BADGES, type AuditDetail, type AuditDocument, type
 /** An audit and what its step allows. */
 const props = defineProps<{ audit: AuditDetail; neighbors: Neighbors; canWork: boolean; ownId: string; auditors: Auditor[]; options: AuditOptions }>();
 
-type Tab = 'planning' | 'risks' | 'programme' | 'requests' | 'documents';
+type Tab = 'planning' | 'risks' | 'programme' | 'requests' | 'findings' | 'documents';
 
-const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa y papeles', requests: 'Solicitudes', documents: 'Documentos' };
+const TABS: Record<Tab, string> = { planning: 'Planeación', risks: 'Riesgos y controles', programme: 'Programa y papeles', requests: 'Solicitudes', findings: 'Hallazgos', documents: 'Documentos' };
 
 const { can } = usePermissions();
 const messages = useMessages();
@@ -43,12 +44,12 @@ const canRate = computed(() => props.canWork && ['planning', 'execution'].includ
 const canProgramme = computed(() => canPlan.value || (directs && status.value === 'execution'));
 /** A test is changed while planning; in the execution its row opens the working paper. */
 const opensPapers = computed(() => !isPlanning.value);
-const counts = computed<Partial<Record<Tab, number>>>(() => ({ risks: props.audit.risks.length, programme: props.audit.tests.length, requests: props.audit.requests.length, documents: props.audit.documents.length }));
+const counts = computed<Partial<Record<Tab, number>>>(() => ({ risks: props.audit.risks.length, programme: props.audit.tests.length, requests: props.audit.requests.length, findings: props.audit.findings.length, documents: props.audit.documents.length }));
 const ownDeclaration = computed(() => props.audit.members.find(({ id }) => id === props.ownId));
 
 const tabs = computed(() => Object.entries(TABS).map(([key, label]) => ({ key, label, ...(key in counts.value ? { count: counts.value[key as Tab] } : {}) })));
 
-const tab = ref<Tab>(isPlanning.value ? 'planning' : 'programme');
+const tab = ref<Tab>(isPlanning.value ? 'planning' : status.value === 'execution' ? 'programme' : 'findings');
 
 const draft = () => ({
     title: props.audit.title, auditee: props.audit.auditee_identification, delegate: props.audit.delegate_identification, objective: props.audit.objective ?? '', scope: props.audit.scope ?? '',
@@ -287,6 +288,10 @@ async function annul() {
 
             <template #panel-requests>
                 <IaRequests :audit="number" :requests="audit.requests" :can-ask="canRate && (!!audit.commitment_signed_at || !isPlanning)" :today="options.today" @written="finish"></IaRequests>
+            </template>
+
+            <template #panel-findings>
+                <IaFindings :audit="audit" :can-work="canWork" :directs="directs" :today="options.today" @written="finish"></IaFindings>
             </template>
 
             <template #panel-documents>

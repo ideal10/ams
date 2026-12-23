@@ -11,7 +11,9 @@ use App\Office\Models\OfficeUser;
 use App\Office\Services\Mipg\InternalAudit\AuditPlanWriter;
 use App\Office\Services\Mipg\InternalAudit\AuditTestWriter;
 use App\Office\Services\Mipg\InternalAudit\AuditUnitWriter;
+use App\Office\Services\Mipg\InternalAudit\FindingWriter;
 use App\Office\Services\Mipg\InternalAudit\InternalAuditWriter;
+use App\Office\Services\Mipg\InternalAudit\WorkingPaperWriter;
 use Closure;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\Client\Request;
@@ -153,6 +155,42 @@ trait BuildsInternalAudit
         app(InternalAuditWriter::class)->signRepresentation($audit);
         $this->actingAs($head, 'office');
         app(InternalAuditWriter::class)->approveProgramme($audit);
+
+        return $audit->refresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    protected static function findingData(array $changes = []): array
+    {
+        return [
+            'test' => null, 'title' => 'Recaudos sin consignar', 'criterion' => 'Decreto 1068', 'condition' => 'Faltan 3 consignaciones', 'cause' => 'Nadie concilia', 'effect' => 'Pérdida de recursos',
+            'recommendation' => 'Conciliar cada día', 'probability' => 3, 'impact' => 4, 'is_materialized' => false, ...$changes,
+        ];
+    }
+
+    /**
+     * The audit with its only test failed and reviewed, its finding
+     * communicated and accepted by who is audited, and confirmed. The head
+     * stays signed in.
+     */
+    protected function auditWithFinding(OfficeUser $head, OfficeUser $auditor, OfficeUser $auditee): InternalAudit
+    {
+        $audit = $this->auditInExecution($head, [$auditor], $auditee);
+        $test = $audit->tests()->firstOrFail();
+        $this->actingAs($auditor, 'office');
+        app(WorkingPaperWriter::class)->save($audit, $test->id, ['result' => 'exception', 'sources' => 'Extractos', 'details' => 'Faltan 3', 'conclusion' => 'No operó'], []);
+        app(WorkingPaperWriter::class)->finish($audit, $test->id);
+        $finding = app(FindingWriter::class)->save($audit, null, self::findingData(['test' => $test->id]));
+        $this->actingAs($head, 'office');
+        app(WorkingPaperWriter::class)->review($audit, $test->id, '');
+        app(FindingWriter::class)->communicate($audit, '2026-02-10', '2026-02-17');
+        $this->actingAs($auditee, 'office');
+        app(FindingWriter::class)->respond($audit, $finding->id, true, '', []);
+        $this->actingAs($head, 'office');
+        app(FindingWriter::class)->decide($audit, $finding->id, true, '');
 
         return $audit->refresh();
     }

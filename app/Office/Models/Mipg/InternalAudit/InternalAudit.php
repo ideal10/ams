@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonInterface|null $representation_signed_at
  * @property string|null $scope_limitation
  * @property CarbonInterface|null $programme_approved_at
+ * @property CarbonInterface|null $preliminary_on
+ * @property CarbonInterface|null $answers_until
  * @property string $annulment_reason
  * @property-read AuditPlanActivity $activity
  * @property-read AuditUnit $unit
@@ -51,6 +53,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, AuditRisk> $risks
  * @property-read Collection<int, AuditTest> $tests
  * @property-read Collection<int, InformationRequest> $requests
+ * @property-read Collection<int, AuditFinding> $findings
  * @property-read OfficeUser|null $commitmentSigner
  * @property-read OfficeUser|null $representationSigner
  * @property-read OfficeUser|null $programmeApprover
@@ -67,7 +70,7 @@ class InternalAudit extends Model
     {
         return [
             'year' => 'integer', 'sequence' => 'integer', 'status' => AuditStatus::class, 'period_from' => 'date:Y-m-d', 'period_until' => 'date:Y-m-d', 'starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d',
-            'opening_on' => 'date:Y-m-d', 'control_threshold' => 'integer', 'commitment_signed_at' => 'datetime', 'representation_signed_at' => 'datetime', 'programme_approved_at' => 'datetime',
+            'opening_on' => 'date:Y-m-d', 'control_threshold' => 'integer', 'commitment_signed_at' => 'datetime', 'representation_signed_at' => 'datetime', 'programme_approved_at' => 'datetime', 'preliminary_on' => 'date:Y-m-d', 'answers_until' => 'date:Y-m-d',
         ];
     }
 
@@ -109,6 +112,11 @@ class InternalAudit extends Model
     public function requests(): HasMany
     {
         return $this->hasMany(InformationRequest::class)->orderBy('number');
+    }
+
+    public function findings(): HasMany
+    {
+        return $this->hasMany(AuditFinding::class)->orderBy('number');
     }
 
     public function commitmentSigner(): BelongsTo
