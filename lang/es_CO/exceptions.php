@@ -129,6 +129,10 @@ return [
 
         'document_management' => [
             'organization_unavailable' => 'Financiero no responde y de allí salen las dependencias y los funcionarios. Intente más tarde.',
+            'location' => [
+                'wrong_holder' => 'La ubicación que la contiene no sirve: debe estar activa, ser del mismo archivo y de un nivel superior.',
+                'repeated' => 'Ya existe esa ubicación en el mismo lugar.',
+            ],
             'schedule' => [
                 'changed_by_another' => 'Otra persona guardó cambios en esta versión. Vuelva a abrirla para no perderlos.',
                 'approved' => 'La versión ya fue aprobada y no se puede modificar ni eliminar. Duplíquela para hacer cambios.',

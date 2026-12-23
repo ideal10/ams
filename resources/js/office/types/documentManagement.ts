@@ -44,3 +44,36 @@ export interface Dependency {
     code: number;
     name: string;
 }
+
+export type LocationKind = 'deposit' | 'shelf' | 'tier' | 'box';
+
+/** A place of the archive; its number is the code people type. */
+export interface ArchivePlace {
+    id: string;
+    number: number;
+    parent_id: string | null;
+    archive: string;
+    archive_label: string;
+    kind: LocationKind;
+    kind_label: string;
+    code: string;
+    name: string;
+    label: string;
+    is_active: boolean;
+    path: string;
+    files: number;
+}
+
+/** A place a form may pick. */
+export interface PlaceOption {
+    id: string;
+    number: number;
+    archive: string;
+    kind: LocationKind;
+    path: string;
+}
+
+export interface Neighbors {
+    previous: number | string | null;
+    next: number | string | null;
+}

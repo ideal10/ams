@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Office\Enums\DocumentManagement;
+
+/**
+ * The archive a file is in. Places exist in the first two: the historical
+ * one uses those of the central archive.
+ */
+enum ArchiveStage: string
+{
+    case Management = 'management';
+    case Central = 'central';
+    case Historical = 'historical';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Management => 'Archivo de gestión',
+            self::Central => 'Archivo central',
+            self::Historical => 'Archivo histórico',
+        };
+    }
+
+    /**
+     * The archives that have places.
+     *
+     * @return array<string, string> value => label
+     */
+    public static function withLocations(): array
+    {
+        return [self::Management->value => self::Management->label(), self::Central->value => self::Central->label()];
+    }
+}

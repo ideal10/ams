@@ -22,6 +22,7 @@ use App\Models\OAuthClient;
 use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
+use App\Office\Models\DocumentManagement\ArchiveLocation;
 use App\Office\Models\DocumentManagement\RetentionDocumentType;
 use App\Office\Models\DocumentManagement\RetentionSchedule;
 use App\Office\Models\DocumentManagement\RetentionSeries;
@@ -182,6 +183,7 @@ class AppServiceProvider extends ServiceProvider
             'agreement' => Agreement::class,
             'agreement_installment' => AgreementInstallment::class,
             'agreement_payment' => AgreementPayment::class,
+            'archive_location' => ArchiveLocation::class,
             'assessment' => Assessment::class,
             'assessment_detail' => AssessmentDetail::class,
             'authorized_invoice' => AuthorizedInvoice::class,
