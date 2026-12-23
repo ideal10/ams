@@ -17,8 +17,9 @@ Llega apagado. Para una entidad:
 4. Dar el permiso `document_management.archive.keep` al encargado del archivo y
    escribir el número de documento de cada usuario: con él se sabe su cargo.
 
-En Financiero se abre desde Herramientas MIPG › Gestión Documental AMS, dentro de la
-misma ventana. Quien entra por primera vez recibe el rol de
+En Financiero se abre dentro de la misma ventana, desde Herramientas MIPG › Gestión
+Documental AMS; las tablas y las ubicaciones, desde Parametrización › MIPG › Gestión
+Documental AMS. Ahí no aparece la barra de navegación de AMS. Quien entra por primera vez recibe el rol de
 `OFFICE_EMBED_DEFAULT_ROLE`, que por defecto es superadministrador y maneja todo el
 archivo: antes de dar la opción a los funcionarios hay que poner un rol más limitado.
 
