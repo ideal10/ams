@@ -35,6 +35,7 @@ Leer estos archivos en orden al incorporarse al proyecto:
 - [Listas de Verificación para Desarrolladores](./listas-verificacion-desarrollador.md)
 - [Puente Financiero](./puente-financiero.md)
 - [Guía de tesorería: AMS y Financiero](./guia-tesoreria-financiero.md) (para funcionarios)
+- [Gestión Documental](./gestion-documental.md)
 
 Para temas más avanzados sin traducción, los documentos en inglés son la
 referencia primaria:

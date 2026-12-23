@@ -26,7 +26,7 @@ Two independent directions exist, each with its own auth:
    tax and payroll data, and to tell AMS of its cash receipts and abonos.
 2. **AMS → financiero**: AMS sends **messages** (invoices, vouchers, their reversals,
    audit lines), each a row in the posting log, and **reads** what still lives there
-   (bank accounts, ICA, open years).
+   (bank accounts, ICA, open years, the dependencies and who works in them).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
 iframe so staff don't need two separate UIs during the migration.
