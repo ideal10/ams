@@ -120,7 +120,7 @@ class IcaStaffFilingControllerTest extends TenantTestCase
         $this->actingAs($this->user, 'office')->get(route('office.treasury.ica_taxpayers.show', $this->taxpayer))->assertOk();
 
         $group = collect(app(NavigationBuilder::class)->build($this->user, 'office.treasury.invoices.index')['items'])->firstWhere('key', 'ica_tax');
-        $this->assertSame(['ica_declarations', 'ica_taxpayers', 'divider', 'ica_tax_settings'], array_column($group['children'], 'key'));
+        $this->assertSame(['ica_declarations', 'ica_taxpayers', 'ica_simple_transfers', 'ica_portal', 'ica_reports', 'divider', 'ica_tax_settings'], array_column($group['children'], 'key'));
     }
 
     public function test_viewing_does_not_allow_filing(): void

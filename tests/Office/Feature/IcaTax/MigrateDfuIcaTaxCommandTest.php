@@ -135,7 +135,7 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
 
     public function test_only_runs_the_named_sections(): void
     {
-        $this->artisan('dfu:ica-tax', $this->commandOptions(['--only' => ['catalogs', 'registry']]))->assertExitCode(MigrateDfuIcaTax::EXIT_WARNINGS);
+        $this->artisan('dfu:ica-tax', $this->commandOptions(['--only' => ['catalogs', 'registry']]))->assertExitCode(MigrateDfuIcaTax::SUCCESS);
 
         $this->assertSame(2, Taxpayer::query()->count());
         $this->assertSame(0, Declaration::query()->count());
@@ -248,11 +248,14 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
             $table->string('estado');
         });
 
-        $this->src()->table('terceros')->insert([
+        // Row by row: the columns of a company and of a person differ.
+        foreach ([
             ['id_tercero' => 71, 'cedulanit' => '900111222', 'tipodoc' => 31, 'persona' => 1, 'razonsocial' => 'COMERCIAL SAS', 'estado' => 'S', 'contribuyente' => '1'],
             ['id_tercero' => 72, 'cedulanit' => '800555666', 'tipodoc' => 31, 'persona' => 1, 'razonsocial' => 'AGENTE SA', 'estado' => 'S', 'contribuyente' => '1'],
             ['id_tercero' => 73, 'cedulanit' => '1020', 'tipodoc' => 13, 'persona' => 2, 'nombre1' => 'ANA', 'apellido1' => 'PEREZ', 'estado' => 'S', 'contribuyente' => '1'],
-        ]);
+        ] as $tercero) {
+            $this->src()->table('terceros')->insert($tercero);
+        }
         $this->src()->table('tesoparametros')->insert(['estado' => 'S', 'tmindustria' => 500000, 'desindustria' => 'N', 'desavisos' => 'N', 'desbomberil' => 'N', 'intindustria' => 'S', 'intavisos' => 'N', 'intbomberil' => 'N', 'actreondeoica' => 'N']);
         $this->src()->table('codigosciiu')->insert(['id' => 1, 'codigo' => '4711', 'nombre' => 'COMERCIO AL POR MENOR', 'porcentaje' => 7, 'seccion' => 'G', 'version' => '4']);
         $this->src()->table('tesorepresentantelegal')->insert([

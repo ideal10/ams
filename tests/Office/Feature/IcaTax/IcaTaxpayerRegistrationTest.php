@@ -151,9 +151,8 @@ class IcaTaxpayerRegistrationTest extends TenantTestCase
         $this->financieroSpeaks(capabilities: []);
 
         $this->actingAs($this->user, 'office')
-            ->withHeader('X-Inertia', 'true')
             ->from(route('office.treasury.ica_taxpayers.index'))
-            ->post(route('office.treasury.ica_taxpayers.store'), $this->registration())
+            ->post(route('office.treasury.ica_taxpayers.store'), $this->registration(), ['X-Inertia' => 'true'])
             ->assertSessionHas('office.error', __('exceptions.office.parties.financiero_without_terceros'));
 
         $this->actingAs($this->user, 'office')
