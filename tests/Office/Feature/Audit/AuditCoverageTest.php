@@ -15,6 +15,8 @@ use App\Models\OAuthAccessToken;
 use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
 use App\Office\Models\Authorization\Permission;
+use App\Office\Models\DocumentManagement\RetentionDocumentType;
+use App\Office\Models\DocumentManagement\RetentionSeries;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
@@ -62,6 +64,8 @@ class AuditCoverageTest extends TestCase
         PropertyMutationIssue::class => 'Derived diagnostics, recomputed by every validation of the audited mutation.',
         PropertyMutationEffect::class => 'Insert-only ledger of an apply; each subject change it records is audited on the subject itself.',
         PayrollSheetEntry::class => 'One row per payroll line; the payroll sheet is audited.',
+        RetentionSeries::class => 'Row of a retention schedule; its changes are part of the audit entry of the schedule.',
+        RetentionDocumentType::class => 'Document type of a series, in the audit entry of the retention schedule.',
         CounterUser::class => 'Citizen self-registration; high volume and not staff-managed.',
         FinancieroServiceToken::class => 'Secret token; never logged.',
         AdminCommandRun::class => 'The command runner log is itself the audit trail of what Admin users ran.',

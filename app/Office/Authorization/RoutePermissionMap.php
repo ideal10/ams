@@ -64,6 +64,7 @@ class RoutePermissionMap
     private static function build(): array
     {
         $t = self::TREASURY;
+        $d = self::DOCUMENTS;
 
         return array_merge(
             self::group($t.'property_tax.index', [Permission::TreasuryAccess], ['']),
@@ -168,6 +169,9 @@ class RoutePermissionMap
                 'office.authorization.entity_settings.edit' => Permission::EntitySettingsView,
                 'office.authorization.entity_settings.update' => Permission::EntitySettingsManage,
             ],
+
+            self::resource($d.'retention_schedules', Permission::RetentionSchedulesView, Permission::RetentionSchedulesManage, ['index', 'show', 'template', 'excel', 'pdf', 'chart'], ['update', 'destroy', 'activate', 'register']),
+            self::resource($d.'retention_schedules', null, Permission::RetentionSchedulesCreate, [], ['create', 'store', 'duplicate', 'read_template']),
 
             [self::AUDIT.'activity_log.index' => Permission::ActivityLogView],
 

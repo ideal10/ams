@@ -10,6 +10,13 @@ export interface RequestFailure {
     errors: string[];
 }
 
+/** What a write answers. */
+export interface Written {
+    message: string;
+    /** What the record is called by, as its address has it. */
+    id?: string | number;
+}
+
 type Payload = Record<string, unknown>;
 
 function toFormData(data: Payload, form = new FormData(), prefix = ''): FormData {
@@ -86,7 +93,7 @@ export function useArchiveRequest() {
         get: <T>(url: string, params: Payload = {}) => run<T>(() => axios.get<T>(url, { params, headers: { Accept: 'application/json' } })),
 
         /** Sends as a form, so files can go along. */
-        send: <T = { message: string; id?: number | string }>(url: string, data: Payload = {}, onFailure?: (failure: RequestFailure) => void) =>
-            run<T>(() => axios.post<T>(url, toFormData(data), { headers: { Accept: 'application/json' } }), onFailure),
+        send: <T = Written>(route: { url: string; method: string }, data: Payload = {}, onFailure?: (failure: RequestFailure) => void) =>
+            run<T>(() => axios.post<T>(route.url, toFormData(route.method === 'post' ? data : { ...data, _method: route.method }), { headers: { Accept: 'application/json' } }), onFailure),
     };
 }

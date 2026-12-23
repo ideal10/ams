@@ -22,6 +22,9 @@ use App\Models\OAuthClient;
 use App\Models\Tenant;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\Authorization\Role;
+use App\Office\Models\DocumentManagement\RetentionDocumentType;
+use App\Office\Models\DocumentManagement\RetentionSchedule;
+use App\Office\Models\DocumentManagement\RetentionSeries;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
@@ -281,6 +284,9 @@ class AppServiceProvider extends ServiceProvider
             'tenant' => Tenant::class,
             'transaction' => Transaction::class,
             'transaction_line' => TransactionLine::class,
+            'retention_document_type' => RetentionDocumentType::class,
+            'retention_schedule' => RetentionSchedule::class,
+            'retention_series' => RetentionSeries::class,
         ];
     }
 }
