@@ -65,6 +65,13 @@ enum TenantFeature: string
      */
     case DocumentManagement = 'document-management';
 
+    /**
+     * Opens the internal audit module (MECI) and the processes of the entity,
+     * which AMS owns from then on: Financiero keeps a copy, which it takes when
+     * it can. Off, neither exists and Financiero is not asked.
+     */
+    case InternalAudit = 'internal-audit';
+
     public function label(): string
     {
         return match ($this) {
@@ -74,6 +81,7 @@ enum TenantFeature: string
             self::Parties => 'Terceros compartidos con Financiero',
             self::IcaTax => 'Industria y comercio en AMS',
             self::DocumentManagement => 'Gestión documental',
+            self::InternalAudit => 'Auditoría interna (MECI)',
         };
     }
 
@@ -90,7 +98,8 @@ enum TenantFeature: string
             self::TenantSettings,
             self::CounterRestyle,
             self::Parties,
-            self::DocumentManagement => [],
+            self::DocumentManagement,
+            self::InternalAudit => [],
             self::IcaTax => [self::Parties, self::TreasuryLedger],
         };
     }
@@ -109,6 +118,7 @@ enum TenantFeature: string
             self::CounterRestyle,
             self::Parties,
             self::DocumentManagement,
+            self::InternalAudit,
             self::IcaTax => [],
         };
     }

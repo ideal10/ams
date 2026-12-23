@@ -127,6 +127,9 @@ return [
             'request_pending' => 'Ya tiene una solicitud de inscripción pendiente para esa identificación.',
         ],
 
+        'internal_audit' => [
+            'only_head' => 'Solo lo puede hacer el jefe de control interno.',
+        ],
         'document_management' => [
             'organization_unavailable' => 'Financiero no responde y de allí salen las dependencias y los funcionarios. Intente más tarde.',
             'document' => [

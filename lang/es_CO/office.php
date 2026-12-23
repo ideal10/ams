@@ -66,7 +66,7 @@ return [
         ],
         'mipg' => [
             'label' => 'Herramientas MIPG',
-            'description' => 'Gestión documental: expedientes, archivo central, inventario, préstamos, transferencias y disposición final.',
+            'description' => 'Gestión documental y auditoría interna.',
         ],
         'administration' => [
             'label' => 'Administración',
@@ -147,6 +147,13 @@ return [
         'archive_eliminations' => 'Disposición Final',
         'retention_schedules' => 'Tabla de Retención Documental',
         'archive_locations' => 'Ubicaciones de Archivo',
+        'internal_audit' => 'MECI',
+        'audit_units' => 'Universo de Auditoría',
+        'audit_plans' => 'Plan Anual de Auditoría',
+        'internal_audits' => 'Auditorías',
+        'improvement_plans' => 'Planes de Mejoramiento',
+        'legal_reports' => 'Informes de Ley',
+        'my_audits' => 'Mis Auditorías',
     ],
 
     'authorization' => [
@@ -168,6 +175,9 @@ return [
             'assign_roles' => 'Asignar roles a',
             'file' => 'Presentar',
             'keep' => 'Encargarse del',
+            'direct' => 'Dirigir la',
+            'audit' => 'Trabajar en la',
+            'respond' => 'Responder en la',
         ],
 
         'resources' => [
@@ -224,6 +234,8 @@ return [
             'archive_transfers' => 'Transferencias documentales',
             'archive_eliminations' => 'Eliminaciones documentales',
             'archive' => 'Archivo de la entidad',
+            'processes' => 'Procesos de la entidad',
+            'internal_audit' => 'Auditoría interna (MECI)',
         ],
 
         'modules' => [
@@ -241,6 +253,9 @@ return [
             'auditor' => 'Auditor',
             'human_resources' => 'Recursos humanos',
             'archive_keeper' => 'Encargado del archivo',
+            'internal_audit_head' => 'Jefe de control interno',
+            'internal_auditor' => 'Auditor interno',
+            'auditee' => 'Auditado',
         ],
     ],
 

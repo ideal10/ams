@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TenantFeature;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\ArchiveEliminationController;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\ArchiveFileController;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\ArchiveLoanController;
@@ -9,12 +10,16 @@ use App\Office\Http\Controllers\Mipg\DocumentManagement\CentralArchiveController
 use App\Office\Http\Controllers\Mipg\DocumentManagement\DocumentInventoryController;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\RetentionScheduleController;
 use App\Office\Http\Controllers\ModuleIndexController;
+use App\Office\Http\Middleware\AuthorizeRoutePermission;
+use App\Office\Http\Middleware\EnsureTenantFeature;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('mipg')->name('mipg.')->group(function () {
-    Route::get('/', ModuleIndexController::class)->name('index');
+$behind = fn (TenantFeature ...$features): array => [EnsureTenantFeature::class.':'.implode(',', array_column($features, 'value')), AuthorizeRoutePermission::class];
 
-    Route::prefix('document_management')->name('document_management.')->group(function () {
+Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
+    Route::get('/', ModuleIndexController::class)->middleware($behind(TenantFeature::DocumentManagement, TenantFeature::InternalAudit))->name('index');
+
+    Route::prefix('document_management')->middleware($behind(TenantFeature::DocumentManagement))->name('document_management.')->group(function () {
         Route::controller(RetentionScheduleController::class)->prefix('retention_schedules')->name('retention_schedules.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/create', 'create')->name('create');

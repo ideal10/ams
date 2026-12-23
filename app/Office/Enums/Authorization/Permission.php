@@ -159,6 +159,15 @@ enum Permission: string
     case ArchiveEliminationsManage = 'mipg.archive_eliminations.manage';
     /** The archive keeper: sees every file and answers for the central archive. */
     case ArchiveKeep = 'mipg.archive.keep';
+    case ProcessesView = 'mipg.processes.view';
+    case ProcessesManage = 'mipg.processes.manage';
+    /** The head of internal control: approves, issues and closes. */
+    case InternalAuditDirect = 'mipg.internal_audit.direct';
+    /** An auditor: works on the audits of their team. */
+    case InternalAuditAudit = 'mipg.internal_audit.audit';
+    case InternalAuditView = 'mipg.internal_audit.view';
+    /** Who is audited: answers for what is theirs, in Mis Auditorías. */
+    case InternalAuditRespond = 'mipg.internal_audit.respond';
 
     case RolesView = 'authorization.roles.view';
     case RolesManage = 'authorization.roles.manage';

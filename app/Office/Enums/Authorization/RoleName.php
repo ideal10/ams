@@ -10,6 +10,9 @@ enum RoleName: string
     case Auditor = 'auditor';
     case HumanResources = 'human_resources';
     case ArchiveKeeper = 'archive_keeper';
+    case InternalAuditHead = 'internal_audit_head';
+    case InternalAuditor = 'internal_auditor';
+    case Auditee = 'auditee';
 
     public function label(): string
     {
@@ -63,6 +66,12 @@ enum RoleName: string
                     'archive_loans', 'archive_transfers', 'archive_eliminations', 'archive',
                 ], true),
             )),
+            self::InternalAuditHead => [
+                Permission::ProcessesView, Permission::ProcessesManage,
+                Permission::InternalAuditDirect, Permission::InternalAuditAudit, Permission::InternalAuditView,
+            ],
+            self::InternalAuditor => [Permission::ProcessesView, Permission::InternalAuditAudit, Permission::InternalAuditView],
+            self::Auditee => [Permission::InternalAuditRespond],
         };
     }
 }

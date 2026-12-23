@@ -92,6 +92,7 @@ use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveAccess;
+use App\Office\Services\Mipg\InternalAudit\InternalAuditAccess;
 use App\Services\Pdf\DomPdfDriver;
 use App\Services\PiiRedactor;
 use App\Site\Models\Client;
@@ -129,6 +130,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Resolved for each action, once somebody has signed in.
         $this->app->bind(ArchiveAccess::class, fn (): ArchiveAccess => ArchiveAccess::of(Auth::guard('office')->user()));
+        $this->app->bind(InternalAuditAccess::class, fn (): InternalAuditAccess => InternalAuditAccess::of(Auth::guard('office')->user()));
 
         // Only the Site is rendered on the server (see SiteSsrGateway).
         $this->app->singleton(SiteSsrGateway::class);
