@@ -38,6 +38,11 @@ const statusButtons = computed(() => [
 ]);
 const withoutProcess = computed(() => props.documents.filter(({ process_number: number }) => number === null).length);
 
+/** All of them: another filter would hide some. */
+function showWithoutProcess() {
+    Object.assign(filters, { search: '', process: NO_PROCESS, type: '', status: '' });
+}
+
 const groups = computed(() => {
     if (groupBy.value === 'none') {
         return [{ name: '', rows: shown.value }];
@@ -87,8 +92,12 @@ async function created(answer: Written) {
 <template>
     <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="downloadFile(excel({ query: { ...filters } }).url)">
         <UiAlert v-if="withoutProcess && canManage" tone="warning">
-            <span>Documentos sin proceso: {{ withoutProcess }}. Ábralos y use «Corregir» para asignarlo.</span>
-            <template #actions><UiButton size="sm" label="Verlos" @click="filters.process = NO_PROCESS"></UiButton></template>
+            <span>{{ withoutProcess === documents.length ? 'Ningún documento tiene proceso' : `Documentos sin proceso: ${withoutProcess}` }}. Ábralos y use «Corregir» para asignarlo.</span>
+            <template #actions>
+                <!-- When none has a process the list already shows them all. -->
+                <UiButton v-if="filters.process === NO_PROCESS" size="sm" label="Ver todos los documentos" @click="filters.process = ''"></UiButton>
+                <UiButton v-else-if="withoutProcess < documents.length" size="sm" label="Ver documentos sin proceso" @click="showWithoutProcess"></UiButton>
+            </template>
         </UiAlert>
         <UiFormRow>
             <UiInput id="quality-search" v-model="filters.search" type="search" label="Buscar" placeholder="Código, título, proceso o responsable" class="ui-span-2"></UiInput>
