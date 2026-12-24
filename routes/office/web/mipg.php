@@ -131,7 +131,6 @@ Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/employees', 'employees')->name('employees');
-        Route::post('/bring', 'bring')->name('bring');
         Route::put('/{process}', 'update')->name('update');
     });
 
@@ -145,8 +144,6 @@ Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
             Route::get('/changes', 'changes')->name('changes');
             Route::get('/changes/excel', 'changesExcel')->name('changes_excel');
             Route::get('/employees', 'employees')->name('employees');
-            Route::post('/bring', 'bring')->name('bring');
-            Route::post('/bring_files', 'bringFiles')->name('bring_files');
             Route::get('/{document}', 'show')->name('show');
             Route::put('/{document}', 'update')->name('update');
             Route::post('/{document}/versions', 'addVersion')->name('add_version');

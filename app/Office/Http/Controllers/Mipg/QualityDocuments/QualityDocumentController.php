@@ -14,7 +14,6 @@ use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveSpreadsheet;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveStorage;
 use App\Office\Services\Mipg\QualityDocuments\QualityDocumentCatalog;
-use App\Office\Services\Mipg\QualityDocuments\QualityDocumentImporter;
 use App\Office\Services\Mipg\QualityDocuments\QualityDocumentWriter;
 use App\Office\Services\Mipg\QualityDocuments\VersionNumber;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +31,7 @@ class QualityDocumentController extends Controller
     public function index(QualityDocumentCatalog $documents): Response
     {
         return Inertia::render('mipg/quality-documents/Index', [
-            'documents' => $documents->all(), 'statuses' => QualityDocumentStatus::labels(), ...$documents->options(), 'pendingFiles' => QualityDocumentImporter::pendingFiles(), 'today' => ArchiveClock::today(),
+            'documents' => $documents->all(), 'statuses' => QualityDocumentStatus::labels(), ...$documents->options(), 'today' => ArchiveClock::today(),
         ]);
     }
 
@@ -63,22 +62,6 @@ class QualityDocumentController extends Controller
     public function employees(FinancieroOrganization $organization): JsonResponse
     {
         return response()->json(['people' => $organization->employees()]);
-    }
-
-    public function bring(QualityDocumentImporter $importer): JsonResponse
-    {
-        $brought = $importer->bring();
-
-        return response()->json(['pending_files' => $brought['pending_files'], 'message' => implode("\n", array_filter([
-            $brought['added'] > 0 ? "Documentos traídos: {$brought['added']}." : 'No había documentos nuevos.',
-            $brought['without_process'] > 0 ? "Sin proceso: {$brought['without_process']}. Abra cada uno y asígnele el suyo." : '',
-            $brought['without_file'] > 0 ? "Sin archivo en Ideal 10: {$brought['without_file']}." : '',
-        ]))]);
-    }
-
-    public function bringFiles(QualityDocumentImporter $importer): JsonResponse
-    {
-        return response()->json(['pending_files' => $importer->files()]);
     }
 
     public function show(QualityDocument $document, QualityDocumentCatalog $documents): Response

@@ -25,15 +25,16 @@ class ProcessWriter
      * mends a save whose answer was lost.
      *
      * @param  string  $userDocument  who does it, for the audit of Financiero
+     * @param  bool  $handsOver  false only for a dry run, whose caller rolls the copy back
      * @return array{processes: int, orphan_documents: list<array{process: string, documents: int}>}
      *
      * @throws ProcessWriteBlocked
      */
-    public function bring(string $userDocument): array
+    public function bring(string $userDocument, bool $handsOver = true): array
     {
         $found = $this->financiero->all();
 
-        DB::transaction(function () use ($found, $userDocument): void {
+        DB::transaction(function () use ($found, $userDocument, $handsOver): void {
             $known = QualityProcess::query()->lockForUpdate()->get();
             $sent = [];
 
@@ -52,7 +53,9 @@ class ProcessWriter
             }
 
             // Last, so that a failure here undoes the copy.
-            $this->financiero->handOver($sent, $userDocument);
+            if ($handsOver) {
+                $this->financiero->handOver($sent, $userDocument);
+            }
         });
 
         return ['processes' => count($found['processes']), 'orphan_documents' => $found['orphan_documents']];

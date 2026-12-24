@@ -67,7 +67,7 @@ async function save() {
         <p class="text-note text-muted">El prefijo del tipo es la tercera parte del código de sus documentos.<template v-if="canManage"> Abra uno con doble clic para editarlo.</template></p>
         <UiTabs :model-value="tab" :tabs="tabs" @update:model-value="tab = $event as 'types' | 'policies'"></UiTabs>
 
-        <UiTable fill :columns="columns" :rows="rows" :row-key="(row) => `${tab}-${row.number}`" :openable="canManage" empty="No hay registros. Llegan con «Traer de Ideal 10» en Documentos de Calidad." @open="open">
+        <UiTable fill :columns="columns" :rows="rows" :row-key="(row) => `${tab}-${row.number}`" :openable="canManage" empty="No hay registros." @open="open">
             <template #cell-is_active="{ row }">
                 <UiBadge :tone="row.is_active ? 'success' : 'danger'" :label="row.is_active ? 'Activo' : 'Inactivo'"></UiBadge>
             </template>

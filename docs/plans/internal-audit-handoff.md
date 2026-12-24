@@ -12,7 +12,7 @@ Read `docs/internal-audit.md` first.
 ## Not checked
 
 - **No page was opened in a browser.** Walk through it inside Ideal 10 with three
-  users (head, auditor, auditee): bring the processes, edit one and see it in
+  users (head, auditor, auditee): bring the processes (`dfu:quality`), edit one and see it in
   Documentos de Calidad, plan, audit, letters, finding, answer, improvement plan,
   report, verification.
 - Nothing ran against a real Financiero: the tests fake its answers. Its migration

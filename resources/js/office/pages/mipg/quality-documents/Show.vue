@@ -128,7 +128,7 @@ async function restoreIt() {
                             <div class="flex items-center gap-2"><strong>{{ version.version ? `Versión ${version.version}` : 'Versión sin dato' }}</strong><UiBadge v-if="version.is_change" label="Mejora o cambio"></UiBadge></div>
                             <span class="text-note text-muted">{{ version.approved_on ? `Aprobada el ${shortDate(version.approved_on)}` : 'Sin fecha de aprobación' }}<template v-if="version.responsible_name"> · {{ version.responsible_name }}</template></span>
                             <p v-if="version.changes" class="text-copy">{{ version.changes }}</p>
-                            <span class="text-note text-muted"><template v-if="version.has_file">{{ version.file_name }} · {{ fileSize(version.size) }}</template><template v-else>{{ version.is_file_pending ? 'Archivo por copiar de Ideal 10' : 'Sin archivo' }}</template> · {{ version.created_by ? `Agregada por ${version.created_by}` : 'Traída de Ideal 10' }} el {{ version.created_at }}</span>
+                            <span class="text-note text-muted"><template v-if="version.has_file">{{ version.file_name }} · {{ fileSize(version.size) }}</template><template v-else>{{ version.is_file_pending ? 'Archivo pendiente' : 'Sin archivo' }}</template> · {{ version.created_by ? `Agregada por ${version.created_by}` : 'Traída de Ideal 10' }} el {{ version.created_at }}</span>
                         </div>
                         <div v-if="version.has_file" class="flex shrink-0 items-center gap-1">
                             <UiButton v-if="version.is_viewable" as="a" target="_blank" size="sm" icon="eye" label="Ver" :href="fileUrl(version)"></UiButton>

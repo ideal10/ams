@@ -19,8 +19,9 @@ MIPG › Procesos.
 4. Dar los roles (jefe de control interno, auditor interno, auditado) y escribir
    el número de documento de cada usuario. Sin él, el auditado no ve nada.
 5. `php artisan tenants:feature internal-audit --tenant=<id> --on`.
-6. Sacar copia de `calprocesos` y traer los procesos desde la pantalla Procesos.
-   Desde ahí se administran solo en AMS.
+6. Sacar copia de `calprocesos` y correr
+   `php artisan dfu:quality --tenant=<id> --user=<documento>`, primero con `--dry-run`. Desde ahí los
+   procesos se administran solo en AMS.
 
 ## Orden de trabajo
 

@@ -2,14 +2,18 @@
 
 namespace Tests\Office\Feature\Mipg\QualityDocuments;
 
+use App\Console\Commands\MigrateDfuQuality;
 use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Mipg\Processes\QualityProcess;
 use App\Office\Models\Mipg\QualityDocuments\QualityDocument;
 use App\Office\Models\Mipg\QualityDocuments\QualityDocumentVersion;
+use App\Office\Services\Mipg\QualityDocuments\QualityDocumentImporter;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -57,9 +61,7 @@ class QualityDocumentTest extends TenantTestCase
 
     private function bringAll(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
-        $this->postJson(route('office.mipg.quality_documents.bring'))->assertOk();
-        $this->postJson(route('office.mipg.quality_documents.bring_files'))->assertOk()->assertJsonPath('pending_files', 0);
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
     }
 
     /**
@@ -96,23 +98,83 @@ class QualityDocumentTest extends TenantTestCase
         $this->assertSame([null, 18], array_values($this->document('XXX-50223-PR-001')->only(['quality_process_id', 'legacy_process'])));
     }
 
-    public function test_bringing_them_again_changes_nothing_but_the_processes_that_were_missing(): void
+    public function test_bringing_them_again_changes_nothing(): void
     {
-        $this->postJson(route('office.mipg.quality_documents.bring'))->assertOk()->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'traídos: 3') && str_contains($message, 'Sin proceso: 3'));
+        $this->bringAll();
         $this->document('GFI-50223-PO-001')->update(['title' => 'Otro']);
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
 
-        $this->postJson(route('office.mipg.quality_documents.bring'))->assertOk()->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'No había') && str_contains($message, 'Sin proceso: 1'));
+        $this->bringFromFinanciero()->expectsOutputToContain('added: 0')->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
 
-        $this->assertSame([3, 3, 'Otro', 1], [QualityDocument::count(), QualityDocumentVersion::count(), $this->document('GFI-50223-PO-001')->title, $this->document('GFI-50223-PO-001')->process->number]);
+        $this->assertSame([3, 3, 'Otro'], [QualityDocument::count(), QualityDocumentVersion::count(), $this->document('GFI-50223-PO-001')->title]);
+    }
+
+    public function test_a_document_gets_its_process_when_it_arrives_later(): void
+    {
+        $this->tenant->run(fn () => app(QualityDocumentImporter::class)->bring());
+        $this->assertNull($this->document('GFI-50223-PO-001')->quality_process_id);
+
+        $this->bringAll();
+
+        $this->assertSame(1, $this->document('GFI-50223-PO-001')->process->number);
     }
 
     public function test_nothing_is_written_when_financiero_does_not_answer(): void
     {
         $this->financieroGoesDown();
 
-        $this->postJson(route('office.mipg.quality_documents.bring'))->assertUnprocessable()->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'no responde'));
-        $this->assertSame(0, QualityDocument::count());
+        $this->bringFromFinanciero()->assertFailed()->run();
+        $this->assertSame([0, 0], [QualityProcess::count(), QualityDocument::count()]);
+    }
+
+    public function test_a_dry_run_writes_nothing_on_either_side(): void
+    {
+        $this->bringFromFinanciero(['--dry-run' => true, '--verify' => true])->expectsOutputToContain('added: 3')->expectsOutputToContain('verification checks match')->expectsOutputToContain('[DRY RUN]')->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
+
+        $this->assertSame([0, 0, []], [QualityProcess::count(), QualityDocument::count(), Storage::disk('local')->allFiles()]);
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST');
+        $this->assertFalse(Schema::hasTable('dfu_migration_log') && DB::table('dfu_migration_log')->exists());
+    }
+
+    public function test_the_findings_are_logged_and_reported(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'dfu-quality');
+
+        try {
+            $this->bringFromFinanciero(['--report' => $path])->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
+            $report = json_decode((string) file_get_contents($path), true)[$this->tenant->id];
+        } finally {
+            unlink($path);
+        }
+
+        // One process, and the document without its file and the one without anything.
+        $this->assertSame(['18', 'CON-50223-FO-003', ...array_fill(0, 3, 'XXX-50223-PR-001')], array_column($report['warnings'], 'legacy_id'));
+        $this->assertSame(5, DB::table('dfu_migration_log')->where('run_id', $report['run_id'])->where('status', 'warning')->where('section', 'like', 'quality.%')->count());
+    }
+
+    public function test_the_verification_fails_when_something_is_missing(): void
+    {
+        $this->bringAll();
+        // Its file was announced and never came.
+        $this->bringFromFinanciero(['--verify' => true])->expectsOutputToContain('1 of 9 verification checks differ')->assertExitCode(1)->run();
+        $this->assertTrue(DB::table('dfu_migration_log')->where('section', 'quality.verify')->where('entity', 'files')->where('v0_1_id', 'CON-50223-FO-003')->exists());
+    }
+
+    public function test_only_a_section_is_brought(): void
+    {
+        $this->bringFromFinanciero(['--only' => ['processes']])->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
+
+        $this->assertSame([4, 0], [QualityProcess::count(), QualityDocument::count()]);
+        $this->bringFromFinanciero(['--only' => ['x']])->expectsOutputToContain('Unknown sections: x')->assertFailed()->run();
+    }
+
+    public function test_the_command_needs_a_known_tenant_with_the_feature(): void
+    {
+        $this->artisan('dfu:quality', ['--tenant' => ['nobody']])->expectsOutputToContain("Tenant 'nobody' not found")->assertFailed()->run();
+        TenantFeature::QualityDocuments->deactivate($this->tenant);
+        $this->bringFromFinanciero()->expectsOutputToContain('flag must be on')->assertFailed()->run();
+        TenantFeature::InternalAudit->activate($this->tenant);
+        $this->bringFromFinanciero(['--only' => ['documents']])->assertFailed()->run();
+        $this->assertSame(0, QualityProcess::count());
     }
 
     public function test_a_document_gets_the_next_code_of_its_process_and_type(): void
@@ -156,7 +218,7 @@ class QualityDocumentTest extends TenantTestCase
     public function test_a_document_needs_the_code_of_the_entity(): void
     {
         $this->bringAll();
-        $this->tenant->run(fn () => \DB::table('quality_document_settings')->delete());
+        $this->tenant->run(fn () => DB::table('quality_document_settings')->delete());
 
         $this->send('store', self::data())->assertUnprocessable()->assertJsonPath('error_key', 'exceptions.office.quality_documents.without_entity_code');
     }
@@ -259,7 +321,6 @@ class QualityDocumentTest extends TenantTestCase
 
         $this->get(route('office.mipg.quality_documents.index'))->assertOk();
         $this->send('repeal', ['reason' => 'x'], 'GFI-50223-PO-001')->assertForbidden();
-        $this->postJson(route('office.mipg.quality_documents.bring'))->assertForbidden();
 
         TenantFeature::QualityDocuments->deactivate($this->tenant);
         $this->get(route('office.mipg.quality_documents.index'))->assertNotFound();

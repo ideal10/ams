@@ -5,22 +5,21 @@ import { openUrl } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { UiAlert, UiBadge, UiButton, UiEmpty, UiFormRow, UiInput, UiPanel, UiSegmented, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
 import QdDocumentDialog from '@/office/components/quality-documents/QdDocumentDialog.vue';
-import { useArchiveRequest, type Written } from '@/office/composables/useArchiveRequest';
+import type { Written } from '@/office/composables/useArchiveRequest';
 import { useMessages } from '@/office/composables/useMessages';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { plain, shortDate } from '@/office/formatting/archive';
 import { index as moduleIndex } from '@/routes/office/mipg';
-import { bring, bring_files, excel, file, show } from '@/routes/office/mipg/quality_documents';
+import { excel, file, show } from '@/routes/office/mipg/quality_documents';
 import { QUALITY_BADGES, type QualityDocumentRow, type QualityOption, type QualityProcessOption, type QualityStatus, type QualityTypeOption } from '@/office/types/qualityDocuments';
 
 /** The quality documents, as a list or as the master list by process or type. */
 const props = defineProps<{
-    documents: QualityDocumentRow[]; statuses: Record<QualityStatus, string>; processes: QualityProcessOption[]; types: QualityTypeOption[]; policies: QualityOption[]; pendingFiles: number; today: string;
+    documents: QualityDocumentRow[]; statuses: Record<QualityStatus, string>; processes: QualityProcessOption[]; types: QualityTypeOption[]; policies: QualityOption[]; today: string;
 }>();
 
 const { can } = usePermissions();
 const messages = useMessages();
-const { busy, send } = useArchiveRequest();
 const canManage = can('mipg.quality_documents.manage');
 
 /** The one of the documents that have none. */
@@ -83,53 +82,10 @@ async function created(answer: Written) {
     await messages.success(answer.message, 'Guardado');
     router.visit(show(String(answer.id)).url);
 }
-
-const left = ref(props.pendingFiles);
-
-/** A few files go in each request, until none is left or one fails. */
-async function bringFiles(): Promise<boolean> {
-    while (left.value > 0) {
-        const answer = await send<{ pending_files: number }>(bring_files());
-        if (!answer) {
-            return false;
-        }
-        left.value = answer.pending_files;
-    }
-
-    return true;
-}
-
-async function bringAll() {
-    const text = props.processes.length
-        ? 'Se copian los que falten, con sus archivos. Los que ya están aquí no cambian, ni tampoco los de Ideal 10.'
-        : 'Todavía no hay procesos: los documentos llegarán sin el suyo. Es mejor traer primero los procesos, en la pantalla Procesos.';
-    if (!await messages.confirm('¿Traer los documentos de Ideal 10?', text)) {
-        return;
-    }
-    const answer = await send<Written & { pending_files: number }>(bring());
-    if (answer) {
-        left.value = answer.pending_files;
-        if (await bringFiles()) {
-            await messages.success(answer.message);
-        }
-        router.reload();
-    }
-}
-
-async function resumeFiles() {
-    if (await bringFiles()) {
-        await messages.success('Se copiaron los archivos que faltaban.');
-    }
-    router.reload();
-}
 </script>
 
 <template>
     <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="openUrl(excel({ query: { ...filters } }).url, '_blank')">
-        <UiAlert v-if="left && canManage" tone="warning">
-            <span>Archivos por copiar de Ideal 10: {{ left }}.</span>
-            <template #actions><UiButton size="sm" icon="download" label="Copiar archivos" :disabled="busy" @click="resumeFiles"></UiButton></template>
-        </UiAlert>
         <UiAlert v-if="withoutProcess && canManage" tone="warning">
             <span>Documentos sin proceso: {{ withoutProcess }}. Ábralos y use «Corregir» para asignarlo.</span>
             <template #actions><UiButton size="sm" label="Verlos" @click="filters.process = NO_PROCESS"></UiButton></template>
@@ -139,13 +95,12 @@ async function resumeFiles() {
             <UiSelect id="quality-process" v-model="filters.process" label="Proceso" :options="processOptions" class="ui-span-2"></UiSelect>
             <UiSelect id="quality-type" v-model="filters.type" label="Tipo" :options="typeOptions"></UiSelect>
             <UiSelect id="quality-group" v-model="groupBy" label="Ver" :options="groupOptions"></UiSelect>
-            <UiButton v-if="canManage" :variant="documents.length ? 'outline' : 'primary'" icon="download" label="Traer de Ideal 10" title="Copia los documentos que falten" :disabled="busy" @click="bringAll"></UiButton>
         </UiFormRow>
         <UiSegmented v-model="filters.status" aria-label="Estado" :options="statusOptions"></UiSegmented>
 
         <div class="flex min-h-0 flex-1 flex-col gap-gap overflow-auto">
             <UiPanel v-for="group in groups" :key="group.name" flush :title="group.name" :count="group.name ? group.rows.length : null">
-                <UiTable :columns="columns" :rows="group.rows" openable open-text="Doble clic para abrirlo" :empty="documents.length ? 'Nada coincide con la búsqueda.' : 'Todavía no se han traído los documentos de Ideal 10.'" @open="open">
+                <UiTable :columns="columns" :rows="group.rows" openable open-text="Doble clic para abrirlo" :empty="documents.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay documentos.'" @open="open">
                     <template #cell-title="{ row }">
                         {{ row.title }}<span class="ui-secondary">{{ row.type_name }}<template v-if="row.policy_name"> · {{ row.policy_name }}</template></span>
                     </template>
@@ -158,7 +113,7 @@ async function resumeFiles() {
                     </template>
                     <template #cell-file="{ row }">
                         <UiButton v-if="row.has_file" as="a" target="_blank" size="sm" icon-only :icon="row.is_viewable ? 'eye' : 'download'" :title="row.is_viewable ? 'Ver el archivo' : 'Descargar el archivo'" :href="fileUrl(row)"></UiButton>
-                        <span v-else class="text-note text-muted">{{ row.is_file_pending ? 'Por copiar' : 'No tiene' }}</span>
+                        <span v-else class="text-note text-muted">{{ row.is_file_pending ? 'Pendiente' : 'No tiene' }}</span>
                     </template>
                 </UiTable>
             </UiPanel>

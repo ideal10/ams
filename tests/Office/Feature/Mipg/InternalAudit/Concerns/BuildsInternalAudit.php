@@ -20,6 +20,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\PendingCommand;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 
@@ -243,5 +244,15 @@ trait BuildsInternalAudit
         return $repeated === []
             ? $this->financieroAnswer(['id' => $ids[$sent['ams_id']] ?? 19, 'created' => ! isset($ids[$sent['ams_id']])])
             : $this->financieroAnswer(['error' => "El prefijo {$sent['prefix']} ya es de otro proceso."], 409);
+    }
+
+    /**
+     * It ends with findings: the documents of a process that no longer exists.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    private function bringFromFinanciero(array $options = []): PendingCommand
+    {
+        return $this->artisan('dfu:quality', ['--tenant' => [$this->tenant->id], ...$options]);
     }
 }

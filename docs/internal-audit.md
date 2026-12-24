@@ -25,7 +25,8 @@ answer 404 and nothing is asked to Financiero.
 4. Give the roles and write the identification number of each user, which is what
    ties an auditee to their units.
 5. `php artisan tenants:feature internal-audit --tenant=<id> --on`.
-6. Back up `calprocesos` and bring the processes from the Procesos page.
+6. Back up `calprocesos` and run
+   `php artisan dfu:quality --tenant=<id> --user=<identification>`, first with `--dry-run`.
 
 ## The processes
 

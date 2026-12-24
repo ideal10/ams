@@ -188,9 +188,9 @@ class RoutePermissionMap
             self::resource($d.'eliminations', null, Permission::ArchiveEliminationsCreate, [], ['create', 'store']),
             self::group($d.'inventory.', [Permission::DocumentInventoryView], ['index', 'pdf', 'excel']),
 
-            self::resource('office.mipg.processes', Permission::ProcessesView, Permission::ProcessesManage, ['index', 'employees'], ['store', 'bring', 'update']),
+            self::resource('office.mipg.processes', Permission::ProcessesView, Permission::ProcessesManage, ['index', 'employees'], ['store', 'update']),
             self::group('office.mipg.process_map.', [Permission::ProcessesView], ['index']),
-            self::resource('office.mipg.quality_documents', Permission::QualityDocumentsView, Permission::QualityDocumentsManage, ['index', 'excel', 'changes', 'changes_excel', 'show', 'file'], ['bring', 'bring_files', 'employees', 'store', 'update', 'add_version', 'improve', 'repeal', 'restore']),
+            self::resource('office.mipg.quality_documents', Permission::QualityDocumentsView, Permission::QualityDocumentsManage, ['index', 'excel', 'changes', 'changes_excel', 'show', 'file'], ['employees', 'store', 'update', 'add_version', 'improve', 'repeal', 'restore']),
             self::resource('office.mipg.quality_document_types', Permission::QualityDocumentsView, Permission::QualityDocumentsManage, ['index'], ['store', 'update', 'store_policy', 'update_policy']),
             self::resource($i.'units', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index'], ['store', 'add_processes', 'update']),
             self::resource($i.'plans', Permission::InternalAuditView, Permission::InternalAuditDirect, ['index', 'show', 'pdf', 'excel'], ['store', 'describe', 'prioritize', 'capacity', 'store_activity', 'update_activity', 'remove_activity', 'finish_activity', 'approve', 'approve_changes']),

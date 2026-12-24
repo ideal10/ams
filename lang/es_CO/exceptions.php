@@ -253,7 +253,7 @@ return [
         ],
         'quality_documents' => [
             'unavailable' => 'Ideal 10 no responde, así que no se trajo nada nuevo. Intente más tarde.',
-            'without_entity_code' => 'Falta el código de la entidad con el que se numeran los documentos. Use primero «Traer de Ideal 10».',
+            'without_entity_code' => 'Falta el código de la entidad con el que se numeran los documentos. Comuníquese con soporte.',
             'inactive_process' => 'El proceso está inactivo.',
             'inactive_type' => 'El tipo de documento está inactivo.',
             'policy_required' => 'Escoja la política: el tipo de documento la necesita.',

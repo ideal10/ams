@@ -9,7 +9,7 @@ import { useMessages } from '@/office/composables/useMessages';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { plain } from '@/office/formatting/archive';
 import { index as moduleIndex } from '@/routes/office/mipg';
-import { bring, store, update } from '@/routes/office/mipg/processes';
+import { store, update } from '@/routes/office/mipg/processes';
 import type { Dependency, QualityProcess } from '@/office/types/internalAudit';
 
 /** The processes of the entity. Ideal 10 keeps a copy for its quality documents. */
@@ -77,12 +77,6 @@ async function save() {
         finish(await send(current.value ? update(current.value.number) : store(), { ...form }));
     }
 }
-
-async function bringAll() {
-    if (await messages.confirm('¿Traer los procesos de Ideal 10?', 'Desde ahora se crean y editan en esta pantalla. Los códigos no cambian y Documentos de Calidad sigue igual.')) {
-        finish(await send(bring()));
-    }
-}
 </script>
 
 <template>
@@ -90,7 +84,6 @@ async function bringAll() {
         <UiFormRow>
             <UiInput id="process-search" v-model="filters.search" type="search" label="Buscar" placeholder="Código, prefijo, nombre o responsable" class="ui-span-2"></UiInput>
             <UiSelect id="process-class" v-model="filters.classification" label="Clase" :options="classificationFilterOptions"></UiSelect>
-            <UiButton v-if="canManage" :variant="processes.length ? 'outline' : 'primary'" icon="download" label="Traer de Ideal 10" title="Copia los procesos que falten o hayan cambiado" :disabled="busy" @click="bringAll"></UiButton>
         </UiFormRow>
         <h2 class="text-note font-semibold text-copy">Resultados: {{ shown.length }}</h2>
         <p class="text-note text-muted">Documentos de Calidad y el mapa de procesos de Ideal 10 usan estos mismos procesos.<template v-if="canManage && processes.length"> Abra uno con doble clic para editarlo.</template></p>
@@ -100,7 +93,7 @@ async function bringAll() {
             :columns="columns"
             :rows="shown"
             :openable="canManage"
-            :empty="processes.length ? 'Nada coincide con la búsqueda.' : 'Todavía no se han traído los procesos de Ideal 10.'"
+            :empty="processes.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay procesos.'"
             @open="open"
         >
             <template #cell-owner_name="{ row }">

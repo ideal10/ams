@@ -12,14 +12,15 @@ use App\Office\Models\Mipg\QualityDocuments\QualityDocumentVersion;
 use App\Office\Models\Mipg\QualityDocuments\QualityPolicy;
 use App\Office\Services\Financiero\FinancieroQualityDocuments;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveStorage;
+use App\Office\Services\Treasury\IcaTax\Import\IcaImportReport;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Copies the quality documents of Financiero, which keeps its own. It can be
  * repeated: it only adds what is missing and never changes what is here.
  *
- * The files come afterwards, a few in each request (`files()`), so an entity
- * with many of them does not run out of time.
+ * The files come afterwards, a few at a time (`files()`), so it can stop and
+ * go on.
  *
  * @phpstan-import-type Document from FinancieroQualityDocuments
  */
@@ -30,7 +31,7 @@ class QualityDocumentImporter
     public function __construct(private FinancieroQualityDocuments $financiero, private ArchiveStorage $storage) {}
 
     /**
-     * @return array{added: int, without_process: int, without_file: int, pending_files: int}
+     * @return array{added: int}
      *
      * @throws QualityDocumentException
      */
@@ -71,12 +72,25 @@ class QualityDocumentImporter
             return $added;
         });
 
-        return [
-            'added' => $added,
-            'without_process' => QualityDocument::query()->whereNull('quality_process_id')->count(),
-            'without_file' => QualityDocumentVersion::query()->whereNull('path')->whereNull('legacy_file')->count(),
-            'pending_files' => self::pendingFiles(),
-        ];
+        return ['added' => $added];
+    }
+
+    /**
+     * Reports what the entity will have to complete.
+     */
+    public function review(IcaImportReport $report): void
+    {
+        foreach (QualityDocument::query()->with('latestVersion')->orderBy('code')->get() as $document) {
+            $version = $document->latestVersion;
+
+            foreach (array_keys(array_filter([
+                "Its process ({$document->legacy_process}) does not exist: assign one" => $document->quality_process_id === null,
+                'Financiero lost its version, date and responsible' => $version?->version === '',
+                'Financiero does not have its file' => $version?->path === null && $version?->legacy_file === null,
+            ])) as $message) {
+                $report->warn('documents', 'document', $document->code, $message);
+            }
+        }
     }
 
     /**
@@ -112,10 +126,10 @@ class QualityDocumentImporter
             }
         }
 
-        return self::pendingFiles();
+        return $this->pendingFiles();
     }
 
-    public static function pendingFiles(): int
+    public function pendingFiles(): int
     {
         return QualityDocumentVersion::query()->whereNull('path')->whereNotNull('legacy_file')->count();
     }

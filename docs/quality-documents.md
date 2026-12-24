@@ -14,8 +14,18 @@ It lands dark behind `TenantFeature::QualityDocuments`, which requires
    `api/quality-document-file.php`, then AMS.
 2. `tenants:migrate`, then `office:sync-permissions` for the role `quality_manager`.
 3. `php artisan tenants:feature quality-documents --tenant=<id> --on`.
-4. Bring the processes from the Procesos page (it hands them over: see
-   [Internal Audit](./internal-audit.md)), then the documents.
+4. Bring the data. It has no button on purpose: who installs the module runs it.
+
+```bash
+vendor/bin/sail artisan dfu:quality --tenant=<id> --dry-run --report=storage/app/quality.json
+vendor/bin/sail artisan dfu:quality --tenant=<id> --user=<identification>
+vendor/bin/sail artisan dfu:quality --tenant=<id> --verify
+```
+
+It brings the processes, handing them over (see [Internal Audit](./internal-audit.md)),
+then the documents and their files. `--only` runs one section. It can be repeated.
+Findings go to `dfu_migration_log`; the exit code is 2 when there are some, 1 when it
+failed or `--verify` found differences. A dry run writes nothing in Financiero either.
 
 ## Financiero keeps its own
 
@@ -25,7 +35,7 @@ must work in one of the two. The import can be repeated: it adds the codes that 
 missing and never changes the ones here, except to give a process to a document whose
 process was brought after it.
 
-Files are copied afterwards, five in each request, and `legacy_file` holds the name of
+Files are copied afterwards, five at a time, and `legacy_file` holds the name of
 the ones still to come. One that Financiero no longer has leaves the version without a
 file. Many documents of Financiero lost their row of `callistadoc`; they arrive without
 version, date or responsible (see `docs/es/mipg/documentos-calidad.md` there).

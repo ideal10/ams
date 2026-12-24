@@ -2,10 +2,12 @@
 
 namespace Tests\Office\Feature\Mipg\InternalAudit;
 
+use App\Console\Commands\MigrateDfuQuality;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Mipg\Processes\QualityProcess;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Office\Feature\Mipg\InternalAudit\Concerns\BuildsInternalAudit;
 use Tests\TenantTestCase;
@@ -26,10 +28,10 @@ class ProcessTest extends TenantTestCase
 
     public function test_the_processes_are_brought_with_their_numbers_and_handed_over(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk()
-            ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Procesos traídos: 4') && str_contains($message, '3 documentos') && str_contains($message, '18'));
+        $this->bringFromFinanciero(['--user' => '100'])->expectsOutputToContain('found: 4')->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
 
         $this->assertSame([1, 2, 5, 7], QualityProcess::query()->orderBy('number')->pluck('number')->all());
+        $this->assertSame([['18', 'No longer exists in Financiero and has 3 quality documents']], DB::table('dfu_migration_log')->get()->map(fn (object $row): array => [$row->v0_1_id, $row->message])->all());
         // Financiero gets the ids, and who did it.
         $this->assertSame(QualityProcess::query()->orderBy('number')->pluck('id')->all(), array_column($this->financieroProcesses, 'ams_id'));
         Http::assertSent(fn (Request $request): bool => ($request->data()['user_document'] ?? null) === '100');
@@ -37,12 +39,12 @@ class ProcessTest extends TenantTestCase
 
     public function test_bringing_them_again_duplicates_nothing_and_mends_what_is_different(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
         $ids = QualityProcess::query()->orderBy('number')->pluck('id')->all();
         QualityProcess::query()->where('number', 1)->update(['name' => 'Otro', 'owner_identification' => '200']);
         QualityProcess::query()->where('number', 2)->delete();
 
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
 
         $this->assertSame($ids, QualityProcess::query()->orderBy('number')->pluck('id')->all());
         $this->assertSame(['GESTIÓN FINANCIERA', '200'], array_values(QualityProcess::query()->where('number', 1)->first()->only(['name', 'owner_identification'])));
@@ -56,7 +58,7 @@ class ProcessTest extends TenantTestCase
             '*/quality-processes-save' => Http::response(['error' => 'Los procesos cambiaron en Ideal 10 mientras se traían.'], 409),
         ]);
 
-        $this->postJson(route('office.mipg.processes.bring'))->assertUnprocessable()->assertJsonPath('error', 'No se guardó. Los procesos cambiaron en Ideal 10 mientras se traían.');
+        $this->bringFromFinanciero()->expectsOutputToContain('Los procesos cambiaron en Ideal 10 mientras se traían.')->assertFailed()->run();
         $this->assertSame(0, QualityProcess::count());
     }
 
@@ -73,7 +75,7 @@ class ProcessTest extends TenantTestCase
 
     public function test_nothing_is_saved_without_financiero_but_who_answers_for_it(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
         $process = QualityProcess::query()->where('number', 1)->sole();
         $same = ['name' => $process->name, 'classification' => '3', 'prefix' => 'GFI', 'is_active' => true, 'dependency_code' => null, 'owner_identification' => ''];
         $this->putJson(route('office.mipg.processes.update', $process), [...$same, 'owner_identification' => '200'])->assertOk();
@@ -92,7 +94,7 @@ class ProcessTest extends TenantTestCase
     public function test_the_prefix_is_not_repeated_and_a_longer_one_only_stays(): void
     {
         $this->financieroProcesses[1]['prefix'] = 'CONTR';
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
         $long = QualityProcess::query()->where('number', 2)->sole();
 
         $this->postJson(route('office.mipg.processes.store'), [...self::NEW_PROCESS, 'prefix' => 'GFI'])->assertJsonValidationErrorFor('prefix');
@@ -113,7 +115,6 @@ class ProcessTest extends TenantTestCase
         $this->actingAsRole(RoleName::InternalAuditor);
 
         $this->get(route('office.mipg.processes.index'))->assertOk();
-        $this->postJson(route('office.mipg.processes.bring'))->assertForbidden();
         $this->postJson(route('office.mipg.processes.store'), self::NEW_PROCESS)->assertForbidden();
     }
 }

@@ -43,15 +43,6 @@ class ProcessController extends Controller
         return response()->json(['people' => $organization->employees()]);
     }
 
-    public function bring(Request $request, ProcessWriter $writer): JsonResponse
-    {
-        $brought = $writer->bring((string) $request->user('office')->identification_number);
-        $documents = array_sum(array_column($brought['orphan_documents'], 'documents'));
-
-        return response()->json(['message' => "Procesos traídos: {$brought['processes']}. Desde ahora se crean y editan aquí."
-            .($documents > 0 ? "\nEn Ideal 10 hay {$documents} documentos de calidad de procesos que ya no existen (códigos ".implode(', ', array_column($brought['orphan_documents'], 'process')).'). No se cambiaron.' : '')]);
-    }
-
     public function store(Request $request, ProcessWriter $writer): JsonResponse
     {
         $process = $writer->save(null, $this->data($request), (string) $request->user('office')->identification_number);

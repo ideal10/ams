@@ -329,6 +329,7 @@ consecutives), and supports `--dry-run` and `--tenant`.
 | Command | Moves |
 |---|---|
 | `dfu:property-tax-agreements` | Financiero payment agreements, installments, payments (abonos) and authorized invoices. The old name `migrate:dfu-property-tax-agreements` still works. |
+| `dfu:quality` | Processes, quality documents and their files ([Quality Documents](./quality-documents.md)). It reads through Financiero's `api/` because of the files, and notes there that AMS owns the processes. |
 
 Once an entity's tenant exists, its Financiero data is brought over with the
 `dfu:` commands.

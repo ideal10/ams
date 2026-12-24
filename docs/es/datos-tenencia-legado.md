@@ -347,6 +347,7 @@ idempotente (por los ids o consecutivos propios de Financiero) y admiten
 | Comando | Lleva |
 |---|---|
 | `dfu:property-tax-agreements` | Acuerdos de pago, cuotas, abonos y facturas autorizadas de Financiero. El nombre anterior `migrate:dfu-property-tax-agreements` sigue funcionando. |
+| `dfu:quality` | Procesos, documentos de calidad y sus archivos ([Documentos de Calidad](./documentos-calidad.md)). Lee por los `api/` de Financiero, por los archivos, y anota allá que los procesos son de AMS. |
 
 Una vez existe el tenant de una entidad, sus datos de Financiero se traen con
 los comandos `dfu:`.

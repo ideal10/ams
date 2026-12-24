@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Mipg\InternalAudit;
 
+use App\Console\Commands\MigrateDfuQuality;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
 use App\Office\Models\Mipg\Processes\QualityProcess;
@@ -25,7 +26,7 @@ class AuditUnitTest extends TenantTestCase
 
     public function test_the_active_processes_enter_once_without_the_ones_of_the_map(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
         $catalog = app(AuditUnitCatalog::class);
         $this->assertSame(2, $catalog->missingProcesses());
 
@@ -37,7 +38,7 @@ class AuditUnitTest extends TenantTestCase
 
     public function test_the_unit_of_a_process_follows_it(): void
     {
-        $this->postJson(route('office.mipg.processes.bring'))->assertOk();
+        $this->bringFromFinanciero()->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS);
         $this->postJson(route('office.mipg.internal_audit.units.add_processes'))->assertOk();
         $unit = AuditUnit::query()->where('number', 1)->sole();
 
