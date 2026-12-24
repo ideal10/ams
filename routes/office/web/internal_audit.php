@@ -10,6 +10,7 @@ use App\Office\Http\Controllers\Mipg\InternalAudit\ImprovementPlanController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\InternalAuditController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\LegalReportController;
 use App\Office\Http\Controllers\Mipg\InternalAudit\MyAuditController;
+use App\Office\Http\Controllers\Mipg\Processes\ProcessController;
 use Illuminate\Support\Facades\Route;
 
 /*

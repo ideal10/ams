@@ -47,6 +47,11 @@ class ImprovementPlanTest extends TenantTestCase
         $this->assertSame([$expected, $status], [ImprovementRules::effectiveness($goal, $isOnTime, $isRecurrent), ImprovementRules::status($goal, $isOnTime, $isRecurrent)]);
     }
 
+    public function test_the_audited_picks_who_is_responsible_among_the_employees(): void
+    {
+        $this->actingAs($this->auditee, 'office')->getJson(route('office.mipg.internal_audit.my_plans.employees'))->assertOk()->assertJsonStructure(['people' => [['identification_number', 'name']]]);
+    }
+
     public function test_the_unit_formulates_the_committee_approves_and_internal_control_verifies(): void
     {
         $audit = $this->auditWithFinding($this->head, $this->auditor, $this->auditee);
