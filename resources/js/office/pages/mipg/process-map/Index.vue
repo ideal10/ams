@@ -13,14 +13,14 @@ import type { MapProcess } from '@/office/types/qualityDocuments';
 const props = defineProps<{ processes: MapProcess[] }>();
 
 const { can } = usePermissions();
+// The classifications of ProcessClassification.
+const EVALUATION = '4';
 const INPUT = '5';
 const OUTPUT = '6';
-const BANDS = [{ key: '1', name: 'Estratégicos' }, { key: '2', name: 'Misionales' }, { key: '3', name: 'De apoyo' }, { key: '4', name: 'De evaluación' }];
+/** From top to bottom: what directs the mission, the mission, and what holds it. */
+const CORE = [{ key: '1', name: 'Procesos estratégicos', }, { key: '2', name: 'Procesos misionales', }, { key: '3', name: 'Procesos de apoyo', }];
 
 const of = (classification: string) => props.processes.filter((process) => process.classification === classification);
-const inputs = computed(() => of(INPUT));
-const outputs = computed(() => of(OUTPUT));
-const bands = computed(() => BANDS.map((band) => ({ ...band, processes: of(band.key) })));
 const chosen = ref<MapProcess | null>(null);
 
 const chosenDetails = computed(() => (chosen.value ? [
@@ -40,31 +40,33 @@ const chosenDetails = computed(() => (chosen.value ? [
             <div class="flex flex-col gap-gap lg:flex-row lg:items-stretch">
                 <UiPanel title="Entradas" class="lg:w-56 lg:shrink-0">
                     <div class="flex flex-col gap-1">
-                        <UiButton v-for="process in inputs" :key="process.number" block :label="process.name" @click="chosen = process"></UiButton>
-                        <p v-if="!inputs.length" class="text-note text-muted">Sin entradas</p>
+                        <UiButton v-for="process in of(INPUT)" :key="process.number" block :label="process.name" @click="chosen = process"></UiButton>
                     </div>
                 </UiPanel>
 
                 <div class="flex min-w-0 flex-1 flex-col gap-gap">
-                    <UiPanel v-for="band in bands" :key="band.key" :title="band.name">
-                        <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                            <button v-for="process in band.processes" :key="process.number" type="button" class="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-control border border-line bg-surface px-2 py-1 text-left text-copy hover:bg-primary-soft" @click="chosen = process">
-                                <span class="text-caption text-muted">{{ process.prefix }}</span>
-                                <strong>{{ process.name }}</strong>
-                                <span v-if="process.owner_name || process.dependency_name" class="text-note text-muted">{{ process.owner_name || process.dependency_name }}</span>
-                            </button>
-                            <p v-if="!band.processes.length" class="text-note text-muted">Sin procesos</p>
+                    <UiPanel v-for="band in CORE" :key="band.key" :title="band.name">
+                        <div class="flex flex-wrap gap-2">
+                            <UiButton v-for="process in of(band.key)" :key="process.number" variant="primary" :label="process.name" @click="chosen = process"></UiButton>
+                            <p v-if="!of(band.key).length" class="text-note text-muted">Sin procesos</p>
                         </div>
                     </UiPanel>
                 </div>
 
                 <UiPanel title="Salidas" class="lg:w-56 lg:shrink-0">
                     <div class="flex flex-col gap-1">
-                        <UiButton v-for="process in outputs" :key="process.number" block :label="process.name" @click="chosen = process"></UiButton>
-                        <p v-if="!outputs.length" class="text-note text-muted">Sin salidas</p>
+                        <UiButton v-for="process in of(OUTPUT)" :key="process.number" block :label="process.name" @click="chosen = process"></UiButton>
                     </div>
                 </UiPanel>
             </div>
+
+            <!-- What comes out is evaluated, and what is learned goes back in. -->
+            <UiPanel title="Evaluación y mejora">
+                <div class="flex flex-wrap gap-2">
+                    <UiButton v-for="process in of(EVALUATION)" :key="process.number" variant="primary" :label="process.name" @click="chosen = process"></UiButton>
+                    <p v-if="!of(EVALUATION).length" class="text-note text-muted">Sin procesos</p>
+                </div>
+            </UiPanel>
         </div>
         <UiEmpty v-else title="No hay procesos activos" text="El mapa se arma con los procesos de la entidad.">
             <template v-if="can('mipg.processes.manage')" #actions>

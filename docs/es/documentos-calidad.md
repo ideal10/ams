@@ -32,7 +32,8 @@ sincronizan**: desde que se traen, hay que seguir solo en AMS.
 
 ## Las pantallas
 
-- **Mapa de Procesos:** entradas, las cuatro clases y salidas. Clic en un proceso para
+- **Mapa de Procesos:** un diagrama con las entradas y salidas a los lados, los procesos
+  misionales en el centro entre los estratégicos y los de apoyo, y la evaluación debajo. Clic en un proceso para
   ver su responsable y sus documentos.
 - **Documentos de Calidad:** buscar, filtrar por estado y ver como lista, por proceso o
   por tipo (el listado maestro). El Excel lleva lo filtrado.
