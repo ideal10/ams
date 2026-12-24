@@ -163,6 +163,18 @@ class FinancieroApiClient
     }
 
     /**
+     * The body as it comes, for an endpoint that answers a file.
+     *
+     * @param  array<string, mixed>  $query
+     *
+     * @throws RequestException
+     */
+    public function download(string $path, array $query = []): string
+    {
+        return $this->succeeded($this->http()->withHeaders(Contract::headers())->get($path, $query))->body();
+    }
+
+    /**
      * @throws RequestException
      */
     private function succeeded(Response $response): Response

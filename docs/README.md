@@ -29,6 +29,7 @@ Read these files in order when joining the project:
 1. [Treasury: ICA](./treasury-ica-tax.md)
 1. [Document Management](./document-management.md)
 1. [Internal Audit](./internal-audit.md)
+1. [Quality Documents](./quality-documents.md)
 1. [Data, Tenancy, and Legacy Systems](./data-tenancy-legacy.md)
 1. [Financiero Bridge](./financiero-bridge.md)
 1. [Testing and Verification](./testing-and-verification.md)

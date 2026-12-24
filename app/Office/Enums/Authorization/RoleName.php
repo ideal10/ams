@@ -10,6 +10,7 @@ enum RoleName: string
     case Auditor = 'auditor';
     case HumanResources = 'human_resources';
     case ArchiveKeeper = 'archive_keeper';
+    case QualityManager = 'quality_manager';
     case InternalAuditHead = 'internal_audit_head';
     case InternalAuditor = 'internal_auditor';
     case Auditee = 'auditee';
@@ -66,6 +67,9 @@ enum RoleName: string
                     'archive_loans', 'archive_transfers', 'archive_eliminations', 'archive',
                 ], true),
             )),
+            self::QualityManager => [
+                Permission::ProcessesView, Permission::ProcessesManage, Permission::QualityDocumentsView, Permission::QualityDocumentsManage,
+            ],
             self::InternalAuditHead => [
                 Permission::ProcessesView, Permission::ProcessesManage,
                 Permission::InternalAuditDirect, Permission::InternalAuditAudit, Permission::InternalAuditView,

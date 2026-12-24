@@ -20,7 +20,7 @@ class OfficeNavigation
         return [
             self::treasury(),
             self::humanResources(),
-            ...(self::featureActive(TenantFeature::DocumentManagement) || self::featureActive(TenantFeature::InternalAudit) ? [self::mipg()] : []),
+            ...(self::featureActive(TenantFeature::DocumentManagement) || self::featureActive(TenantFeature::InternalAudit) || self::featureActive(TenantFeature::QualityDocuments) ? [self::mipg()] : []),
             self::administration(),
         ];
     }
@@ -162,6 +162,7 @@ class OfficeNavigation
         $audit = $mipg.'internal_audit.';
         $hasDocuments = self::featureActive(TenantFeature::DocumentManagement);
         $hasAudit = self::featureActive(TenantFeature::InternalAudit);
+        $hasQuality = self::featureActive(TenantFeature::QualityDocuments);
 
         return new NavigationModule('mipg', $mipg.'index', [$mipg], 'archive', [
             NavigationItem::link('home', $mipg.'index'),
@@ -172,6 +173,11 @@ class OfficeNavigation
                 NavigationItem::link('archive_loans', $prefix.'loans.index'),
                 NavigationItem::link('archive_transfers', $prefix.'transfers.index'),
                 NavigationItem::link('archive_eliminations', $prefix.'eliminations.index'),
+            ])] : []),
+            ...($hasQuality ? [NavigationItem::group('quality', [
+                NavigationItem::link('process_map', $mipg.'process_map.index'),
+                NavigationItem::link('quality_documents', $mipg.'quality_documents.index'),
+                NavigationItem::link('quality_changes', $mipg.'quality_documents.changes'),
             ])] : []),
             ...($hasAudit ? [NavigationItem::group('internal_audit', [
                 NavigationItem::link('audit_units', $audit.'units.index'),
@@ -186,7 +192,8 @@ class OfficeNavigation
                     NavigationItem::link('retention_schedules', $prefix.'retention_schedules.index'),
                     NavigationItem::link('archive_locations', $prefix.'locations.index'),
                 ] : []),
-                ...($hasAudit ? [NavigationItem::link('processes', $mipg.'processes.index')] : []),
+                ...($hasAudit || $hasQuality ? [NavigationItem::link('processes', $mipg.'processes.index')] : []),
+                ...($hasQuality ? [NavigationItem::link('quality_document_types', $mipg.'quality_document_types.index')] : []),
             ]),
         ]);
     }

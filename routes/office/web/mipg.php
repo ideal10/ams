@@ -9,6 +9,10 @@ use App\Office\Http\Controllers\Mipg\DocumentManagement\ArchiveTransferControlle
 use App\Office\Http\Controllers\Mipg\DocumentManagement\CentralArchiveController;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\DocumentInventoryController;
 use App\Office\Http\Controllers\Mipg\DocumentManagement\RetentionScheduleController;
+use App\Office\Http\Controllers\Mipg\Processes\ProcessController;
+use App\Office\Http\Controllers\Mipg\Processes\ProcessMapController;
+use App\Office\Http\Controllers\Mipg\QualityDocuments\QualityDocumentController;
+use App\Office\Http\Controllers\Mipg\QualityDocuments\QualityDocumentTypeController;
 use App\Office\Http\Controllers\ModuleIndexController;
 use App\Office\Http\Middleware\AuthorizeRoutePermission;
 use App\Office\Http\Middleware\EnsureTenantFeature;
@@ -17,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 $behind = fn (TenantFeature ...$features): array => [EnsureTenantFeature::class.':'.implode(',', array_column($features, 'value')), AuthorizeRoutePermission::class];
 
 Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
-    Route::get('/', ModuleIndexController::class)->middleware($behind(TenantFeature::DocumentManagement, TenantFeature::InternalAudit))->name('index');
+    Route::get('/', ModuleIndexController::class)->middleware($behind(TenantFeature::DocumentManagement, TenantFeature::InternalAudit, TenantFeature::QualityDocuments))->name('index');
 
     Route::prefix('document_management')->middleware($behind(TenantFeature::DocumentManagement))->name('document_management.')->group(function () {
         Route::controller(RetentionScheduleController::class)->prefix('retention_schedules')->name('retention_schedules.')->group(function () {
@@ -119,6 +123,45 @@ Route::prefix('mipg')->name('mipg.')->group(function () use ($behind) {
             Route::post('/{elimination}/annul', 'annul')->name('annul');
             Route::get('/{elimination}/record', 'record')->name('record');
             Route::get('/{elimination}/inventory', 'inventory')->name('inventory');
+        });
+    });
+
+    // Both modules work on the processes of the entity.
+    Route::controller(ProcessController::class)->prefix('processes')->middleware($behind(TenantFeature::InternalAudit, TenantFeature::QualityDocuments))->name('processes.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/employees', 'employees')->name('employees');
+        Route::post('/bring', 'bring')->name('bring');
+        Route::put('/{process}', 'update')->name('update');
+    });
+
+    Route::middleware($behind(TenantFeature::QualityDocuments))->group(function () {
+        Route::get('/process_map', ProcessMapController::class)->name('process_map.index');
+
+        Route::controller(QualityDocumentController::class)->prefix('quality_documents')->name('quality_documents.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/excel', 'excel')->name('excel');
+            Route::get('/changes', 'changes')->name('changes');
+            Route::get('/changes/excel', 'changesExcel')->name('changes_excel');
+            Route::get('/employees', 'employees')->name('employees');
+            Route::post('/bring', 'bring')->name('bring');
+            Route::post('/bring_files', 'bringFiles')->name('bring_files');
+            Route::get('/{document}', 'show')->name('show');
+            Route::put('/{document}', 'update')->name('update');
+            Route::post('/{document}/versions', 'addVersion')->name('add_version');
+            Route::get('/{document}/versions/{number}/file', 'file')->whereNumber('number')->name('file');
+            Route::post('/{document}/improve', 'improve')->name('improve');
+            Route::post('/{document}/repeal', 'repeal')->name('repeal');
+            Route::post('/{document}/restore', 'restore')->name('restore');
+        });
+
+        Route::controller(QualityDocumentTypeController::class)->prefix('quality_document_types')->name('quality_document_types.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{type}', 'update')->name('update');
+            Route::post('/policies', 'storePolicy')->name('store_policy');
+            Route::put('/policies/{policy}', 'updatePolicy')->name('update_policy');
         });
     });
 

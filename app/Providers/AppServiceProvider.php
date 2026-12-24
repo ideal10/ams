@@ -56,6 +56,11 @@ use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\Mipg\InternalAudit\LegalReport;
 use App\Office\Models\Mipg\InternalAudit\LegalReportKind;
 use App\Office\Models\Mipg\Processes\QualityProcess;
+use App\Office\Models\Mipg\QualityDocuments\QualityDocument;
+use App\Office\Models\Mipg\QualityDocuments\QualityDocumentSetting;
+use App\Office\Models\Mipg\QualityDocuments\QualityDocumentType;
+use App\Office\Models\Mipg\QualityDocuments\QualityDocumentVersion;
+use App\Office\Models\Mipg\QualityDocuments\QualityPolicy;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\ElectronicPayment;
@@ -337,6 +342,11 @@ class AppServiceProvider extends ServiceProvider
             'property_record' => PropertyRecord::class,
             'property_type' => PropertyType::class,
             'publication' => Publication::class,
+            'quality_document' => QualityDocument::class,
+            'quality_document_setting' => QualityDocumentSetting::class,
+            'quality_document_type' => QualityDocumentType::class,
+            'quality_document_version' => QualityDocumentVersion::class,
+            'quality_policy' => QualityPolicy::class,
             'quality_process' => QualityProcess::class,
             'role' => Role::class,
             'service' => Service::class,

@@ -71,6 +71,24 @@ class ArchiveStorage
         return new StoredDocument($path, $name, $this->disk()->mimeType($path) ?: 'application/octet-stream', $this->disk()->size($path), (string) $this->hash($path));
     }
 
+    /**
+     * Stores the content of a file brought from Financiero, whatever its
+     * format is: one that a browser would run is only ever downloaded.
+     *
+     * @throws DocumentManagementException
+     */
+    public function putContents(string $folder, string $name, string $contents): StoredDocument
+    {
+        $name = self::safeName($name);
+        $path = $folder.'/'.Str::random(32).'.'.(preg_replace('/[^a-z0-9]/', '', mb_strtolower(pathinfo($name, PATHINFO_EXTENSION))) ?: 'bin');
+
+        if (! $this->disk()->put($path, $contents)) {
+            throw new DocumentManagementException('document.not_stored', ['name' => $name]);
+        }
+
+        return new StoredDocument($path, $name, $this->disk()->mimeType($path) ?: 'application/octet-stream', $this->disk()->size($path), (string) $this->hash($path));
+    }
+
     /** Whether the document is in the disk exactly as it was stored. */
     public function isIntact(ArchiveDocument $document): bool
     {

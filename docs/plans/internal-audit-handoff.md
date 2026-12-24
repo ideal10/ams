@@ -29,5 +29,6 @@ Read `docs/internal-audit.md` first.
 
 ## Next
 
-Documentos de Calidad and the process map, still in Financiero. Then the copy in
-`calprocesos` can go.
+Documentos de Calidad and the process map were ported on 2026-12-24
+(`docs/quality-documents.md`). `calprocesos` stays until they are in production and
+the old screens of Financiero are retired.

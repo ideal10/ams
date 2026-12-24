@@ -161,6 +161,8 @@ enum Permission: string
     case ArchiveKeep = 'mipg.archive.keep';
     case ProcessesView = 'mipg.processes.view';
     case ProcessesManage = 'mipg.processes.manage';
+    case QualityDocumentsView = 'mipg.quality_documents.view';
+    case QualityDocumentsManage = 'mipg.quality_documents.manage';
     /** The head of internal control: approves, issues and closes. */
     case InternalAuditDirect = 'mipg.internal_audit.direct';
     /** An auditor: works on the audits of their team. */

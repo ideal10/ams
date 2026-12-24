@@ -72,6 +72,14 @@ enum TenantFeature: string
      */
     case InternalAudit = 'internal-audit';
 
+    /**
+     * Opens the quality documents and the process map, and the processes they
+     * belong to, as `internal-audit` does. The documents are copied from
+     * Financiero, which has to be able to give them; its own stay as they
+     * are. Off, they do not exist and Financiero is not asked.
+     */
+    case QualityDocuments = 'quality-documents';
+
     public function label(): string
     {
         return match ($this) {
@@ -82,6 +90,7 @@ enum TenantFeature: string
             self::IcaTax => 'Industria y comercio en AMS',
             self::DocumentManagement => 'Gestión documental',
             self::InternalAudit => 'Auditoría interna (MECI)',
+            self::QualityDocuments => 'Documentos de calidad y mapa de procesos',
         };
     }
 
@@ -99,7 +108,8 @@ enum TenantFeature: string
             self::CounterRestyle,
             self::Parties,
             self::DocumentManagement,
-            self::InternalAudit => [],
+            self::InternalAudit,
+            self::QualityDocuments => [],
             self::IcaTax => [self::Parties, self::TreasuryLedger],
         };
     }
@@ -119,6 +129,7 @@ enum TenantFeature: string
             self::Parties,
             self::DocumentManagement,
             self::InternalAudit,
+            self::QualityDocuments,
             self::IcaTax => [],
         };
     }
