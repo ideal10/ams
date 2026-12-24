@@ -5,6 +5,7 @@ namespace App\Office\Services\Mipg\InternalAudit;
 use App\Office\Models\Mipg\InternalAudit\LegalReport;
 use App\Office\Models\Mipg\InternalAudit\LegalReportKind;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
+use App\Services\Spreadsheet\ListingSpreadsheet;
 use Carbon\CarbonImmutable;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
@@ -40,14 +41,11 @@ class LegalReportCatalog
 
     public function spreadsheet(int $year): Spreadsheet
     {
-        $spreadsheet = new Spreadsheet;
-        AuditSheet::fill($spreadsheet->getActiveSheet()->setTitle('Informes'), 'Informes de ley', (string) $year, [
-            ['Informe', 45], ['Norma', 40], ['Destinatario', 35], ['Periodo', 28], ['Fecha límite', 12], ['Presentado', 12], ['Estado', 16], ['Publicado en', 45], ['Observaciones', 40],
+        return ListingSpreadsheet::build('Informes', 'Informes de ley', (string) $year, [
+            ['Informe', 45], ['Norma', 40], ['Destinatario', 35], ['Periodo', 28], ['Fecha límite', 12, ListingSpreadsheet::DATE], ['Presentado', 12, ListingSpreadsheet::DATE], ['Estado', 16, ListingSpreadsheet::CODE], ['Publicado en', 45], ['Observaciones', 40],
         ], array_map(fn (array $row): array => [
-            $row['name'], $row['legal_basis'], $row['addressee'], $row['period'], AuditSheet::day($row['due_on']), AuditSheet::day($row['done_on']), $row['state_label'], $row['url'], $row['not_applicable_reason'] ?: $row['notes'],
-        ], $this->year($year)), [4, 5]);
-
-        return $spreadsheet;
+            $row['name'], $row['legal_basis'], $row['addressee'], $row['period'], $row['due_on'], $row['done_on'], $row['state_label'], $row['url'], $row['not_applicable_reason'] ?: $row['notes'],
+        ], $this->year($year)));
     }
 
     /**

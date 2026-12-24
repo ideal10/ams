@@ -2,6 +2,7 @@
 import { computed, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiAlert, UiBadge, UiDateInput, UiInput, UiSearchPage, UiSelect, type UiColumn } from '@ideal10/stylebook';
+import { downloadFile } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import ArchiveSetupNotices from '@/office/components/document-management/ArchiveSetupNotices.vue';
 import { useMessages } from '@/office/composables/useMessages';
@@ -90,7 +91,13 @@ function print(route: typeof pdf | typeof excel) {
         messages.alert(`Un PDF lleva hasta ${props.printLimit} expedientes. Use los filtros o el Excel.`);
         return;
     }
-    window.open(route({ query: chosen(props.filters) }).url, '_blank', 'noopener');
+    const url = route({ query: chosen(props.filters) }).url;
+
+    if (route === excel) {
+        downloadFile(url);
+    } else {
+        window.open(url, '_blank', 'noopener');
+    }
 }
 </script>
 

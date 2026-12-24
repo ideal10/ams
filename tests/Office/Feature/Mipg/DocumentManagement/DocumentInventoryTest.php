@@ -95,7 +95,7 @@ class DocumentInventoryTest extends TenantTestCase
     {
         ArchiveFile::query()->where('number', '2026-00003')->update(['subject' => '=1+1']);
         $sheet = InventorySpreadsheet::build($this->inventoryOf($this->luis)->all(new ArchiveFileSearch, null), 'Inventario general')->getActiveSheet();
-        $this->assertSame(['2026-00001', 3, '10/02/2026', '=1+1'], [$sheet->getCell('B5')->getValue(), $sheet->getCell('K5')->getValue(), $sheet->getCell('G5')->getFormattedValue(), $sheet->getCell('F7')->getFormattedValue()]);
+        $this->assertSame(['2026-00001', 3, '10/02/2026', '=1+1'], [$sheet->getCell('B7')->getValue(), $sheet->getCell('K7')->getValue(), $sheet->getCell('G7')->getFormattedValue(), $sheet->getCell('F9')->getFormattedValue()]);
 
         $this->actingAs($this->luis, 'office');
         $this->get(route(self::ROUTE.'pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');

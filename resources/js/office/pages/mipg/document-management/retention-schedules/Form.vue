@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { downloadFile } from '@/shared/embed/bridge';
 import { UiAlert, UiBadge, UiButton, UiDateInput, UiFormGrid, UiFormRow, UiFormStatus, UiInput, UiModal, UiPanel, UiSegmented, UiSelect, UiTable, UiTabs, UiTextarea, type UiColumn, type UiTone } from '@ideal10/stylebook';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { useArchiveRequest, type Written } from '@/office/composables/useArchiveRequest';
@@ -295,7 +296,7 @@ function openFile(route: { url: string }) {
 <template>
     <DocumentManagement
         title="Tabla de Retención Documental" :create-href="schedules.create().url" create-route="office.mipg.document_management.retention_schedules.create" :search-href="schedules.index().url" :back-href="schedules.index().url"
-        :enable-submit="isEditable" :enable-pdf-export="!isNew" :enable-excel-export="!isNew" @submit="save" @pdf-export="openFile(schedules.pdf(schedule!.number))" @excel-export="openFile(schedules.excel(schedule!.number))"
+        :enable-submit="isEditable" :enable-pdf-export="!isNew" :enable-excel-export="!isNew" @submit="save" @pdf-export="openFile(schedules.pdf(schedule!.number))" @excel-export="canAct() && downloadFile(schedules.excel(schedule!.number).url)"
     >
         <div class="flex flex-wrap items-center justify-between gap-gap">
             <UiAlert tone="info">{{ note }}</UiAlert>
@@ -328,7 +329,7 @@ function openFile(route: { url: string }) {
                         <UiSelect id="schedule-dependency" v-model="dependencyFilter" label="Dependencia" :options="dependencyFilterOptions"></UiSelect>
                         <UiInput id="schedule-search" v-model="search" type="search" label="Buscar serie" placeholder="Código, serie o tipo documental"></UiInput>
                         <div v-if="isEditable" class="ui-span-auto flex items-end gap-gap">
-                            <UiButton as="a" icon="download" label="Plantilla" title="Descargar la plantilla de Excel" :href="schedules.template().url" target="_blank" rel="noopener"></UiButton>
+                            <UiButton icon="download" label="Plantilla" title="Descargar la plantilla de Excel" @click="downloadFile(schedules.template().url)"></UiButton>
                             <UiButton icon="upload" label="Cargar Excel" @click="fileInput?.click()"></UiButton>
                             <input ref="fileInput" type="file" accept=".xlsx" class="hidden" @change="loadTemplate">
                             <UiButton icon="add" label="Agregar serie" @click="openSeries(null)"></UiButton>

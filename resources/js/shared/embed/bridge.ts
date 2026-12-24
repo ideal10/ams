@@ -175,6 +175,19 @@ export function openUrl(url: string, target?: string): void {
     }
 }
 
+/**
+ * Downloads a file of AMS without leaving the page. Not `openUrl`: embedded, it
+ * would open a page of financiero for a file that never shows in it.
+ */
+export function downloadFile(url: string): void {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '';
+    document.body.append(link);
+    link.click();
+    link.remove();
+}
+
 /** Opens the module's landing page in a new window (`moduleUrl` is used outside financiero). */
 export function newWindow(moduleUrl = '/office'): void {
     if (isEmbedded) {

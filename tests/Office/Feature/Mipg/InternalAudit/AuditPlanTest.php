@@ -199,8 +199,8 @@ class AuditPlanTest extends TenantTestCase
         $this->assertStringStartsWith('%PDF', $this->get(route('office.mipg.internal_audit.plans.pdf', $this->plan))->assertOk()->getContent());
         $this->get(route('office.mipg.internal_audit.plans.excel', $this->plan))->assertOk();
         $book = PlanSpreadsheet::build($this->detail());
-        $this->assertSame('=1+1', $book->getSheet(0)->getCell([3, 5])->getCalculatedValue());
-        $this->assertSame(['Tesorería', 5, 5, 5.0, 'Extrema'], array_map(fn (int $column): mixed => $book->getSheet(1)->getCell([$column, 5])->getValue(), range(2, 6)));
+        $this->assertSame('=1+1', $book->getSheet(0)->getCell([3, 7])->getCalculatedValue());
+        $this->assertSame(['Tesorería', 5, 5, 5.0, 'Extrema'], array_map(fn (int $column): mixed => $book->getSheet(1)->getCell([$column, 7])->getValue(), range(2, 6)));
     }
 
     public function test_an_auditor_reads_it_and_changes_nothing(): void

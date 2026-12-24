@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { openUrl } from '@/shared/embed/bridge';
+import { downloadFile } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { UiBadge, UiEmpty, UiFormRow, UiInput, UiPanel, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
 import { plain, shortDate } from '@/office/formatting/archive';
@@ -45,7 +45,7 @@ const columns: UiColumn[] = [
 </script>
 
 <template>
-    <DocumentManagement title="Historial de Cambios" enable-excel-export :back-href="moduleIndex().url" @excel-export="openUrl(changes_excel({ query: { year } }).url, '_blank')">
+    <DocumentManagement title="Historial de Cambios" enable-excel-export :back-href="moduleIndex().url" @excel-export="downloadFile(changes_excel({ query: { year } }).url)">
         <p class="text-note text-muted">Las versiones de los documentos de calidad por su fecha de aprobación. El Excel lleva todo el año.</p>
         <UiFormRow>
             <UiSelect

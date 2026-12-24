@@ -2,7 +2,7 @@
 import { reactive, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiFilters, UiInput, UiSegmented, UiSelect } from '@ideal10/stylebook';
-import { openUrl } from '@/shared/embed/bridge';
+import { downloadFile } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import IaPlanHeaderDialog from '@/office/components/internal-audit/IaPlanHeaderDialog.vue';
 import IaPlans from '@/office/components/internal-audit/IaPlans.vue';
@@ -60,7 +60,7 @@ async function create(data: Record<string, unknown>) {
 </script>
 
 <template>
-    <DocumentManagement title="Planes de mejoramiento" :enable-create="can('mipg.internal_audit.audit')" enable-excel-export :back-href="moduleIndex().url" @create="isOpen = true" @excel-export="openUrl(excel({ query: query() }).url, '_blank')">
+    <DocumentManagement title="Planes de mejoramiento" :enable-create="can('mipg.internal_audit.audit')" enable-excel-export :back-href="moduleIndex().url" @create="isOpen = true" @excel-export="downloadFile(excel({ query: query() }).url)">
         <UiFilters @search="search()" @clear="clear">
             <UiInput v-model="form.search" label="Buscar" maxlength="100" placeholder="Número, informe, unidad o responsable" class="ui-span-2"></UiInput>
             <UiSelect :model-value="form.source" label="Fuente" :options="sourceOptions" @update:model-value="pick('source', $event)"></UiSelect>

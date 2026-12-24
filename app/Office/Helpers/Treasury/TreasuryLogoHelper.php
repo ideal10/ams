@@ -11,19 +11,29 @@ class TreasuryLogoHelper
      */
     public static function base64ForTenant(): ?string
     {
-        $tenantId = tenant()?->id;
+        $path = self::pathForTenant();
 
-        if (! $tenantId) {
+        if ($path === null) {
             return null;
         }
 
-        $mimes = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg'];
+        $mime = str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg';
 
-        foreach ($mimes as $ext => $mime) {
-            $path = storage_path("app/private/logo.{$ext}");
+        return "data:{$mime};base64,".base64_encode(file_get_contents($path));
+    }
+
+    /** The file itself, or null if none exists. */
+    public static function pathForTenant(): ?string
+    {
+        if (! tenant()?->id) {
+            return null;
+        }
+
+        foreach (['png', 'jpg', 'jpeg'] as $extension) {
+            $path = storage_path("app/private/logo.{$extension}");
 
             if (file_exists($path)) {
-                return "data:{$mime};base64,".base64_encode(file_get_contents($path));
+                return $path;
             }
         }
 

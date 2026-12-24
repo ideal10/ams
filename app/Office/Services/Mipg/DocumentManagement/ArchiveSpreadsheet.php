@@ -11,7 +11,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * What the module's Excel files share: the green heading row and the download.
+ * The heading row of the retention table template, the same one financiero has,
+ * and the download of the module's Excel files. Listings are ListingSpreadsheet.
  */
 final class ArchiveSpreadsheet
 {

@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { UiAlert, UiBadge, UiButton, UiDateInput, UiDetails, UiFormGrid, UiFormStatus, UiInput, UiModal, UiPanel, UiPanels, UiSelect, UiTable, UiTabs, UiTextarea, type UiColumn, type UiTone } from '@ideal10/stylebook';
-import { openUrl } from '@/shared/embed/bridge';
+import { downloadFile, openUrl } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import IaRecordHeader from '@/office/components/internal-audit/IaRecordHeader.vue';
 import { useArchiveRequest, type Written } from '@/office/composables/useArchiveRequest';
@@ -229,7 +229,7 @@ async function saveStep() {
 <template>
     <DocumentManagement
         title="Plan anual de auditoría" :search-href="plans.index().url" :back-href="plans.index().url" :enable-submit="isEditable && tab !== 'activities'" enable-pdf-export enable-excel-export
-        @submit="save" @pdf-export="openUrl(plans.pdf(year).url, '_blank')" @excel-export="openUrl(plans.excel(year).url, '_blank')"
+        @submit="save" @pdf-export="openUrl(plans.pdf(year).url, '_blank')" @excel-export="downloadFile(plans.excel(year).url)"
     >
         <UiAlert v-for="warning in plan.warnings" :key="warning" tone="warning" :message="warning"></UiAlert>
         <IaRecordHeader :items="headerItems">

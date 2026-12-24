@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { openUrl } from '@/shared/embed/bridge';
+import { downloadFile } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { UiAlert, UiBadge, UiButton, UiEmpty, UiFormRow, UiInput, UiPanel, UiSegmented, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
 import QdDocumentDialog from '@/office/components/quality-documents/QdDocumentDialog.vue';
@@ -85,7 +85,7 @@ async function created(answer: Written) {
 </script>
 
 <template>
-    <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="openUrl(excel({ query: { ...filters } }).url, '_blank')">
+    <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="downloadFile(excel({ query: { ...filters } }).url)">
         <UiAlert v-if="withoutProcess && canManage" tone="warning">
             <span>Documentos sin proceso: {{ withoutProcess }}. Ábralos y use «Corregir» para asignarlo.</span>
             <template #actions><UiButton size="sm" label="Verlos" @click="filters.process = NO_PROCESS"></UiButton></template>

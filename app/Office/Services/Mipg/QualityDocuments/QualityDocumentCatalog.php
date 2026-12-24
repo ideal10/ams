@@ -9,7 +9,7 @@ use App\Office\Models\Mipg\QualityDocuments\QualityDocumentVersion;
 use App\Office\Models\Mipg\QualityDocuments\QualityPolicy;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveClock;
 use App\Office\Services\Mipg\DocumentManagement\ArchiveStorage;
-use App\Office\Services\Mipg\InternalAudit\AuditSheet;
+use App\Services\Spreadsheet\ListingSpreadsheet;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
@@ -43,14 +43,11 @@ class QualityDocumentCatalog
             && ($filters['status'] === '' || $row['status'] === $filters['status'])
             && str_contains(self::plain("{$row['code']} {$row['alternate_code']} {$row['title']} {$row['process_name']} {$row['responsible_name']}"), self::plain($filters['search'])));
 
-        $spreadsheet = new Spreadsheet;
-        AuditSheet::fill($spreadsheet->getActiveSheet()->setTitle('Documentos'), 'Listado maestro de documentos de calidad', '', [
-            ['Código', 20], ['Código alterno', 16], ['Título', 55], ['Proceso', 38], ['Tipo', 22], ['Política', 30], ['Versión', 9], ['Aprobado', 12], ['Responsable', 30], ['Estado', 12], ['Desde', 12], ['Archivo', 28],
+        return ListingSpreadsheet::build('Documentos', 'Listado maestro de documentos de calidad', '', [
+            ['Código', 20, ListingSpreadsheet::CODE], ['Código alterno', 16, ListingSpreadsheet::CODE], ['Título', 55], ['Proceso', 38], ['Tipo', 22], ['Política', 30], ['Versión', 9, ListingSpreadsheet::CODE], ['Aprobado', 12, ListingSpreadsheet::DATE], ['Responsable', 30], ['Estado', 12, ListingSpreadsheet::CODE], ['Desde', 12, ListingSpreadsheet::DATE], ['Archivo', 28],
         ], array_values(array_map(fn (array $row): array => [
-            $row['code'], $row['alternate_code'], $row['title'], $row['process_name'], $row['type_name'], $row['policy_name'], $row['version'], AuditSheet::day($row['approved_on']), $row['responsible_name'], $row['status_label'], AuditSheet::day($row['status_on']), $row['file_name'],
-        ], $rows)), [7, 10]);
-
-        return $spreadsheet;
+            $row['code'], $row['alternate_code'], $row['title'], $row['process_name'], $row['type_name'], $row['policy_name'], $row['version'], $row['approved_on'], $row['responsible_name'], $row['status_label'], $row['status_on'], $row['file_name'],
+        ], $rows)));
     }
 
     /**
@@ -101,14 +98,11 @@ class QualityDocumentCatalog
 
     public function changesSpreadsheet(int $year): Spreadsheet
     {
-        $spreadsheet = new Spreadsheet;
-        AuditSheet::fill($spreadsheet->getActiveSheet()->setTitle('Cambios'), 'Historial de cambios de los documentos de calidad', (string) $year, [
-            ['Aprobado', 12], ['Código', 20], ['Título', 50], ['Proceso', 38], ['Tipo', 22], ['Versión', 9], ['Mejora o cambio', 12], ['Descripción', 60], ['Responsable', 30],
+        return ListingSpreadsheet::build('Cambios', 'Historial de cambios de los documentos de calidad', (string) $year, [
+            ['Aprobado', 12, ListingSpreadsheet::DATE], ['Código', 20, ListingSpreadsheet::CODE], ['Título', 50], ['Proceso', 38], ['Tipo', 22], ['Versión', 9, ListingSpreadsheet::CODE], ['Mejora o cambio', 12, ListingSpreadsheet::CODE], ['Descripción', 60], ['Responsable', 30],
         ], array_map(fn (array $row): array => [
-            AuditSheet::day($row['approved_on']), $row['code'], $row['title'], $row['process_name'], $row['type_name'], $row['version'], $row['is_change'] ? 'Sí' : 'No', $row['changes'], $row['responsible_name'],
-        ], $this->changes($year)), [0]);
-
-        return $spreadsheet;
+            $row['approved_on'], $row['code'], $row['title'], $row['process_name'], $row['type_name'], $row['version'], $row['is_change'] ? 'Sí' : 'No', $row['changes'], $row['responsible_name'],
+        ], $this->changes($year)));
     }
 
     /**
