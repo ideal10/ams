@@ -57,7 +57,7 @@ class IcaEcollectSlipTest extends TenantTestCase
 
     public function test_the_query_returns_the_open_slip(): void
     {
-        $data = $this->query('900123456', (string) $this->slip->number);
+        $data = $this->queryGateway('900123456', (string) $this->slip->number);
 
         $this->assertSame('SUCCESS', $data['ReturnCode']);
         $this->assertCount(1, $data['RecordsArray']);
@@ -68,10 +68,10 @@ class IcaEcollectSlipTest extends TenantTestCase
 
     public function test_the_query_ignores_another_taxpayer_and_expired_slips(): void
     {
-        $this->assertSame([], $this->query('800000001', (string) $this->slip->number)['RecordsArray'] ?? []);
+        $this->assertSame([], $this->queryGateway('800000001', (string) $this->slip->number)['RecordsArray'] ?? []);
 
         $this->travel(11)->days();
-        $this->assertSame([], $this->query('900123456', (string) $this->slip->number)['RecordsArray'] ?? []);
+        $this->assertSame([], $this->queryGateway('900123456', (string) $this->slip->number)['RecordsArray'] ?? []);
     }
 
     public function test_the_notification_pays_the_slip(): void
@@ -107,7 +107,7 @@ class IcaEcollectSlipTest extends TenantTestCase
     /**
      * @return array<string, mixed>
      */
-    private function query(string $reference1, string $reference2): array
+    private function queryGateway(string $reference1, string $reference2): array
     {
         $request = Request::create('/', 'POST', [
             'ReferenceArray' => [['Reference1' => $reference1, 'Reference2' => $reference2, 'ServiceCode' => self::ICA_SERVICE_CODE]],
