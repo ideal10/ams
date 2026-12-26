@@ -64,7 +64,7 @@ its own users and no shared identity.
 
 ## Financiero side
 
-The financiero work lives on financiero's own `feature/ideal10-oauth-sso` (tip `2d9181f3b`, 2026-12-22, local), the companion of this branch, stacked on financiero's `feature/entity-portals` and based on financiero's `main` `df4ab5f05` (see "Financiero companion branches" in the roadmap). The AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test), phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) and phase 6 (sign-in through the central issuer described here, `App\Identity\Oidc`) are done. Keep its `sub` and `entity` wording in step with this plan.
+The financiero work lives on financiero's own `feature/ideal10-oauth-sso` (its tip is in `stack-handoff.md`, on `feature/ica-tax`), the companion of this branch, stacked since 2026-12-26 on financiero's `feature/ideal10-site-merge`, which reads the help and the general publications through the AMS bridge (see "Financiero companion branches" in the roadmap). The AMS submodule pointer is not moved to it. Status there (`docs/identity.md`): phase 0 (inventory of every `usuarios` query, with a guard test), phase 1 (`App\Identity`: `UserDirectory`, `LoginSession`, `IDENTITY_MODE=legacy|idp`) and phase 6 (sign-in through the central issuer described here, `App\Identity\Oidc`) are done. Keep its `sub` and `entity` wording in step with this plan.
 
 Financiero is plain PHP with no framework. Add one small `App\` service
 (per the multi-tenancy decoupling plan) that does the OIDC code flow against

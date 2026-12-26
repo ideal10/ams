@@ -7,6 +7,7 @@ Read `docs/plans/ideal10-oauth-sso.md` first (design, and its "Implementation (2
 - Stack (bottom to top): `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> `feature/admin-command-runner` -> `feature/pdf-document-restyle` -> `feature/ideal10-site-merge` -> **`feature/ideal10-oauth-sso`** -> `feature/parties` -> `feature/ica-tax`.
 - AMS worktree `.claude/worktrees/ideal10-oauth-sso` (own `vendor`, `node_modules`, `.env`, copied with `cp -a`; never symlink vendor). Pushed with `--force-with-lease`; no PR.
 - Backup: `backup/ideal10-oauth-sso-pre-restack-2026-12-21` (pushed) = the pre-restack tip `b3c27f93` (four plan-only commits on the old site-merge `f374dd86`).
+- **2026-12-26:** the Financiero companion is stacked on the new `feature/ideal10-site-merge` there, no longer directly on entity-portals'. Current tips: `stack-handoff.md` on `feature/ica-tax`. The next line is history.
 - Financiero companion `feature/ideal10-oauth-sso`: tip `2d9181f3b` (2026-12-22, local; last pushed `ac1c23543`), on `main` `df4ab5f05` via the interim-log/entity-portals companion `cdf9f508a`. Worktree `/home/jhdg/ideal10/financiero-worktrees/oauth-sso`. Fast-forward push, so no backup was needed. The AMS `financiero` submodule pointer was not moved.
 
 ## What was done
