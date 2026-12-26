@@ -63,7 +63,7 @@ class OtherCollectionTest extends TenantTestCase
      * @param  array<string, mixed>  $reference
      * @return array<string, mixed>
      */
-    private function query(array $reference): array
+    private function queryGateway(array $reference): array
     {
         return app(InvoiceQueryController::class)
             ->store(Request::create('/', 'POST', ['ReferenceArray' => [$reference]]))
@@ -93,7 +93,7 @@ class OtherCollectionTest extends TenantTestCase
         $this->travelTo('2026-11-17 10:00:00');
         $this->fakeFinanciero([$this->collection()]);
 
-        $data = $this->query(['Reference2' => self::BARCODE_FIELD]);
+        $data = $this->queryGateway(['Reference2' => self::BARCODE_FIELD]);
 
         $this->assertSame('SUCCESS', $data['ReturnCode']);
         $this->assertCount(1, $data['RecordsArray']);
@@ -112,7 +112,7 @@ class OtherCollectionTest extends TenantTestCase
     {
         $this->fakeFinanciero([$this->collection(), $this->collection(['id_recaudo' => 18])]);
 
-        $data = $this->query(['Reference1' => '900555111', 'ServiceCode' => '03']);
+        $data = $this->queryGateway(['Reference1' => '900555111', 'ServiceCode' => '03']);
 
         $this->assertSame(
             [['900555111', '17'], ['900555111', '18']],
@@ -125,14 +125,14 @@ class OtherCollectionTest extends TenantTestCase
     {
         $this->fakeFinanciero([]);
 
-        $this->assertSame('NO_RECORDS', $this->query(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
+        $this->assertSame('NO_RECORDS', $this->queryGateway(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
     }
 
     public function test_a_non_numeric_collection_number_finds_nothing_without_calling_financiero(): void
     {
         Http::fake();
 
-        $this->assertSame('NO_RECORDS', $this->query(['Reference2' => 'abc', 'ServiceCode' => '03'])['ReturnCode']);
+        $this->assertSame('NO_RECORDS', $this->queryGateway(['Reference2' => 'abc', 'ServiceCode' => '03'])['ReturnCode']);
         Http::assertNothingSent();
     }
 
@@ -158,10 +158,10 @@ class OtherCollectionTest extends TenantTestCase
         ]));
         $this->fakeFinanciero([$this->collection()]);
 
-        $data = $this->query(['Reference2' => '130000017000000000']);
+        $data = $this->queryGateway(['Reference2' => '130000017000000000']);
 
         $this->assertSame('13', $data['RecordsArray'][0]['ServiceCode']);
-        $this->assertSame('NO_RECORDS', $this->query(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
+        $this->assertSame('NO_RECORDS', $this->queryGateway(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
     }
 
     public function test_a_notification_is_recorded_only_as_an_electronic_payment(): void
@@ -221,7 +221,7 @@ class OtherCollectionTest extends TenantTestCase
         $this->fakeFinanciero([$this->collection()]);
         $this->notify('TICKET-03-005');
 
-        $this->assertSame('NO_RECORDS', $this->query(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
+        $this->assertSame('NO_RECORDS', $this->queryGateway(['Reference2' => self::BARCODE_FIELD])['ReturnCode']);
         $this->assertSame('FAIL_SYSTEM', $this->notify('TICKET-03-006')['ReturnCode']);
         $this->assertSame(1, ElectronicPayment::where('status', TransactionStatus::SUCCEEDED)->count());
         $this->assertSame(TransactionStatus::ERROR, ElectronicPayment::where('service_transaction_id', 'TICKET-03-006')->sole()->status);

@@ -12,17 +12,30 @@
 # Nothing in this file reads an .env: the same digest is promoted from staging
 # to production.
 
-ARG PHP_EXTENSIONS="gd pdo_mysql mbstring intl bcmath zip pcntl redis opcache"
+ARG PHP_EXTENSIONS="gd pdo_mysql mbstring intl bcmath zip pcntl opcache"
+ARG PHPREDIS_VERSION=6.4.0
 
 # FrankenPHP's image also ships the php CLI, which the vendor and schedule
 # stages use.
-FROM dunglas/frankenphp:php8.5-alpine AS php
+FROM dunglas/frankenphp:php8.6-alpine AS php
 
 ARG PHP_EXTENSIONS
+ARG PHPREDIS_VERSION
 WORKDIR /app
 
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions ${PHP_EXTENSIONS}
+# PHP 8.6 images ship without PECL, which install-php-extensions needs for
+# redis: build phpredis from its release.
+RUN apk add --no-cache --virtual .phpredis-build $PHPIZE_DEPS \
+    && mkdir /tmp/phpredis \
+    && wget -qO- "https://github.com/phpredis/phpredis/archive/refs/tags/${PHPREDIS_VERSION}.tar.gz" \
+        | tar xz -C /tmp/phpredis --strip-components=1 \
+    && cd /tmp/phpredis \
+    && phpize && ./configure && make -j"$(nproc)" && make install \
+    && docker-php-ext-enable redis \
+    && cd / && rm -rf /tmp/phpredis \
+    && apk del .phpredis-build
 RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
 COPY docker/deploy/php.ini /usr/local/etc/php/conf.d/php.ini
 

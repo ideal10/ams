@@ -52,7 +52,7 @@ docker run --rm \
   composer install --ignore-platform-reqs
 ```
 
-If you already have PHP 8.5 installed locally, you can just run:
+If you already have PHP 8.5 or newer installed locally, you can just run:
 
 ```bash
 composer install
@@ -150,7 +150,9 @@ browser and from inside the containers alike, with nothing to configure.
 
 ## Option B — Manual (Linux)
 
-Use this when you prefer native tooling without Docker overhead.
+Use this when you prefer native tooling without Docker overhead. The Docker
+images and CI run PHP 8.6; natively, 8.5 also works, and it is what these steps
+install because the Ondřej PPA has no `php8.6-redis` yet.
 
 ### 1. Install system dependencies
 

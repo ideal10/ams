@@ -257,7 +257,7 @@ setup_composer() {
     if command -v php >/dev/null && command -v composer >/dev/null && php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then
         ui_run "composer install (local PHP)" composer install --no-interaction --prefer-dist
     else
-        ui_info "no local PHP 8.5, installing through the composer image"
+        ui_info "no local PHP 8.5 or newer, installing through the composer image"
         ui_run "composer install (docker)" docker run --rm -u "$(id -u):$(id -g)" \
             -v "$AMS_ROOT:/app" -w /app composer:2 \
             composer install --ignore-platform-reqs --no-interaction --prefer-dist

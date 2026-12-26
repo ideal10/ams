@@ -3,6 +3,8 @@ FROM ubuntu:24.04
 ARG WWWGROUP
 ARG NODE_VERSION=26
 ARG MYSQL_CLIENT="mysql-client"
+ARG PHPREDIS_VERSION=6.4.0
+ARG XDEBUG_VERSION=3.6.0alpha1
 
 WORKDIR /app
 
@@ -28,15 +30,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN LC_ALL=C.UTF-8 add-apt-repository ppa:ondrej/php \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-        php8.5-cli php8.5-dev \
-        php8.5-pgsql php8.5-sqlite3 php8.5-gd \
-        php8.5-curl php8.5-mongodb \
-        php8.5-imap php8.5-mysql php8.5-mbstring \
-        php8.5-xml php8.5-zip php8.5-bcmath php8.5-soap \
-        php8.5-intl php8.5-readline \
-        php8.5-ldap \
-        php8.5-msgpack php8.5-igbinary php8.5-redis php8.5-swoole \
-        php8.5-memcached php8.5-pcov php8.5-imagick php8.5-xdebug
+        php8.6-cli php8.6-dev make g++ \
+        php8.6-pgsql php8.6-sqlite3 php8.6-gd \
+        php8.6-curl php8.6-mysql php8.6-mbstring \
+        php8.6-xml php8.6-zip php8.6-bcmath php8.6-soap \
+        php8.6-intl php8.6-readline php8.6-ldap
+
+# The PPA has no redis or Xdebug for PHP 8.6 yet: build them from their
+# releases. Xdebug supports 8.6 from 3.6, still an alpha.
+RUN for source in phpredis/phpredis/archive/refs/tags/$PHPREDIS_VERSION \
+        xdebug/xdebug/archive/refs/tags/$XDEBUG_VERSION; do \
+        mkdir /tmp/extension \
+        && curl -fsSL "https://github.com/$source.tar.gz" | tar xz -C /tmp/extension --strip-components=1 \
+        && (cd /tmp/extension && phpize && ./configure && make -j"$(nproc)" && make install) \
+        && rm -rf /tmp/extension || exit 1; \
+    done \
+    && echo "extension=redis.so" > /etc/php/8.6/mods-available/redis.ini \
+    && echo "zend_extension=xdebug.so" > /etc/php/8.6/mods-available/xdebug.ini \
+    && phpenmod -v 8.6 redis xdebug
 
 # Composer
 RUN curl -sLS https://getcomposer.org/installer \
@@ -61,7 +72,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install -g puppeteer --unsafe-perm
 
-RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.5
+RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.6
 
 RUN userdel -r ubuntu
 RUN groupadd --force -g $WWWGROUP sail
@@ -69,7 +80,7 @@ RUN useradd -ms /bin/bash --no-user-group -g $WWWGROUP -u 1337 sail
 
 COPY start-container /usr/local/bin/start-container
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY php.ini /etc/php/8.5/cli/conf.d/99-sail.ini
+COPY php.ini /etc/php/8.6/cli/conf.d/99-sail.ini
 RUN chmod +x /usr/local/bin/start-container
 
 EXPOSE 80/tcp

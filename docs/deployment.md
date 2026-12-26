@@ -18,8 +18,9 @@ where it differs from the defaults.
 The production Dockerfile lives at `docker/deploy/Dockerfile`. One multi-stage
 build produces both images:
 
-1. **php** (`dunglas/frankenphp:php8.5-alpine`): the PHP extensions, compiled
-   once and shared by every later stage. The image also ships the `php` CLI.
+1. **php** (`dunglas/frankenphp:php8.6-alpine`): the PHP extensions, compiled
+   once and shared by every later stage. PHP 8.6 images ship without PECL, so
+   `redis` is built from the phpredis release (`PHPREDIS_VERSION`). The image also ships the `php` CLI.
 2. **vendor**: `composer install --no-dev` and an optimized autoloader.
 3. **schedule** target: source and `vendor/` only, no Node, and the base
    image's health check disabled (no web server runs there).

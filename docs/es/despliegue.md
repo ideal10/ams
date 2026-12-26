@@ -18,8 +18,10 @@ Coolify.
 El Dockerfile de producción está en `docker/deploy/Dockerfile`. Un solo build
 multi-etapa produce ambas imágenes:
 
-1. **php** (`dunglas/frankenphp:php8.5-alpine`): las extensiones PHP,
-   compiladas una sola vez y compartidas por las demás etapas. La imagen
+1. **php** (`dunglas/frankenphp:php8.6-alpine`): las extensiones PHP,
+   compiladas una sola vez y compartidas por las demás etapas. Las imágenes de
+   PHP 8.6 no traen PECL, así que `redis` se compila desde la versión publicada
+   de phpredis (`PHPREDIS_VERSION`). La imagen
    también incluye el CLI `php`.
 2. **vendor**: `composer install --no-dev` y autoloader optimizado.
 3. Target **schedule**: solo código fuente y `vendor/`, sin Node, y con el
