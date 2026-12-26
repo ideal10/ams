@@ -92,7 +92,7 @@ docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_unders
 
 For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for the other worktrees use their directory name with `-` replaced by `_` (the base database needs `migrate:fresh --seed` first). Then walk down the stack (parties, ideal10_oauth_sso, ...) only if the tip fails.
 
-Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the ICA-specific test lists in [ica-tax-handoff.md](ica-tax-handoff.md) and the per-branch lists in the other handoffs. AMS CI used to stop at "Build frontend assets" on missing Wayfinder `@/routes/site/*` modules; `tests.yml` now builds with `APP_SITE_DOMAINS` set to the domain of `.env.example` (2026-12-23, on `feature/ica-tax`; the branches from `feature/ideal10-site-merge` to `feature/parties` still need it). Financiero CI (GitHub Actions "Tests") runs PHPUnit on every push and is green on `feature/ica-tax`; note its `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`.
+Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the ICA-specific test lists in [ica-tax-handoff.md](ica-tax-handoff.md) and the per-branch lists in the other handoffs. AMS CI used to stop at "Build frontend assets" on missing Wayfinder `@/routes/site/*` modules; `tests.yml` now builds with the domain of `phpunit.xml` (`APP_DOMAIN` and `APP_SITE_DOMAINS` = `localhost`) (2026-12-23, on `feature/ica-tax`; the branches from `feature/ideal10-site-merge` to `feature/parties` still need it). Financiero CI (GitHub Actions "Tests") runs PHPUnit on every push and is green on `feature/ica-tax`; note its `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`.
 
 ## 6. Open decisions
 
