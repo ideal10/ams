@@ -238,7 +238,7 @@ class TenantFeaturesOffTest extends TenantTestCase
     {
         $invoice = Invoice::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
 
-        return ElectronicPayment::create(['status' => 'created', 'provider' => 'ecollect', 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => $invoice::class]);
+        return ElectronicPayment::create(['status' => 'created', 'provider' => 'ecollect', 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => $invoice->getMorphClass()]);
     }
 
     /**
