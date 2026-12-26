@@ -832,11 +832,11 @@ lados). Contexto de diseño completo:
   por `App\Models\FinancieroServicePrincipal` (esquema central, una fila por
   tenant, `HasApiTokens` de Sanctum) con abilities de token
   (`property-tax:read`, `property-tax:write`, `payroll:read`, `payroll:write`,
-  `embed-login:write`), y cada ruta rechaza a un principal acuñado para otro tenant.
+  `embed-login:write`, `content:read`), y cada ruta rechaza a un principal acuñado para otro tenant.
 - **Superficie de API del lado de AMS**: `routes/office/api.php`, prefijo
   `/office/api/financiero`, protegido por `auth:financiero_service`. Los
   controladores viven bajo
-  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`:
+  `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`:
   `PropertySearchController`, `AccountStatementController`,
   `AssessmentController`, `PropertyOwnerController`, `InvoiceController`,
   `PaymentReceiptController`, `AuthorizedInvoiceController`,

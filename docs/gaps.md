@@ -516,13 +516,13 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `App\Models\FinancieroServicePrincipal` (central schema, one row per tenant,
   Sanctum `HasApiTokens`) with token abilities (`property-tax:read`,
   `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`,
-  minted by `App\Office\Services\Financiero\MintFinancieroServiceToken`), and
+  `content:read`, minted by `App\Office\Services\Financiero\MintFinancieroServiceToken`), and
   every route rejects a principal minted for a different tenant. Tokens resolve
   through `FinancieroServiceToken`/`FinancieroServiceGuard` (driver
   `financiero_sanctum`, see §9).
 - **AMS-side API surface**: `routes/office/api.php`, prefix
   `/office/api/financiero`, guarded by `auth:financiero_service`. Controllers
-  live under `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`:
+  live under `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`:
   `PropertySearchController`, `AccountStatementController`,
   `AssessmentController`, `PropertyOwnerController`, `InvoiceController`,
   `PaymentReceiptController`, `AuthorizedInvoiceController`,

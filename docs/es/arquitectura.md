@@ -136,7 +136,7 @@ datos. Esto vive enteramente dentro de Office:
   `App\Models\FinancieroServicePrincipal` del esquema central (tokens de
   Sanctum con abilities delimitadas);
 - controladores bajo
-  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
   enrutados bajo `/office/api/financiero/*` en `routes/office/api.php`;
 - una excepción de embed-login: `GET /office/embed/login` queda fuera de
   `auth:office` (porque es la ruta que establece la sesión) pero sigue dentro

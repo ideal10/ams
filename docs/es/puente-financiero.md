@@ -40,7 +40,8 @@ durante la migración.
   `App\Models\FinancieroServicePrincipal` — un modelo del esquema
   **central**, una fila por tenant, usando `HasApiTokens` de Sanctum. Los
   tokens llevan abilities delimitadas: `property-tax:read`,
-  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`.
+  `property-tax:write`, `payroll:read`, `payroll:write`, `embed-login:write`,
+  `content:read`.
   Un principal solo funciona en el host del tenant para el que fue acuñado
   (`EnsureFinancieroPrincipalBelongsToTenant`).
 - Cada acción de controlador del bridge verifica su ability explícitamente,
@@ -49,14 +50,14 @@ durante la migración.
 
 ### Rutas y controladores
 
-- Todas las rutas viven en `routes/office/api.php`, bajo
+- Todas las rutas viven en `routes/office/financiero.php`, bajo
   `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])`
   (nombres de ruta `office.api.financiero.*`).
 - Los controladores viven bajo
-  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
   una clase por recurso (`PropertySearchController`,
   `AccountStatementController`, `AgreementController`, etc. — ver
-  `routes/office/api.php` para la lista completa actual).
+  `routes/office/financiero.php` para la lista completa actual).
 - Patrón para un endpoint de lectura típico (`PropertyOwnerController::index()`):
   1. verificar la ability del token;
   2. `$request->validate([...])`;
@@ -67,19 +68,21 @@ durante la migración.
      la convención aquí — seguir los controladores existentes en lugar de
      introducir clases `JsonResource` para esta superficie salvo que se
      solicite).
-- Rate limiting: `throttle:financiero-api` en todo el grupo de rutas.
+- Rate limiting: `throttle:financiero-api` en todo el grupo de rutas: 60
+  peticiones por minuto por entidad, y 600 aparte para `content`.
 
 ### Agregar una ruta para Financiero
 
 1. Agregar la ruta bajo el grupo `financiero.` existente en
-   `routes/office/api.php`, dentro del prefijo `property-tax`/`payroll`
-   correcto.
+   `routes/office/financiero.php`, dentro del prefijo correcto
+   (`content`/`property-tax`/`payroll`).
 2. Agregar un controlador bajo
    `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
    Verificar primero `tokenCan()` con la ability correcta (agregar una nueva
-   cadena de ability solo si ninguna de las tres existentes encaja — eso es
-   un cambio de configuración en los provider tokens de `config/auth.php`,
-   coordinar con quien emite el token de financiero).
+   cadena de ability solo si ninguna de las existentes encaja: se lista en
+   `MintFinancieroServiceToken::ABILITIES` y una migración central la agrega a
+   los tokens ya emitidos, como se hizo con `content:read`, para que ninguna
+   entidad tenga que generar el suyo otra vez).
 3. Escribir un feature test bajo `tests/Office/Feature/Api/Financiero/` — ver
    `tests/Office/Feature/PropertySearchControllerTest.php` para el patrón de
    autenticarse con un bearer token real de `FinancieroServicePrincipal` (no
@@ -702,6 +705,36 @@ De una versión anterior al contrato, `POST payment-receipts` además recibe
 amount), que debe sumar el valor y saldar cada vigencia del documento: los pagos
 parciales no se admiten. Ver "Mensajes de Financiero".
 
+### Ayuda y publicaciones generales (`content`)
+
+Ideal 10 las escribe una sola vez, en el Admin (Financiero › Ayuda y
+Publicaciones), para los usuarios de todos los Financiero. Hasta
+`feature/ideal10-site-merge` las servía ideal-10.com con una API y unos tokens
+propios; ahora son parte del puente, con el token de cada entidad y la ability
+`content:read`.
+
+| Ruta bajo `/office/api/financiero` | Responde |
+|---|---|
+| `GET content/help/modules` | Los módulos de ayuda con sus artículos publicados, en orden |
+| `GET content/help/articles/{slug}` | Un artículo publicado, en HTML |
+| `GET content/help/search?q=` | Los artículos publicados cuyo título o texto coincide |
+| `GET content/publications` | Las publicaciones generales vigentes hoy, primero la más reciente |
+| `GET content/publications/{id}` | Una de ellas |
+
+- Es contenido **central**, el mismo para todas las entidades. La petición corre
+  con la base del tenant activa, así que los modelos
+  (`App\Site\Models\{HelpModule,HelpArticle,Publication}`) usan `CentralConnection` y
+  las imágenes salen con la dirección central (`app.url`).
+- `?financiero_modules=1,4` limita la ayuda a los módulos de Financiero que el
+  usuario puede abrir (`App\FinancieroModules` tiene sus ids); la ayuda general
+  siempre está.
+- Una falla no debe dañar las páginas de Financiero: allá `ams/Content.php` desiste
+  a los 3 segundos de conexión o 10 en total, y cualquier falla llega como
+  `ContentUnavailable`. La ayuda muestra un aviso y el inicio sale sin las
+  publicaciones generales. Una entidad sin puente configurado no ve ninguna.
+- **Aquí AMS se despliega antes que Financiero**: un Financiero que lee el contenido
+  por el puente recibe 404 de un AMS sin estas rutas.
+
 ### Chequeos de salud y vista general en Admin
 
 Cada dirección tiene un endpoint `/health` autenticado y barato:
@@ -751,6 +784,7 @@ Todo el código del bridge de este lado vive bajo el namespace PHP `\AMS` en
 | `ams/ApiException.php` | Lanzada por `Client` ante fallo de transporte, respuesta no-2xx, o cuerpo no-JSON. Lleva `statusCode` y el cuerpo de error decodificado cuando está disponible. |
 | `ams/PropertyTax.php` | Un método por endpoint de impuesto predial (`searchProperties()`, `getAccountStatement()`, `createAgreement()`, etc.) — wrappers delgados sobre `Client::get/post/put/delete()`. |
 | `ams/Payroll.php` | Mismo patrón para los endpoints de nómina. |
+| `ams/Content.php` | La ayuda y las publicaciones generales, para `App\Help` y `App\Home`. Tiempos de espera cortos, y toda falla es una `ContentUnavailable`. En la compañera `feature/ideal10-site-merge` y las de encima. |
 | `ams/Auth.php` | `issueEmbedToken()` — llama a `POST /embed-tokens` para emitir el token usado por el flujo de embed. |
 | `ams/Embed.php` | Construye el iframe/URL de embed, envuelve el shell de la página de embed, y renderiza una página de error de respaldo amigable si AMS no está disponible (captura `ApiException`). |
 | `ams/Helpers.php` | Plumbing de configuración (`ams_env()`, `ams_api()`, `ams_tenant_host()`, `ams_service_token()`) y `ams_require_inbound_token()`, el guard para la propia superficie de API entrante de financiero. |

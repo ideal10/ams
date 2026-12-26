@@ -39,7 +39,7 @@ iframe so staff don't need two separate UIs during the migration.
   `App\Models\FinancieroServicePrincipal` — a **central**-schema model, one
   row per tenant, using Sanctum's `HasApiTokens`. Tokens carry scoped
   abilities: `property-tax:read`, `property-tax:write`, `payroll:read`,
-  `payroll:write`, `embed-login:write`. A principal only works on the host of
+  `payroll:write`, `embed-login:write`, `content:read`. A principal only works on the host of
   the tenant it was minted for (`EnsureFinancieroPrincipalBelongsToTenant`).
 - Every bridge controller action checks its ability explicitly, e.g.
   `$request->user()->tokenCan('property-tax:read') || abort(403);` — the
@@ -47,13 +47,13 @@ iframe so staff don't need two separate UIs during the migration.
 
 ### Routes and controllers
 
-- All routes live in `routes/office/api.php`, under
+- All routes live in `routes/office/financiero.php`, under
   `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
 - Controllers live under
-  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+  `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
   one class per resource (`PropertySearchController`,
   `AccountStatementController`, `AgreementController`, etc. — see
-  `routes/office/api.php` for the full current list).
+  `routes/office/financiero.php` for the full current list).
 - Pattern for a typical read endpoint (`PropertyOwnerController::index()`):
   1. check the token ability;
   2. `$request->validate([...])`;
@@ -62,19 +62,21 @@ iframe so staff don't need two separate UIs during the migration.
   4. `response()->json(...)` (plain arrays/collections, not API Resources, is
      the convention here — follow the existing controllers rather than
      introducing `JsonResource` classes for this surface unless asked).
-- Rate limiting: `throttle:financiero-api` on the whole route group.
+- Rate limiting: `throttle:financiero-api` on the whole route group: 60 requests
+  a minute per entity, and a separate 600 for `content`.
 
 ### Adding a route for Financiero
 
 1. Add the route under the existing `financiero.` group in
-   `routes/office/api.php`, inside the right `property-tax`/`payroll`
-   prefix.
+   `routes/office/financiero.php`, inside the right prefix
+   (`content`/`property-tax`/`payroll`).
 2. Add a controller under
    `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
    Check `tokenCan()` for the right ability first (add a new ability string
-   only if none of the existing three fit — that's a config change in
-   `config/auth.php` provider tokens, coordinate with whoever mints
-   financiero's token).
+   only if none of the existing ones fits: list it in
+   `MintFinancieroServiceToken::ABILITIES` and add it to the tokens already
+   minted in a central migration, as `content:read` did, so no entity has to
+   mint its token again).
 3. Write a feature test under `tests/Office/Feature/Api/Financiero/` — see
    `tests/Office/Feature/PropertySearchControllerTest.php` for the pattern of
    authenticating as a real `FinancieroServicePrincipal` bearer token (not
@@ -731,6 +733,33 @@ From a release before the contract, `POST payment-receipts` also takes
 amount), which must add up to the amount and settle every year of the document:
 partial payments are not supported. See "Messages from Financiero".
 
+### Help and general publications (`content`)
+
+Ideal 10 writes them once, in the Admin (Financiero › Ayuda and Publicaciones),
+for the users of every Financiero. Until `feature/ideal10-site-merge` they were
+served by ideal-10.com with an API and tokens of its own; they are part of the
+bridge now, with the entity's own token and the `content:read` ability.
+
+| Route under `/office/api/financiero` | Answers |
+|---|---|
+| `GET content/help/modules` | The help modules with their published articles, in order |
+| `GET content/help/articles/{slug}` | One published article as HTML |
+| `GET content/help/search?q=` | Published articles whose title or text matches |
+| `GET content/publications` | The general publications within their dates today, newest first |
+| `GET content/publications/{id}` | One of them |
+
+- It is **central** content, the same for every entity. The request runs with the
+  tenant's database active, so the models (`App\Site\Models\{HelpModule,HelpArticle,Publication}`)
+  use `CentralConnection`, and image addresses use the central host (`app.url`).
+- `?financiero_modules=1,4` limits the help to the Financiero modules the user can
+  open (`App\FinancieroModules` lists their ids); the general help is always there.
+- A failure must not break Financiero's pages: `ams/Content.php` there gives up
+  after 3 seconds connecting or 10 in all, and reports every failure as
+  `ContentUnavailable`. The help shows a notice, and the home page shows without the
+  general publications. An entity without a configured bridge sees neither.
+- **Deploy AMS before Financiero** for this: a Financiero that reads the content
+  here gets a 404 from an AMS without these routes.
+
 ### Health checks and admin overview
 
 Each direction has a cheap authenticated `/health` endpoint:
@@ -799,6 +828,7 @@ All bridge code on this side lives under the `\AMS` PHP namespace in `ams/`:
 | `ams/ApiException.php` | Thrown by `Client` on transport failure, non-2xx, or non-JSON body. Carries `statusCode` and decoded error body when available. |
 | `ams/PropertyTax.php` | One method per property-tax endpoint (`searchProperties()`, `getAccountStatement()`, `createAgreement()`, etc.) — thin wrappers over `Client::get/post/put/delete()`. |
 | `ams/Payroll.php` | Same pattern for payroll endpoints. |
+| `ams/Content.php` | The help and the general publications, for `App\Help` and `App\Home`. Short timeouts, and every failure is a `ContentUnavailable`. On the companion `feature/ideal10-site-merge` and above. |
 | `ams/Auth.php` | `issueEmbedToken()` — calls `POST /embed-tokens` to mint the token used by the embed flow. |
 | `ams/Embed.php` | Builds the embed iframe/URL, wraps the embed page shell, and renders a friendly fallback error page if AMS is unreachable (catches `ApiException`). |
 | `ams/Helpers.php` | Config plumbing (`ams_env()`, `ams_api()`, `ams_tenant_host()`, `ams_service_token()`) and `ams_require_inbound_token()`, the guard for financiero's own inbound API surface. |

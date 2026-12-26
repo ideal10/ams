@@ -164,7 +164,7 @@ lives entirely inside Office:
 
 - guard `financiero_service` (`config/auth.php`), backed by the central-schema
   `App\Models\FinancieroServicePrincipal` (Sanctum tokens, scoped abilities);
-- controllers under `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`,
+- controllers under `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
   routed under `/office/api/financiero/*` in `routes/office/api.php`;
 - an embed-login exception: `GET /office/embed/login` sits outside
   `auth:office` (it establishes the session) but still inside the `office`

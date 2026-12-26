@@ -1,6 +1,18 @@
-# Handoff: ideal-10.com merge (as of 2026-12-22: operator tools added locally on top of the 2026-12-21 restack)
+# Handoff: ideal-10.com merge (as of 2026-12-26: help and publications ported from ideal-10.com)
 
 Read `docs/plans/ideal10-ecosystem.md` (roadmap; its stack order predates the 2026-12-21 order below) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The 2026-12-21 section is the current state; the older sections are history.
+
+## 2026-12-26: Financiero's help and general publications
+
+Ported from ideal-10.com `58968e1` (14 commits after `e5b6208`, the previous source commit), in its final state:
+- Admin group **Financiero**: Ayuda (`help_modules`, `help_articles`; permission `help`) and Publicaciones (`publications`), central tables in `2026_12_26_190000_create_help_and_publications_tables`. The editor's images are shared code now (`HasEditorImages`, `UploadsEditorImages`), and the daily prune is `site:prune-editor-images`.
+- **One API, not two** (user's decision): the site's `/api/financiero`, its `ApiToken` and the Conexión screen are not ported. Financiero reads the content through the bridge (`/office/api/financiero/content/...`, ability `content:read`; see `docs/financiero-bridge.md`). `2026_12_26_190100_grant_content_read_to_financiero_tokens` adds the ability to the tokens already minted.
+- `site:import-legacy` brings the three tables and their images. The tokens and the `financiero-connection` and `help.tokens` permissions stay behind; the report says so.
+- Not ported on purpose: `app:import-financiero-help` (already run in production, its articles arrive with the import) and the limit on wrong tokens (the bridge authenticates before it limits, in every route).
+- **Financiero companion** (new): `feature/ideal10-site-merge`, on `feature/treasury-transaction-interim-log` and below `feature/ideal10-oauth-sso`. `AMS\Content` replaces `App\Ideal10` and the `IDEAL10_API_*` settings. Its tests: `tests/Unit/{AMS,Help,Home}`. An entity without an AMS tenant or bridge loses the help and the general publications there.
+- Release order for this feature: AMS first, then Financiero.
+- Tests: `tests/Admin/Feature/{HelpModule,HelpArticle,Publication}ControllerTest`, `tests/Office/Feature/Api/Financiero/Content`, `tests/Site/Feature/ImportLegacySiteTest`.
+- Pending: nothing here was opened in a browser. The visual list (`tests/Visual/support/admin-pages.ts`) and the seeder have the new pages, but the `ideal10-*` baselines still come from `e5b6208`: capture them again at `58968e1`, since the menu has one more group (the site also shows Conexión there, which AMS does not).
 
 ## 2026-12-22: operator tools (tenants, features, script editor)
 

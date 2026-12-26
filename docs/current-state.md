@@ -190,7 +190,7 @@ directly into each other's databases:
   `App\Models\FinancieroServicePrincipal` (central schema, Sanctum tokens with
   scoped abilities).
 - `routes/office/api.php`, prefix `/office/api/financiero`: property-tax and
-  payroll endpoints under `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+  payroll endpoints under `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`.
 - Embed-login flow: financiero mints a short-TTL token via
   `EmbedTokenController`, then `GET /office/embed/login` establishes the AMS
   session and redirects with `?embedded=1`.

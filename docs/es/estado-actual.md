@@ -193,7 +193,7 @@ mutuas:
   con abilities delimitadas).
 - `routes/office/api.php`, prefijo `/office/api/financiero`: endpoints de
   impuesto predial y nómina bajo
-  `app/Office/Http/Controllers/Api/Financiero/{PropertyTax,HumanResources}/`.
+  `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`.
 - Flujo de embed-login: financiero emite un token de TTL corto mediante
   `EmbedTokenController`, luego `GET /office/embed/login` establece la
   sesión de AMS y redirige con `?embedded=1`.
