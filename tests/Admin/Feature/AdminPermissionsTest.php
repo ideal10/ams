@@ -30,6 +30,7 @@ class AdminPermissionsTest extends TestCase
             'entities', 'entity-levels',
             'services', 'clients', 'product-modules', 'interest-links', 'support-phones',
             'contact-messages', 'privacy-policy',
+            'help', 'publications',
             'electronic-payment-settings', 'financiero-bridge',
             'users', 'roles', 'audit-logs', 'tenant-features', 'monitoring',
         ], $keys);

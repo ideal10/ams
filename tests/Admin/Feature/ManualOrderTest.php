@@ -4,6 +4,7 @@ namespace Tests\Admin\Feature;
 
 use App\Models\AdminUser;
 use App\Site\Models\Client;
+use App\Site\Models\HelpModule;
 use App\Site\Models\InterestLink;
 use App\Site\Models\ProductModule;
 use App\Site\Models\Service;
@@ -18,7 +19,7 @@ use Tests\TestCase;
 
 /**
  * Hand-ordered lists (services, clients, product modules, interest links,
- * support phones): ↑↓ arrows in the list instead of an "Orden" field.
+ * support phones, help modules): ↑↓ arrows in the list instead of an "Orden" field.
  */
 class ManualOrderTest extends TestCase
 {
@@ -32,6 +33,7 @@ class ManualOrderTest extends TestCase
             'clients' => ['clients', 'client', fn () => Client::factory()->create()],
             'product modules' => ['product-modules', 'product_module', fn () => ProductModule::factory()->create()],
             'interest links' => ['interest-links', 'interest_link', fn () => InterestLink::factory()->create()],
+            'help modules' => ['help-modules', 'help_module', fn () => HelpModule::factory()->create()],
             'support phones' => ['support-phones', 'support_phone', fn () => SupportPhone::factory()->create()],
         ];
     }
@@ -80,7 +82,9 @@ class ManualOrderTest extends TestCase
     #[DataProvider('modules')]
     public function test_reordering_needs_the_update_permission(string $module, string $alias, Closure $make): void
     {
-        $this->actingAs(AdminUser::factory()->withPermissions("{$module}.view")->create(), 'admin')
+        $section = $module === 'help-modules' ? 'help' : $module;
+
+        $this->actingAs(AdminUser::factory()->withPermissions("{$section}.view")->create(), 'admin')
             ->postJson(route("admin.{$module}.reorder"), ['ids' => [1]])
             ->assertForbidden();
     }

@@ -6,7 +6,9 @@ use App\AdminNavigation;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Site\Models\EntityLink;
+use App\Site\Models\HelpArticle;
 use App\Site\Models\InterestLink;
+use App\Site\Models\Publication;
 use App\Site\Models\SupportPhone;
 use App\Site\Support\SiteHealth;
 use App\Site\Support\VisitStats;
@@ -29,6 +31,8 @@ class DashboardController extends Controller
     private const TITLE_FIELDS = [
         InterestLink::class => 'title',
         SupportPhone::class => 'number',
+        HelpArticle::class => 'title',
+        Publication::class => 'title',
     ];
 
     public function index(Request $request): Response

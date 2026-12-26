@@ -118,6 +118,25 @@ class VisualSiteSeeder extends Seeder
             DB::table('support_phones')->insert(['number' => $number, 'type' => $type, 'order' => $i + 1, 'active' => 1] + $this->stamp($i));
         }
 
+        // Financiero: what its users read through the bridge.
+        foreach ([['Contabilidad', 1], ['Tesorería', 4], ['General', null]] as $i => [$name, $financieroModuleId]) {
+            $moduleId = DB::table('help_modules')->insertGetId(['name' => $name, 'financiero_module_id' => $financieroModuleId, 'order' => $i + 1] + $this->stamp($i));
+
+            foreach (['Primeros pasos', 'Preguntas frecuentes'] as $j => $title) {
+                DB::table('help_articles')->insert([
+                    'help_module_id' => $moduleId,
+                    'title' => "{$title} de {$name}",
+                    'slug' => Str::slug("{$title} de {$name}"),
+                    'content' => $content,
+                    'published' => $j === 0 ? 1 : 0,
+                    'order' => $i * 2 + $j + 1,
+                ] + $this->stamp($i));
+            }
+        }
+        foreach ([['Cierre de vigencia', '2036-06-10', '2036-06-30', 'urgent'], ['Nueva versión', '2036-06-01', null, 'normal'], ['Capacitación', '2036-05-01', '2036-05-31', 'important']] as $i => [$title, $startsOn, $endsOn, $importance]) {
+            DB::table('publications')->insert(['title' => $title, 'content' => $body, 'starts_on' => $startsOn, 'ends_on' => $endsOn, 'importance' => $importance] + $this->stamp($i));
+        }
+
         $this->seedPrivacyPolicyAndContactMessages();
 
         $paths = ['/', '/nosotros', '/ideal-10', '/contacto', '/enlaces_de_interes', '/componentes/impuesto-predial'];

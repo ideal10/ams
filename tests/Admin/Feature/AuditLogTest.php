@@ -6,6 +6,9 @@ use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
+use App\Site\Models\HelpArticle;
+use App\Site\Models\HelpModule;
+use App\Site\Models\Publication;
 use App\Site\Models\Service;
 use App\Site\Models\SupportPhone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -211,5 +214,18 @@ class AuditLogTest extends TestCase
     private function pageLogs(TestResponse $response): array
     {
         return collect($response->viewData('page')['props']['days'])->flatMap(fn (array $day) => $day['logs'])->all();
+    }
+
+    public function test_help_and_publications_show_names_instead_of_ids_and_codes(): void
+    {
+        $module = HelpModule::factory()->create(['name' => 'Ayuda contable', 'financiero_module_id' => 1]);
+        HelpArticle::factory()->create(['help_module_id' => $module->id, 'published' => true]);
+        Publication::factory()->create(['importance' => 'urgent', 'starts_on' => '2026-12-15']);
+
+        [$publication, $article, $help] = array_map(fn (array $log): array => array_column($log['changes'], 'after', 'field'), $this->logs());
+
+        $this->assertSame(['Urgente', '15/12/2026'], [$publication['Importancia'], $publication['Publicación']]);
+        $this->assertSame(['Ayuda contable', 'Sí'], [$article['Módulo'], $article['Publicado']]);
+        $this->assertSame('Contabilidad', $help['Módulo de financiero']);
     }
 }

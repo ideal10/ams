@@ -74,9 +74,12 @@ use App\Services\PiiRedactor;
 use App\Site\Models\Client;
 use App\Site\Models\ContactMessage;
 use App\Site\Models\EntityLink;
+use App\Site\Models\HelpArticle;
+use App\Site\Models\HelpModule;
 use App\Site\Models\InterestLink;
 use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
+use App\Site\Models\Publication;
 use App\Site\Models\Service;
 use App\Site\Models\SiteVisit;
 use App\Site\Models\SupportPhone;
@@ -198,6 +201,8 @@ class AppServiceProvider extends ServiceProvider
             'fiscal_unit_range' => FiscalUnitRange::class,
             'fiscal_unit_value' => FiscalUnitValue::class,
             'forgiveness' => Forgiveness::class,
+            'help_article' => HelpArticle::class,
+            'help_module' => HelpModule::class,
             'ica_payment' => IcaPayment::class,
             'incentive_discount' => IncentiveDiscount::class,
             'interest_discount' => InterestDiscount::class,
@@ -226,6 +231,7 @@ class AppServiceProvider extends ServiceProvider
             'property_owner' => PropertyOwner::class,
             'property_record' => PropertyRecord::class,
             'property_type' => PropertyType::class,
+            'publication' => Publication::class,
             'role' => Role::class,
             'service' => Service::class,
             'site_visit' => SiteVisit::class,

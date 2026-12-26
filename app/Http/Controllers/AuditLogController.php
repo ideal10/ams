@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\AdminActivity;
+use App\FinancieroModules;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Site\Models\Client;
+use App\Site\Models\HelpModule;
 use App\Site\Models\PrivacyPolicyVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +28,7 @@ use Spatie\Activitylog\Models\Activity;
 class AuditLogController extends Controller
 {
     /** Attributes shown as Sí/No. */
-    private const BOOLEAN_FIELDS = ['active', 'extra', 'wide', 'must_change_password', 'is_active', 'is_listed'];
+    private const BOOLEAN_FIELDS = ['active', 'extra', 'wide', 'must_change_password', 'is_active', 'is_listed', 'published'];
 
     /** Attributes never worth showing in a change list. */
     private const IGNORED_FIELDS = ['created_at', 'updated_at', 'remember_token', 'guard_name'];
@@ -67,6 +69,8 @@ class AuditLogController extends Controller
         $lookups = [
             'client_id' => Client::query()->pluck('name', 'id'),
             'entity_id' => Entity::query()->pluck('name', 'id'),
+            'help_module_id' => HelpModule::query()->pluck('name', 'id'),
+            'financiero_module_id' => collect(FinancieroModules::all()),
         ];
 
         return Inertia::render('audit-logs/Index', [
@@ -137,6 +141,8 @@ class AuditLogController extends Controller
             'entity_id' => __('Entidad'), 'body' => __('Resumen'), 'wide' => __('Ancho completo'),
             'content' => __('Contenido'), 'username' => __('Usuario'), 'locale' => __('Idioma'),
             'must_change_password' => __('Clave temporal pendiente'),
+            'help_module_id' => __('Módulo'), 'financiero_module_id' => __('Módulo de financiero'), 'published' => __('Publicado'),
+            'link' => __('Enlace'), 'image' => __('Imagen'), 'importance' => __('Importancia'), 'starts_on' => __('Publicación'), 'ends_on' => __('Fin'),
             'role' => __('Rol'), 'permissions' => __('Permisos'),
             'confirmed_email' => __('Código enviado a'), 'declaration' => __('Declaración'), 'withdrawal_reason' => __('Motivo'),
         ];
@@ -157,6 +163,14 @@ class AuditLogController extends Controller
 
         if (in_array($field, self::BOOLEAN_FIELDS, true)) {
             return $value ? __('Sí') : __('No');
+        }
+
+        if ($field === 'importance') {
+            return ['normal' => __('Normal'), 'important' => __('Importante'), 'urgent' => __('Urgente')][$value] ?? $value;
+        }
+
+        if (in_array($field, ['starts_on', 'ends_on'], true)) {
+            return Carbon::parse($value)->format('d/m/Y');
         }
 
         if (isset($lookups[$field])) {

@@ -41,6 +41,9 @@ class AdminActivity
         'product_module' => 'Componentes',
         'interest_link' => 'Enlaces de interés',
         'support_phone' => 'Teléfonos de contacto',
+        'help_module' => 'Módulos de ayuda',
+        'help_article' => 'Artículos de ayuda',
+        'publication' => 'Publicaciones',
         'privacy_policy_version' => 'Política de datos',
         // Only deletions: messages come from visitors.
         'contact_message' => 'Mensajes de contacto',

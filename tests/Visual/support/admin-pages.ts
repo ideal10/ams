@@ -78,6 +78,29 @@ export const adminParityPages: AdminParityPage[] = [
         name: "support-phones-edit",
         path: "/admin/support-phones/1/edit",
     },
+    { area: "admin", name: "help-modules-index", path: "/admin/help-modules" },
+    {
+        area: "admin",
+        name: "help-modules-create",
+        path: "/admin/help-modules/create",
+    },
+    { area: "admin", name: "help-modules-show", path: "/admin/help-modules/1" },
+    {
+        area: "admin",
+        name: "help-articles-edit",
+        path: "/admin/help-articles/primeros-pasos-de-contabilidad/edit",
+    },
+    { area: "admin", name: "publications-index", path: "/admin/publications" },
+    {
+        area: "admin",
+        name: "publications-create",
+        path: "/admin/publications/create",
+    },
+    {
+        area: "admin",
+        name: "publications-edit",
+        path: "/admin/publications/1/edit",
+    },
     {
         area: "admin",
         name: "entity-directory",

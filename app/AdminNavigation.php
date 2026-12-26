@@ -9,9 +9,11 @@ use App\Models\EntityLevel;
 use App\Models\Tenant;
 use App\Site\Models\Client;
 use App\Site\Models\ContactMessage;
+use App\Site\Models\HelpArticle;
 use App\Site\Models\InterestLink;
 use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
+use App\Site\Models\Publication;
 use App\Site\Models\Service;
 use App\Site\Models\SupportPhone;
 use Closure;
@@ -81,6 +83,15 @@ class AdminNavigation
                 'items' => [
                     ['label' => __('Mensajes de contacto'), 'icon' => 'envelope', 'index' => 'admin.contact-messages.index', 'pattern' => 'admin.contact-messages.*', 'model' => ContactMessage::class, 'recent' => false, 'permission' => 'contact-messages', 'actions' => ['view', 'update', 'delete', 'notify'], 'badge' => fn (): int => ContactMessage::unread()->count()],
                     ['label' => __('Política de datos'), 'icon' => 'document-text', 'index' => 'admin.privacy-policy.index', 'pattern' => 'admin.privacy-policy.*', 'model' => PrivacyPolicyVersion::class, 'recent' => false, 'permission' => 'privacy-policy', 'actions' => ['view', 'update', 'publish']],
+                ],
+            ],
+            [
+                // Written here for every Financiero, which reads it through the bridge (routes/office/financiero.php).
+                'label' => __('Financiero'),
+                'items' => [
+                    // The list of help modules; each opens its articles.
+                    ['label' => __('Ayuda'), 'icon' => 'question-mark-circle', 'index' => 'admin.help-modules.index', 'edit' => 'admin.help-articles.edit', 'pattern' => ['admin.help-modules.*', 'admin.help-articles.*'], 'model' => HelpArticle::class, 'permission' => 'help'],
+                    ['label' => __('Publicaciones'), 'icon' => 'megaphone', 'index' => 'admin.publications.index', 'pattern' => 'admin.publications.*', 'model' => Publication::class, 'permission' => 'publications'],
                 ],
             ],
             [

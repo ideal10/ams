@@ -10,9 +10,12 @@ use App\Http\Controllers\EntityController;
 use App\Http\Controllers\EntityDirectoryController;
 use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
+use App\Http\Controllers\HelpArticleController;
+use App\Http\Controllers\HelpModuleController;
 use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\ProductModuleController;
+use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceController;
@@ -69,6 +72,21 @@ Route::prefix('admin')->group(function () use ($guard) {
             Route::patch('support-phones/{support_phone}/toggle', [SupportPhoneController::class, 'toggle'])->name('support-phones.toggle');
         });
         $guard(Route::resource('support-phones', SupportPhoneController::class)->except('show'), 'support-phones');
+
+        // Financiero: the help its users read (modules, each with its articles)
+        // and the general publications of its home page, served by the bridge.
+        Route::post('help-modules/reorder', [HelpModuleController::class, 'reorder'])->name('help-modules.reorder')->middleware('permission:help.update,admin');
+        $guard(Route::resource('help-modules', HelpModuleController::class)->except('show'), 'help');
+        Route::get('help-modules/{help_module}', [HelpArticleController::class, 'index'])->name('help-modules.show')->middleware('permission:help.view,admin');
+        Route::post('help-articles/images', [HelpArticleController::class, 'uploadImage'])->name('help-articles.images.store')->middleware('permission:help.create|help.update,admin');
+        Route::middleware('permission:help.update,admin')->group(function () {
+            Route::post('help-articles/reorder', [HelpArticleController::class, 'reorder'])->name('help-articles.reorder');
+            Route::patch('help-articles/{help_article}/toggle', [HelpArticleController::class, 'toggle'])->name('help-articles.toggle');
+        });
+        $guard(Route::resource('help-articles', HelpArticleController::class)->except(['index', 'show']), 'help');
+
+        Route::post('publications/images', [PublicationController::class, 'uploadImage'])->name('publications.images.store')->middleware('permission:publications.create|publications.update,admin');
+        $guard(Route::resource('publications', PublicationController::class)->except('show'), 'publications');
 
         // Contact: messages from the Site's form (Spanish URLs, as on ideal-10.com).
         Route::get('mensajes-contacto', [ContactMessageController::class, 'index'])->name('contact-messages.index')->middleware('permission:contact-messages.view,admin');

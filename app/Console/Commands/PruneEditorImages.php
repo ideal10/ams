@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Site\Models\HelpArticle;
 use App\Site\Models\ProductModule;
+use App\Site\Models\Publication;
 use Illuminate\Console\Command;
 
 /**
@@ -13,7 +15,7 @@ use Illuminate\Console\Command;
 class PruneEditorImages extends Command
 {
     /** The models with editor images (App\Site\Models\Concerns\HasEditorImages). */
-    private const MODELS = [ProductModule::class];
+    private const MODELS = [ProductModule::class, HelpArticle::class, Publication::class];
 
     protected $signature = 'site:prune-editor-images {--hours=24 : Only images older than this}';
 
