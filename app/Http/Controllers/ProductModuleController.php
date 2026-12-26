@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ReordersRecords;
+use App\Http\Controllers\Concerns\UploadsEditorImages;
 use App\Http\Requests\StoreProductModuleRequest;
 use App\Http\Requests\UpdateProductModuleRequest;
 use App\Site\Models\ProductModule;
@@ -19,7 +20,7 @@ use Inertia\Response;
  */
 class ProductModuleController extends Controller
 {
-    use ReordersRecords;
+    use ReordersRecords, UploadsEditorImages;
 
     public function index(): Response
     {
@@ -74,46 +75,10 @@ class ProductModuleController extends Controller
         return to_route('admin.product-modules.index');
     }
 
-    /**
-     * "Insertar imagen" in the content editor: stores the image on the
-     * public disk and returns the Markdown to insert. Not SVG: an SVG can
-     * carry scripts.
-     */
+    /** "Insertar imagen" in the content editor. */
     public function uploadImage(Request $request): JsonResponse
     {
-        $request->validate(
-            ['image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048']],
-            [
-                'image.mimes' => __('La imagen debe ser JPG, PNG o WEBP.'),
-                'image.max' => __('La imagen no puede pesar más de 2 MB.'),
-            ],
-        );
-
-        $file = $request->file('image');
-        // A relative URL, so the content works on every host the Site is served on.
-        $url = '/storage/'.$file->store(ProductModule::IMAGE_DIRECTORY, 'public');
-
-        // Each upload also tidies up images uploaded earlier but never saved
-        // into a product module (the scheduled prune does it daily too).
-        ProductModule::pruneUnusedImages();
-
-        return response()->json([
-            'url' => $url,
-            'markdown' => '!['.$this->imageAltText($file->getClientOriginalName()).']('.$url.')',
-        ]);
-    }
-
-    /**
-     * Alt text for an inserted image, from its file name:
-     * "tabla_presupuesto-2024.png" → "tabla presupuesto 2024".
-     */
-    private function imageAltText(string $fileName): string
-    {
-        $name = pathinfo($fileName, PATHINFO_FILENAME);
-        $name = preg_replace('/[\[\]()]+/', '', $name);
-        $name = trim((string) preg_replace('/[\s_-]+/u', ' ', (string) $name));
-
-        return $name !== '' ? $name : __('Descripción de la imagen');
+        return $this->storeEditorImage($request, ProductModule::class);
     }
 
     /**

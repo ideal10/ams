@@ -231,7 +231,7 @@ class ProductModuleControllerTest extends TestCase
         $used = $this->storedImage('usada.png', 48);
         ProductModule::create($this->payload(['content' => "![](/storage/{$used})"]));
 
-        $this->artisan('site:prune-product-module-images')
+        $this->artisan('site:prune-editor-images')
             ->expectsOutputToContain('Unused images deleted: 1')
             ->assertSuccessful();
 
@@ -242,7 +242,7 @@ class ProductModuleControllerTest extends TestCase
     public function test_prune_command_runs_daily_on_one_server(): void
     {
         $event = collect(app(Schedule::class)->events())
-            ->first(fn (Event $event): bool => str_contains((string) $event->command, 'site:prune-product-module-images'));
+            ->first(fn (Event $event): bool => str_contains((string) $event->command, 'site:prune-editor-images'));
 
         $this->assertNotNull($event);
         $this->assertSame('0 0 * * *', $event->expression);
