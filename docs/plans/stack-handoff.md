@@ -16,9 +16,9 @@ parent, local == origin (restacked and synced 2026-12-26):
 | 3 | feature/tenant-settings | cafff27e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
 | 4 | feature/admin-command-runner | b066976d | (none; see env vars below) |
 | 5 | feature/pdf-document-restyle | b285cbe4 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | 43c3cf56 | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | c8392d72 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | d608a644 | [parties-handoff.md](parties-handoff.md) |
+| 6 | feature/ideal10-site-merge | 598deca0 | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | 405e7525 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | a2cceb1b | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
 | 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
@@ -249,7 +249,9 @@ one server; each now has its own port, 13799 plus its number). Run one suite at 
 time in the container: two at once would share those ports.
 
 `PrivacyPolicyVersionTest::test_draft_edits_keep_their_whole_text_in_the_audit_log`
-failed on ica-tax on two earlier runs and passed on the last one; cause unknown.
+failed now and then on ica-tax and parties. `AuditsChanges` kept a model's columns for
+the whole process, and a central model first read inside a tenant got none, so its
+later changes were not logged. Fixed on site-merge.
 `feature/document-management` passes inside its Deploy run; its separate "Tests" run
 is always cancelled, because Deploy calls the same workflow in the same
 concurrency group.
