@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Audit;
 
+use App\Models\AdminUser;
 use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
@@ -107,6 +108,15 @@ class AuditTrailTest extends TenantTestCase
 
             $this->assertSame([], array_values(array_intersect($model->auditedAttributes(), AuditCoverageTest::FORBIDDEN)), $class);
         }
+    }
+
+    public function test_reading_a_central_model_inside_a_tenant_does_not_stop_its_audit(): void
+    {
+        // The tenant database does not have the table, so it lists no columns.
+        (new AdminUser)->auditedAttributes();
+        tenancy()->end();
+
+        $this->assertContains('name', (new AdminUser)->auditedAttributes());
     }
 
     public function test_central_models_are_audited_in_the_central_database_without_secrets(): void

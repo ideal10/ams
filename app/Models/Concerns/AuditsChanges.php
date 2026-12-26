@@ -66,8 +66,20 @@ trait AuditsChanges
      */
     public function auditedAttributes(): array
     {
-        return self::$auditedAttributesCache[static::class] ??= array_values(array_diff(
-            $this->getConnection()->getSchemaBuilder()->getColumnListing($this->getTable()),
+        if (isset(self::$auditedAttributesCache[static::class])) {
+            return self::$auditedAttributesCache[static::class];
+        }
+
+        $columns = $this->getConnection()->getSchemaBuilder()->getColumnListing($this->getTable());
+
+        // The current database does not have the table (a central model read
+        // inside a tenant). Keeping that would stop its audit in this process.
+        if ($columns === []) {
+            return [];
+        }
+
+        return self::$auditedAttributesCache[static::class] = array_values(array_diff(
+            $columns,
             [
                 $this->getKeyName(),
                 $this->getCreatedAtColumn(),
