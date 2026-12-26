@@ -1,8 +1,8 @@
 # Stack handoff for the next session (updated 2026-12-26)
 
 Read this first. It indexes the per-branch handoffs instead of repeating them.
-It lives on `feature/ica-tax`, the top of the AMS stack this team owns
-(`feature/document-management`, Omar's, sits on it).
+It lives on `feature/ica-tax`. `feature/document-management` (written by Omar) is
+the tip of the stack and is restacked with every other branch.
 
 ## 1. The stacks
 
@@ -26,6 +26,17 @@ AMS `main` pins Financiero `main` (`b8d88dd53`). The stack pins the Financiero
 companion `feature/ica-tax` (`47a3cd01b`) through one pin commit at the tip of
 `feature/treasury-transaction-interim-log`; the branches above it are rebased on
 top with `git rebase --update-refs` and carry no pin commits of their own.
+
+**Restack set** (user's decision, 2026-12-26: `feature/document-management` is part
+of it). Every restack covers all ten branches, from the tip down:
+
+1. `git fetch origin`; if a remote branch has commits we don't have, stop and ask.
+2. The feature branches are checked out in worktrees, where `--update-refs` cannot
+   move them. Restack the local `restack/<branch>` copies instead: point each one
+   at its feature branch, then rebase `restack/document-management` with
+   `--update-refs` in a temporary worktree.
+3. Back up, check and push as in section 8, bottom-up. Pushing
+   `feature/document-management` deploys AMS staging, and Omar must reset to it.
 
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
 (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
@@ -194,8 +205,18 @@ push.
 (without the passthru the workers run out of memory). Nothing of the dedupe
 work has been tried in a browser.
 
-AMS: start with the full suite on `feature/ica-tax`, which contains every lower
-branch:
+AMS on GitHub (2026-12-26): branches 1 to 5 pass. Branches 6 to 8 (site-merge,
+oauth-sso, parties) stop at "Build frontend assets" because the Site routes are not
+generated; the fix (`eebcb75d`, `6f5608b5`, `1bdacb66`) is only on
+`feature/ica-tax` and belongs on site-merge. `feature/ica-tax` fails one test of
+2325, `PrivacyPolicyVersionTest::test_draft_edits_keep_their_whole_text_in_the_audit_log`
+(it passed there on `fa61973b` and passes on document-management; cause unknown).
+`feature/document-management` passes inside its Deploy run; its separate "Tests" run
+is always cancelled, because Deploy calls the same workflow in the same
+concurrency group.
+
+AMS: start with the full suite on `feature/document-management`, which contains
+every lower branch (or on `feature/ica-tax`, the highest one with a worktree):
 
 ```
 docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan migrate:fresh --seed'
