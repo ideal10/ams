@@ -159,6 +159,9 @@ New backups are still made before rewriting a pushed branch (section 8).
 
 ## 4. Staging
 
+- Deploys of both repositories sometimes fail with `curl: (28) Failed to connect to
+  vps.ideal-10.com port 443 after ~135000 ms`. The name resolves, so it is not DNS:
+  the packets of that runner get no answer. Check the VPS firewall and ban lists.
 - AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) =
   `feature/document-management` since 2026-12-23.
 - Financiero: staging deploys `main` (Deploy Staging green on `4740fda31` before the last rewrite). It
@@ -206,9 +209,11 @@ push.
 work has been tried in a browser.
 
 AMS on GitHub (2026-12-26): branches 1 to 5 pass. Branches 6 to 8 (site-merge,
-oauth-sso, parties) stop at "Build frontend assets" because the Site routes are not
-generated; the fix (`eebcb75d`, `6f5608b5`, `1bdacb66`) is only on
-`feature/ica-tax` and belongs on site-merge. `feature/ica-tax` fails one test of
+oauth-sso, parties) stopped at "Build frontend assets" because the Site routes were
+not generated; the fix now sits at the tip of site-merge ("ci: build the Site routes
+on the domain the tests use"). Their PHPUnit step had never run on GitHub, so expect
+failures that Omar's test fixes on `feature/ica-tax` repair (Inertia's welcome page
+path, tenant database rebuild, SSR and memory). `feature/ica-tax` fails one test of
 2325, `PrivacyPolicyVersionTest::test_draft_edits_keep_their_whole_text_in_the_audit_log`
 (it passed there on `fa61973b` and passes on document-management; cause unknown).
 `feature/document-management` passes inside its Deploy run; its separate "Tests" run
