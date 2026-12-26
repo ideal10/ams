@@ -33,6 +33,9 @@ use Spatie\Permission\PermissionRegistrar;
  * Users bring their optional email, temporary-password flag and role; roles
  * move to the `admin` guard with their permissions. The data policy versions
  * and the contact messages are legal records and keep their ids.
+ *
+ * Financiero's help and general publications come along; the tokens it read
+ * them with do not, since it reads them through the AMS bridge now.
  */
 class ImportLegacySite extends Command
 {
@@ -61,7 +64,13 @@ class ImportLegacySite extends Command
         'componentes' => 'product_modules',
         'interest_links' => 'interest_links',
         'support_phones' => 'support_phones',
+        'help_modules' => 'help_modules',
+        'help_articles' => 'help_articles',
+        'publications' => 'publications',
     ];
+
+    /** Tables ideal-10.com gained late: a database from before them still imports. */
+    private const LATE_TABLES = ['help_modules', 'help_articles', 'publications'];
 
     /**
      * Legal records copied with their ids (legacy => central): the data policy
@@ -85,8 +94,13 @@ class ImportLegacySite extends Command
     /** Permission sections renamed in AMS: legacy => central. */
     private const RENAMED_SECTIONS = ['componentes' => 'product-modules'];
 
-    /** Uploaded folder renamed on import: legacy => central. */
-    private const MOVED_FOLDERS = ['componentes' => 'product-modules'];
+    /** Uploaded folder renamed on import: legacy => central, the deeper ones first. */
+    private const MOVED_FOLDERS = [
+        'componentes' => 'product-modules',
+        'ayuda' => 'help-articles',
+        'publicaciones/portadas' => 'publications/covers',
+        'publicaciones' => 'publications',
+    ];
 
     /** Financiero deployments are served from subdomains of this domain. */
     private const FINANCIERO_DOMAIN = 'ideal-10.com';
@@ -134,6 +148,12 @@ class ImportLegacySite extends Command
 
         try {
             foreach (self::TABLES as $source => $target) {
+                if (in_array($source, self::LATE_TABLES, true) && ! $legacy->getSchemaBuilder()->hasTable($source)) {
+                    $report[] = [$source, $target, 'absent', 0];
+
+                    continue;
+                }
+
                 $rows = $legacy->table($source)->orderBy('id')->get()->map(fn ($row) => $this->mapRow($source, (array) $row));
 
                 foreach ($rows->chunk(200) as $chunk) {
@@ -174,6 +194,10 @@ class ImportLegacySite extends Command
 
         if ($unknownPermissions !== []) {
             $this->warn('Legacy permissions with no Admin section, not granted: '.implode(', ', $unknownPermissions));
+        }
+
+        if ($legacy->getSchemaBuilder()->hasTable('api_tokens') && ($tokens = $legacy->table('api_tokens')->count()) > 0) {
+            $this->warn("Financiero tokens not imported: {$tokens}. Each Financiero reads the help and the publications with its bridge token.");
         }
 
         foreach ($skipped as $reason) {
@@ -625,8 +649,12 @@ class ImportLegacySite extends Command
      */
     private function mapRow(string $source, array $row): array
     {
-        if ($source === 'componentes') {
+        if (in_array($source, ['componentes', 'help_articles', 'publications'], true)) {
             $row['content'] = $this->rewriteContentPaths($row['content'] ?? null);
+        }
+
+        if ($source === 'publications' && filled($row['image'] ?? null)) {
+            $row['image'] = $this->movedPath($row['image']);
         }
 
         return $row;
@@ -635,7 +663,27 @@ class ImportLegacySite extends Command
     /** Editor-uploaded images moved with their folder: /storage/componentes/ → /storage/product-modules/. */
     private function rewriteContentPaths(?string $content): ?string
     {
-        return $content === null ? null : str_replace('/storage/componentes/', '/storage/product-modules/', $content);
+        if ($content === null) {
+            return null;
+        }
+
+        foreach (self::MOVED_FOLDERS as $from => $to) {
+            $content = str_replace("/storage/{$from}/", "/storage/{$to}/", $content);
+        }
+
+        return $content;
+    }
+
+    /** Where a file of the public disk ends up. */
+    private function movedPath(string $path): string
+    {
+        foreach (self::MOVED_FOLDERS as $from => $to) {
+            if (str_starts_with($path, $from.'/')) {
+                return $to.substr($path, strlen($from));
+            }
+        }
+
+        return $path;
     }
 
     private function copyFiles(string $sourceStorage, bool $dryRun): int
@@ -644,13 +692,7 @@ class ImportLegacySite extends Command
         $copied = 0;
 
         foreach (File::allFiles($sourceStorage) as $file) {
-            $relative = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
-
-            foreach (self::MOVED_FOLDERS as $from => $to) {
-                if (str_starts_with($relative, $from.'/')) {
-                    $relative = $to.substr($relative, strlen($from));
-                }
-            }
+            $relative = $this->movedPath(str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname()));
 
             if (! $dryRun) {
                 $disk->putFileAs(dirname($relative) === '.' ? '' : dirname($relative), new \Illuminate\Http\File($file->getRealPath()), basename($relative));

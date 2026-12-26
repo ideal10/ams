@@ -7,8 +7,10 @@ use App\Enums\EntityLinkKind;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Site\Models\ContactMessage;
+use App\Site\Models\HelpArticle;
 use App\Site\Models\PrivacyPolicyVersion;
 use App\Site\Models\ProductModule;
+use App\Site\Models\Publication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -233,6 +235,31 @@ class ImportLegacySiteTest extends TestCase
         $this->assertSame(0, DB::table('model_has_roles')->count());
     }
 
+    public function test_imports_the_help_and_the_publications_with_their_images_but_not_the_tokens(): void
+    {
+        $this->addFinancieroTables($this->workDir.'/legacy.sqlite');
+        foreach (['ayuda/paso.png', 'publicaciones/paso.png', 'publicaciones/portadas/cierre.jpg'] as $file) {
+            File::ensureDirectoryExists(dirname($this->workDir.'/storage/'.$file));
+            File::put($this->workDir.'/storage/'.$file, 'png');
+        }
+
+        $this->artisan('site:import-legacy', ['--source-db' => $this->workDir.'/legacy.sqlite', '--source-storage' => $this->workDir.'/storage'])
+            ->expectsOutputToContain('Financiero tokens not imported: 1.')
+            ->assertSuccessful();
+
+        $article = HelpArticle::query()->sole();
+        $this->assertSame([12, 4, 'crear-un-comprobante', true], [$article->id, $article->help_module_id, $article->slug, $article->published]);
+        $this->assertSame('![paso](/storage/help-articles/paso.png)', $article->content);
+        $this->assertSame(1, $article->module->financiero_module_id);
+
+        $publication = Publication::query()->sole();
+        $this->assertSame('publications/covers/cierre.jpg', $publication->image);
+        $this->assertSame('![paso](/storage/publications/paso.png)', $publication->content);
+        $this->assertSame(['2026-12-15', null, 'urgent'], [$publication->starts_on->toDateString(), $publication->ends_on, $publication->importance]);
+
+        Storage::disk('public')->assertExists(['help-articles/paso.png', 'publications/paso.png', 'publications/covers/cierre.jpg']);
+    }
+
     public function test_refuses_to_import_over_existing_records(): void
     {
         PrivacyPolicyVersion::factory()->create();
@@ -334,5 +361,19 @@ class ImportLegacySiteTest extends TestCase
 
         $pdo->exec('create table contact_messages (id integer primary key, nombre text, apellido text, entidad text, telefono text, email text, message text, privacy_policy_version_id integer, privacy_accepted_at text, ip_address text, user_agent text, read_at text, created_at text, updated_at text)');
         $pdo->exec("insert into contact_messages values (9, 'Ana', 'Gómez', 'Alcaldía de Cubarral', '3001234567', 'ana@example.com', 'Hola', 5, '2026-12-01 11:00:00', '10.0.0.3', 'Mozilla', null, '2026-12-01 11:00:00', '2026-12-01 11:00:00')");
+    }
+
+    /** What ideal-10.com added at 58968e1: Financiero's help, publications and API tokens. */
+    private function addFinancieroTables(string $path): void
+    {
+        $pdo = new PDO('sqlite:'.$path);
+        $pdo->exec('create table help_modules (id integer primary key, name text, financiero_module_id integer, "order" integer, created_at text, updated_at text)');
+        $pdo->exec('create table help_articles (id integer primary key, help_module_id integer, title text, slug text, content text, published integer, "order" integer, created_at text, updated_at text)');
+        $pdo->exec('create table publications (id integer primary key, title text, content text, image text, original_name text, link text, starts_on text, ends_on text, importance text, created_at text, updated_at text)');
+        $pdo->exec('create table api_tokens (id integer primary key, name text, token_hash text, created_at text, updated_at text)');
+        $pdo->exec("insert into help_modules values (4, 'Contabilidad', 1, 1, null, null)");
+        $pdo->exec("insert into help_articles values (12, 4, 'Crear un comprobante', 'crear-un-comprobante', '![paso](/storage/ayuda/paso.png)', 1, 1, null, null)");
+        $pdo->exec("insert into publications values (2, 'Cierre', '![paso](/storage/publicaciones/paso.png)', 'publicaciones/portadas/cierre.jpg', 'cierre.jpg', null, '2026-12-15 00:00:00', null, 'urgent', null, null)");
+        $pdo->exec("insert into api_tokens values (1, 'Financiero', 'hash', null, null)");
     }
 }
