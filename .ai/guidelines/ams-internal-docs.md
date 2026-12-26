@@ -44,6 +44,18 @@ pattern becomes authoritative.
   Conventional Commits messages (`type(scope): summary`).
 - Do not add a `Co-Authored-By` trailer to commit messages.
 
+## Reuse Before Writing
+
+- Before writing new code, search for code that already does the same job and
+  reuse or extend it.
+- Two code paths that do the same thing must share one abstraction. Copies
+  drift apart: one gets a fix or a rule change and the other keeps the old
+  behavior.
+- KISS: write the simplest thing that works; add no abstraction for a need
+  that does not exist yet.
+- DRY: keep one source of truth for each rule, format, or lookup.
+- Single responsibility: each class or function has one reason to change.
+
 ## Release Tagging
 
 - Release tags use CalVer only: `YYYY.M.N` (for example `2026.12.6`), where `N`
