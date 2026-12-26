@@ -9,14 +9,14 @@ use Throwable;
 /**
  * Renders the Site pages with the real SSR bundle (bootstrap/ssr/ssr.js, from
  * `npm run build`), so tests see the HTML that search engines and link
- * previews get. One node server is started per test run, on its own port,
- * and stopped when PHP exits. Tests are skipped when the bundle is missing.
+ * previews get. Each parallel test process starts its own node server, on its
+ * own port, and stops it when PHP exits. Tests are skipped when the bundle is missing.
  */
 trait RendersWithSsr
 {
     private static ?Process $ssrServer = null;
 
-    private const SSR_PORT = 13799;
+    private const int SSR_BASE_PORT = 13799;
 
     protected function setUpRendersWithSsr(): void
     {
@@ -27,7 +27,7 @@ trait RendersWithSsr
         }
 
         if (! static::$ssrServer?->isRunning()) {
-            static::$ssrServer = new Process(['node', $bundle], base_path(), ['INERTIA_SSR_PORT' => self::SSR_PORT]);
+            static::$ssrServer = new Process(['node', $bundle], base_path(), ['INERTIA_SSR_PORT' => $this->ssrPort()]);
             static::$ssrServer->start();
             register_shutdown_function(fn () => static::$ssrServer?->stop(1));
 
@@ -39,7 +39,7 @@ trait RendersWithSsr
 
         config([
             'inertia.ssr.enabled' => true,
-            'inertia.ssr.url' => 'http://127.0.0.1:'.self::SSR_PORT,
+            'inertia.ssr.url' => 'http://127.0.0.1:'.$this->ssrPort(),
             'inertia.ssr.throw_on_error' => true,
         ]);
     }
@@ -63,10 +63,15 @@ trait RendersWithSsr
         return rtrim(url('/'), '/').'/'.ltrim($path, '/');
     }
 
+    private function ssrPort(): int
+    {
+        return self::SSR_BASE_PORT + (int) ($_SERVER['TEST_TOKEN'] ?? 0);
+    }
+
     private function ssrIsUp(): bool
     {
         try {
-            return Http::timeout(1)->get('http://127.0.0.1:'.self::SSR_PORT.'/health')->successful();
+            return Http::timeout(1)->get('http://127.0.0.1:'.$this->ssrPort().'/health')->successful();
         } catch (Throwable) {
             return false;
         }
