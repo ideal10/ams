@@ -30,7 +30,9 @@ top with `git rebase --update-refs` and carry no pin commits of their own.
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
 (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
 
-Financiero (`ideal10/financiero`), companion stack directly on `main` `b8d88dd53`:
+Financiero (`ideal10/financiero`), companion stack directly on `main` `b8d88dd53`
+(`origin/main` has since moved to `3d7f97009`, one commit by richardlo1305; the
+companions and the AMS pins are not rebased on it yet):
 
 | Branch | Tip |
 |---|---|
@@ -107,9 +109,10 @@ the per-branch handoffs.
 - Worktrees: AMS `/home/jhdg/ideal10/ams/.claude/worktrees/<branch-name>`
   (`ica-tax` is detached at the branch tip; the main checkout is on
   `feature/ica-tax`). Financiero `/home/jhdg/ideal10/financiero-worktrees/{main,
-  interim-log,oauth-sso,parties,ica-tax}`; `companions`, `dedupe-*`, `squash`,
-  `stack` are leftovers of the 2026-12-26 work and can be removed (ask first).
-  AMS `.claude/worktrees/restack` and the local `restack/*` branches likewise.
+  interim-log,oauth-sso,parties,ica-tax}`. The leftovers of the 2026-12-26 work
+  (`companions`, `dedupe-*`, `squash`, `stack`, AMS `restack`) were removed that
+  day; their local branches (`restack/*` in AMS; `dedupe/*`, `squashed/*`,
+  `rebuild/*`, `rebase/*`, `main-*` in Financiero) still exist.
 - Leftover noise kept on purpose: untracked `.main-tests-check/` in the AMS
   interim-log worktree. `property-data-health` is unrelated.
 - **Docker**: before 2026-12-26 the running kernel had no modules installed, so
@@ -121,21 +124,27 @@ the per-branch handoffs.
   `<tenant>.ams.localtest.me` and `<tenant>.financiero.localtest.me`, run
   `docker/dev/bin/dev bridge check <tenant>`, then test both stacks.
 
-## 3. Backups (never delete)
+## 3. Backups and remote cleanup
 
-AMS `origin/backup/<branch>-<suffix>`, newest first: `pre-omar-squash-repin-2026-12-26`, `pre-guideline-restack-2026-12-26`,
-`pre-squash-repin-2026-12-26`, `pre-master-repin-2026-12-23`,
-`pre-dev-wizard-2026-12-22b`, `pre-dev-network-2026-12-22`,
-`pre-dev-app-path-2026-12-22`, `pre-main-repin-2026-12-22`,
-`pre-companion-repin-2026-12-22`, `pre-operator-tools-2026-12-22`,
-`pre-main-rebase-2026-12-21`, `pre-restack-2026-12-21`, older `pre-restack-2026121*`.
+On 2026-12-26, at the user's request, every `backup/*` branch was deleted in both
+repositories, on the remotes and locally. Mentions of `backup/*` branches in the
+other handoffs are history: those branches no longer exist.
 
-Financiero `origin/backup/<branch>-<suffix>`: `pre-omar-squash-2026-12-26`
-(main and companions before squashing Omar's three test fixes), `pre-squash-2026-12-26` (main and
-every companion, the state before the history rewrite), `pre-squash-float-2026-12-23`,
-`pre-master-rebase-2026-12-23b`, `pre-squash-rebuild-2026-12-22`,
-`pre-squash-drop-2026-12-22`, `pre-operator-tools-2026-12-22`, older
-`pre-restack*`, `pre-rebase*`, `pre-ica-squash-2026-12-21`.
+Also deleted on Financiero's remote: 31 branches already merged into `master`, and
+`feature/parametros-planeacion` (its nine commits are in `main` inside the squash
+`ff6f02dc0`). Kept: `feature/egresos` (PR #45) and `feature/gestion-caja-menor`
+(PR #44), both open, and AMS `archive/ica-tax-original`.
+
+Names and full SHAs of everything deleted are in
+`.claude/reports/deleted-remote-branches-2026-12-26.tsv` of the main checkout
+(untracked). A branch can be pushed again only while a local clone still has its
+commits; git eventually prunes them.
+
+Six Financiero commits pinned by older AMS commits were only kept on the remote by
+those backups (11 more were already unreachable), so `git submodule update` on
+those old AMS commits can fail in a fresh clone. The branch tips are not affected.
+
+New backups are still made before rewriting a pushed branch (section 8).
 
 ## 4. Staging
 
