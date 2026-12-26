@@ -6,38 +6,38 @@ It lives on `feature/ica-tax`, the top of the AMS stack this team owns
 
 ## 1. The stacks
 
-AMS (`ideal10/ams`), all based on AMS `main` `6ac3c078`, each branch contains its
+AMS (`ideal10/ams`), all based on AMS `main` `1eaacdd7`, each branch contains its
 parent, local == origin (restacked and synced 2026-12-26):
 
 | # | Branch | Tip | Handoff |
 |---|---|---|---|
-| 1 | feature/treasury-transaction-interim-log | 3984a49f | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
-| 2 | feature/entity-portals | 6d0337ba | [entity-portals-handoff.md](entity-portals-handoff.md) |
-| 3 | feature/tenant-settings | 53aaaaad | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
-| 4 | feature/admin-command-runner | a703f429 | (none; see env vars below) |
-| 5 | feature/pdf-document-restyle | a9b68721 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | cfb6045d | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | 693999ef | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | 6e188bf1 | [parties-handoff.md](parties-handoff.md) |
+| 1 | feature/treasury-transaction-interim-log | 86706da2 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
+| 2 | feature/entity-portals | 49ad4383 | [entity-portals-handoff.md](entity-portals-handoff.md) |
+| 3 | feature/tenant-settings | 34bdcd7e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
+| 4 | feature/admin-command-runner | 4ac642f7 | (none; see env vars below) |
+| 5 | feature/pdf-document-restyle | 19af5529 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
+| 6 | feature/ideal10-site-merge | 203665cd | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | 20305e64 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | 1ae2beff | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
 | 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
-AMS `main` pins Financiero `main` (`116cc306a`). The stack pins the Financiero
-companion `feature/ica-tax` (`3d000a2c9`) through one pin commit at the tip of
+AMS `main` pins Financiero `main` (`b8d88dd53`). The stack pins the Financiero
+companion `feature/ica-tax` (`47a3cd01b`) through one pin commit at the tip of
 `feature/treasury-transaction-interim-log`; the branches above it are rebased on
 top with `git rebase --update-refs` and carry no pin commits of their own.
 
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
 (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
 
-Financiero (`ideal10/financiero`), companion stack directly on `main` `116cc306a`:
+Financiero (`ideal10/financiero`), companion stack directly on `main` `b8d88dd53`:
 
 | Branch | Tip |
 |---|---|
-| feature/treasury-transaction-interim-log (= feature/entity-portals) | 083333e6a |
-| feature/ideal10-oauth-sso | 522e8fa76 |
-| feature/parties | 0935e4fc7 |
-| feature/ica-tax | 3d000a2c9 |
+| feature/treasury-transaction-interim-log (= feature/entity-portals) | b81438b2b |
+| feature/ideal10-oauth-sso | bf685652f |
+| feature/parties | c41c4d780 |
+| feature/ica-tax | 47a3cd01b |
 
 There is no staging squash commit any more (dropped 2026-12-25 at the user's
 request: both stacks are to be tested locally instead). Code that companions
@@ -79,9 +79,18 @@ need and that belongs on `main` itself goes on `main` as standalone commits.
   https://claude.ai/artifact/KsdUy8b6J3Ts47YG7TwUQW; source data in
   `.claude/reports/` of the main checkout.
 
+- **Later on 2026-12-26** teammates added 19 commits on top of the rewritten
+  `main` (richardlo1305: Planeación reports and forms, daily cash closing, CDP
+  requests; Sebastian: Almacén PAA approvals; Omar: three database-test fixes
+  for the dedupe work, which our local run had skipped: double `persona` column
+  in the agenda fixtures, names-first expectations, a batch insert). At the
+  user's request Omar's three were squashed into one commit and `main` was
+  force-pushed again (tree identical); the companions and every AMS branch were
+  rebased and re-pinned.
+
 Teammates (Omar, richardlo1305, david, Sebastian) must reset their local
 Financiero `main` to `origin/main`; Omar also his AMS `feature/ica-tax` and
-`feature/document-management`.
+`feature/document-management` (his six 2026-12-24 MIPG commits on it were kept).
 
 ### 2026-12-22: operator tools and SSO sign-in
 
@@ -103,9 +112,10 @@ the per-branch handoffs.
   AMS `.claude/worktrees/restack` and the local `restack/*` branches likewise.
 - Leftover noise kept on purpose: untracked `.main-tests-check/` in the AMS
   interim-log worktree. `property-data-health` is unrelated.
-- **Docker is down until a reboot**: the running kernel (7.3.9-zen) has no
-  modules installed (only 7.3.10), so veth fails with "operation not
-  supported". After the reboot: start the stack with the dev wizard
+- **Docker**: before 2026-12-26 the running kernel had no modules installed, so
+  veth failed with "operation not supported" and no container could start. The
+  machine now runs `7.3.9-1-cachyos-eac` with its modules and Docker 29.10.2
+  answers, but no container has been started yet. Next: start the stack with the dev wizard
   (`docker/dev/bin/dev`, `just setup|tenant|bridge|sso|financiero`, see
   `docs/local-development.md`), open `ams.localtest.me`,
   `<tenant>.ams.localtest.me` and `<tenant>.financiero.localtest.me`, run
@@ -113,14 +123,15 @@ the per-branch handoffs.
 
 ## 3. Backups (never delete)
 
-AMS `origin/backup/<branch>-<suffix>`, newest first: `pre-guideline-restack-2026-12-26`,
+AMS `origin/backup/<branch>-<suffix>`, newest first: `pre-omar-squash-repin-2026-12-26`, `pre-guideline-restack-2026-12-26`,
 `pre-squash-repin-2026-12-26`, `pre-master-repin-2026-12-23`,
 `pre-dev-wizard-2026-12-22b`, `pre-dev-network-2026-12-22`,
 `pre-dev-app-path-2026-12-22`, `pre-main-repin-2026-12-22`,
 `pre-companion-repin-2026-12-22`, `pre-operator-tools-2026-12-22`,
 `pre-main-rebase-2026-12-21`, `pre-restack-2026-12-21`, older `pre-restack-2026121*`.
 
-Financiero `origin/backup/<branch>-<suffix>`: `pre-squash-2026-12-26` (main and
+Financiero `origin/backup/<branch>-<suffix>`: `pre-omar-squash-2026-12-26`
+(main and companions before squashing Omar's three test fixes), `pre-squash-2026-12-26` (main and
 every companion, the state before the history rewrite), `pre-squash-float-2026-12-23`,
 `pre-master-rebase-2026-12-23b`, `pre-squash-rebuild-2026-12-22`,
 `pre-squash-drop-2026-12-22`, `pre-operator-tools-2026-12-22`, older
@@ -130,7 +141,7 @@ every companion, the state before the history rewrite), `pre-squash-float-2026-1
 
 - AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) =
   `feature/document-management` since 2026-12-23.
-- Financiero: staging deploys `main` (Deploy Staging green on `116cc306a`). It
+- Financiero: staging deploys `main` (Deploy Staging green on `4740fda31` before the last rewrite). It
   now runs without the companion code; the companions are tested locally.
 
 ## 5. VPS and feature-flag enablement checklist
@@ -161,12 +172,15 @@ saves third parties there, or they get "No tiene permiso para esta acción."
 
 ## 6. Tests
 
-Financiero: full ParaTest suite passes on `main` (6353 tests) and on the
-companion `feature/ica-tax` (6464), but **every database test is skipped** while
-MariaDB is down (about 3300). Run them after the reboot; new database tests that
-have never run include the dedupe fixtures (55 `terceros` fixtures gained
-`persona`), the Terceros endpoints used by the module copies, CambioBanco with the in-memory
-directory, and the 5 tests ported in the `master` rebase.
+Financiero: full ParaTest suite passes on the
+companion `feature/ica-tax` (6628 tests, on `main` `b8d88dd53`), but **every database test is skipped** locally while
+no MariaDB was running (about 3400). GitHub's "Tests" workflow runs them, with a
+database, on every push to `main` and to the companions: the companion
+`feature/ica-tax` failed 20 of them at `3d000a2c9` (the agenda, filing, RP,
+treasurer and initial-investment tests that Omar's fixes repaired); every
+branch is green at the tips above. Run them
+locally too once the Docker stack is up, and check the GitHub run after every
+push.
 `php -d memory_limit=-1 vendor/bin/paratest -p 12 --no-progress --passthru-php="'-d' 'memory_limit=-1'"`
 (without the passthru the workers run out of memory). Nothing of the dedupe
 work has been tried in a browser.
