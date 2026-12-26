@@ -16,9 +16,9 @@ parent, local == origin (restacked and synced 2026-12-26):
 | 3 | feature/tenant-settings | cafff27e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
 | 4 | feature/admin-command-runner | b066976d | (none; see env vars below) |
 | 5 | feature/pdf-document-restyle | b285cbe4 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | 0b4375da | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | 6f6f53e1 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | 7cb00162 | [parties-handoff.md](parties-handoff.md) |
+| 6 | feature/ideal10-site-merge | 43c3cf56 | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | c8392d72 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | d608a644 | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
 | 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
@@ -235,14 +235,21 @@ work has been tried in a browser.
 The new `feature/entity-portals` passes its full suite locally (1333 tests) and its
 frontend builds.
 
-AMS on GitHub before the swap (2026-12-26): branches 1 to 5 passed. Branches 6 to 8 (site-merge,
-oauth-sso, parties) stopped at "Build frontend assets" because the Site routes were
-not generated; the fix now sits at the tip of site-merge ("ci: build the Site routes
-on the domain the tests use"). Their PHPUnit step had never run on GitHub, so expect
-failures that Omar's test fixes on `feature/ica-tax` repair (Inertia's welcome page
-path, tenant database rebuild, SSR and memory). `feature/ica-tax` fails one test of
-2325, `PrivacyPolicyVersionTest::test_draft_edits_keep_their_whole_text_in_the_audit_log`
-(it passed there on `fa61973b` and passes on document-management; cause unknown).
+AMS on GitHub after the swap (2026-12-26): branches 1 to 5, ica-tax and the staging
+deploy of document-management passed. Branches 6 to 8 got past the frontend build for
+the first time and failed 2, 3 and 7 tests. Omar's fixes for them, until then on
+`feature/ica-tax`, moved down to the lowest branch that needs them: the welcome page
+path, the memory of the fatal-error fixture and the queue fix to site-merge; the
+issuer test's SSR setting to oauth-sso; the tenant database rebuild to parties.
+
+Site-merge also fixes tests that failed now and then: `DashboardTest` (the clock),
+`MigrateDFUCommandTest` (table order), and, in parallel runs, `HealthCheckTest` (its
+`artisan down` took every process down) and the Site's SSR tests (all processes shared
+one server; each now has its own port, 13799 plus its number). Run one suite at a
+time in the container: two at once would share those ports.
+
+`PrivacyPolicyVersionTest::test_draft_edits_keep_their_whole_text_in_the_audit_log`
+failed on ica-tax on two earlier runs and passed on the last one; cause unknown.
 `feature/document-management` passes inside its Deploy run; its separate "Tests" run
 is always cancelled, because Deploy calls the same workflow in the same
 concurrency group.
