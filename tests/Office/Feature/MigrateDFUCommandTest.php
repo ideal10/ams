@@ -531,6 +531,9 @@ class MigrateDFUCommandTest extends TenantTestCase
             ];
         }
 
+        // The database does not always list the tables in the same order.
+        ksort($fingerprints);
+
         return $fingerprints;
     }
 

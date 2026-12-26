@@ -76,6 +76,8 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_shows_counts_recent_changes_and_health(): void
     {
+        // The user must not be newer than the service, or it comes first.
+        $this->freezeSecond();
         $service = Service::factory()->create(['name' => 'Contabilidad']);
 
         $this->actingAs(AdminUser::factory()->superAdmin()->create(['name' => 'Ana']), 'admin')
