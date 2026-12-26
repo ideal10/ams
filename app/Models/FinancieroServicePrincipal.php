@@ -15,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
  * as itself, server-to-server, for a given tenant — not a logged-in user.
  * Authenticates via Sanctum personal access tokens scoped with abilities
  * (e.g. `property-tax:read`, `property-tax:write`, `payroll:read`,
- * `embed-login:write`).
+ * `embed-login:write`, `content:read`).
  *
  * @property int $id
  * @property string $tenant_id

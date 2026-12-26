@@ -21,7 +21,7 @@ class EnsureFinancieroServiceTokenTest extends TenantTestCase
         $abilities = FinancieroServicePrincipal::where('tenant_id', $this->tenant->id)->firstOrFail()->tokens()->firstOrFail()->abilities;
 
         $this->assertEqualsCanonicalizing(
-            ['property-tax:read', 'property-tax:write', 'payroll:read', 'payroll:write', 'embed-login:write'],
+            ['property-tax:read', 'property-tax:write', 'payroll:read', 'payroll:write', 'embed-login:write', 'content:read'],
             $abilities,
         );
     }

@@ -23,6 +23,7 @@ class MintFinancieroServiceToken
         'payroll:read',
         'payroll:write',
         'embed-login:write',
+        'content:read',
     ];
 
     /** Hours the replaced tokens keep working. */

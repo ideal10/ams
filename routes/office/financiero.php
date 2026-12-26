@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\EnsureFinancieroPrincipalBelongsToTenant;
+use App\Office\Http\Controllers\Api\Financiero\Content\HelpController;
+use App\Office\Http\Controllers\Api\Financiero\Content\PublicationController;
 use App\Office\Http\Controllers\Api\Financiero\EmbedTokenController;
 use App\Office\Http\Controllers\Api\Financiero\HealthController;
 use App\Office\Http\Controllers\Api\Financiero\HumanResources\PayrollOperatorSettingController;
@@ -37,6 +39,15 @@ use Illuminate\Support\Facades\Route;
 Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrelationId::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
     Route::get('health', [HealthController::class, 'show'])->name('health.show');
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
+
+    // What Ideal 10 writes in the Admin for every Financiero (central content).
+    Route::prefix('content')->name('content.')->group(function () {
+        Route::get('help/modules', [HelpController::class, 'modules'])->name('help.modules');
+        Route::get('help/articles/{slug}', [HelpController::class, 'article'])->name('help.articles.show');
+        Route::get('help/search', [HelpController::class, 'search'])->name('help.search');
+        Route::get('publications', [PublicationController::class, 'index'])->name('publications.index');
+        Route::get('publications/{id}', [PublicationController::class, 'show'])->whereNumber('id')->name('publications.show');
+    });
 
     Route::prefix('property-tax')->name('property-tax.')->group(function () {
         Route::get('properties', [PropertySearchController::class, 'index'])->name('properties.index');
