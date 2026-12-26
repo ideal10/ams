@@ -1,66 +1,142 @@
-# Stack handoff for the next session (2026-12-21, updated 2026-12-22)
+# Stack handoff for the next session (updated 2026-12-26)
 
 Read this first. It indexes the per-branch handoffs instead of repeating them.
-The stack tip is `feature/ica-tax`; this file lives there.
+It lives on `feature/ica-tax`, the top of the AMS stack this team owns
+(`feature/document-management`, Omar's, sits on it).
 
 ## 1. The stacks
 
-AMS (`ideal10/ams`), all based on AMS `main` dcc16c1c, each branch contains its parent, local == origin (audited 2026-12-21):
+AMS (`ideal10/ams`), all based on AMS `main` `6ac3c078`, each branch contains its
+parent, local == origin (restacked and synced 2026-12-26):
 
 | # | Branch | Tip | Handoff |
 |---|---|---|---|
-| 1 | feature/treasury-transaction-interim-log | ed74a44a | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
-| 2 | feature/entity-portals | c2c306fb | [entity-portals-handoff.md](entity-portals-handoff.md) |
-| 3 | feature/tenant-settings | 345e8d2f | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
-| 4 | feature/admin-command-runner | d8214eb5 | (none; see env vars below) |
-| 5 | feature/pdf-document-restyle | 1fa10107 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | dd5b4925 | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | 7fe4724d | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | a3620f4c | [parties-handoff.md](parties-handoff.md) |
+| 1 | feature/treasury-transaction-interim-log | 3984a49f | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
+| 2 | feature/entity-portals | 6d0337ba | [entity-portals-handoff.md](entity-portals-handoff.md) |
+| 3 | feature/tenant-settings | 53aaaaad | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
+| 4 | feature/admin-command-runner | a703f429 | (none; see env vars below) |
+| 5 | feature/pdf-document-restyle | a9b68721 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
+| 6 | feature/ideal10-site-merge | cfb6045d | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | 693999ef | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | 6e188bf1 | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
+| 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
-Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
+AMS `main` pins Financiero `main` (`116cc306a`). The stack pins the Financiero
+companion `feature/ica-tax` (`3d000a2c9`) through one pin commit at the tip of
+`feature/treasury-transaction-interim-log`; the branches above it are rebased on
+top with `git rebase --update-refs` and carry no pin commits of their own.
 
-Financiero (`ideal10/financiero`), companion stack based on `df4ab5f05`:
+Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
+(outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
+
+Financiero (`ideal10/financiero`), companion stack directly on `main` `116cc306a`:
 
 | Branch | Tip |
 |---|---|
-| feature/treasury-transaction-interim-log (= feature/entity-portals) | de94da67f |
-| feature/ideal10-oauth-sso | 2d9181f3b |
-| feature/parties | 2ee6c2dad |
-| feature/ica-tax | b201d0d71 |
+| feature/treasury-transaction-interim-log (= feature/entity-portals) | 083333e6a |
+| feature/ideal10-oauth-sso | 522e8fa76 |
+| feature/parties | 0935e4fc7 |
+| feature/ica-tax | 3d000a2c9 |
 
-Each contains its parent and is based on `df4ab5f05`.
+There is no staging squash commit any more (dropped 2026-12-25 at the user's
+request: both stacks are to be tested locally instead). Code that companions
+need and that belongs on `main` itself goes on `main` as standalone commits.
+
+### 2026-12-23 to 2026-12-26: what changed
+
+- **Financiero `main` rebased onto `master`** (hotfix PRs up to #59), then the
+  squash was dropped. Two classes the companions used only existed in the squash,
+  so they moved to `main` as standalone commits: the user directory
+  (`App\Identity\Identity::users()`, guard test `UserTableGuardTest` plus
+  `tools/identity/user-table-inventory.php`) and `TerceroRecord`.
+- **Duplication removed on Financiero `main`** (rule "One job, one piece of code"
+  in its `CLAUDE.md`; the same rule is "Reuse Before Writing" in AMS's
+  `.ai/guidelines/ams-internal-docs.md`, `CLAUDE.md`, `AGENTS.md`):
+  - every third-party display name goes through `TerceroRecord::name()` /
+    `nameSql()` (53 sites). Rule and judgement calls:
+    `docs/es/tesoreria/terceros.md#nombre-de-un-tercero` there;
+  - the six module copies of Terceros (cont, ccp, acti, inve, trans, serv)
+    read and save through the Parametrización > Terceros endpoints with their own
+    `opcion`; `vue/terceros/model/terceros.php` is deleted; the stricter checks
+    and permissions (`r`/`w`/`u` on the module's search option, kept by the
+    user's decision) are in "Copias en otros módulos" of the same doc;
+  - `validateDocument` SQL injection fixed (`TerceroQuery::isDocumentTaken()`);
+  - `usuarios` queries: 72 files → 20 on the allowlist, `searchUser()` deleted,
+    CambioBanco on the directory. New-code guide rules 10 and 11 (en/es).
+- **Financiero `main` history rewritten once** (user's choices): commits squashed
+  by author + area + day (513 → 172 above `master`, 28 groups left split where
+  reordering conflicted), Omar's native document management dropped from
+  history with its 7 migrations kept in one commit (`87f83d05b`) so staging's
+  migrations table stays in step. Tip tree identical to the unsquashed one,
+  checked before pushing.
+- **Composer**: the `composer.lock` content hash (hand-edited on 17 Dec) is
+  refreshed; guzzle 8.8.1, pint 1.33.0, commonmark 2.11.5, phpdotenv 5.8.1 fix
+  their advisories. `tecnickcom/tcpdf` still has one (fixed only in 7.x).
+- Reports (local, untracked, private): commits by others since the user's last
+  `CLAUDE.md` commit https://claude.ai/artifact/HDHz97UMZAxDoYW8LKEunw;
+  before/after examples of the dedupe work
+  https://claude.ai/artifact/KsdUy8b6J3Ts47YG7TwUQW; source data in
+  `.claude/reports/` of the main checkout.
+
+Teammates (Omar, richardlo1305, david, Sebastian) must reset their local
+Financiero `main` to `origin/main`; Omar also his AMS `feature/ica-tax` and
+`feature/document-management`.
 
 ### 2026-12-22: operator tools and SSO sign-in
 
-Plan: `/home/jhdg/.claude/plans/drifting-cuddling-russell.md`; approved design canvas: https://claude.ai/artifact/WrSfdcxHiC7DGrfYmgdhaz (private to the user).
+Plan: `/home/jhdg/.claude/plans/drifting-cuddling-russell.md`; design canvas
+https://claude.ai/artifact/WrSfdcxHiC7DGrfYmgdhaz (private to the user).
+Script runs in the admin command runner; Admin "Tenants" list and
+"Funcionalidades" matrix with the CodeMirror script editor (site-merge); IDEAL.10
+issuer restyle, central password recovery and Office sign-in only through
+IDEAL.10 when the issuer and an `office` client are set (oauth-sso). Details in
+the per-branch handoffs.
 
-- `feature/admin-command-runner`: a third kind, "script" (one artisan command per line, one run, one password, stops at the first failing line; `AdminCommandRunner::scriptLines/validateScript/commandHelp`).
-- `feature/ideal10-site-merge`: Admin "Tenants" list (Entidades) and "Funcionalidades" tenant × feature matrix (Sistema, permission section `tenant-features`), both switching flags through `App\Services\TenantFeatureSwitcher` (also used by `tenants:feature`); CodeMirror 6 script editor with autocomplete, hover help, unknown-command check and an insert panel for tenant ids, entity slugs, features and templates. `TenantFeature::requires()/recommends()` feed the matrix warnings (filled on parties and ica-tax).
-- `feature/ideal10-oauth-sso` (AMS): issuer pages restyled in the Site look (`resources/css/identity.css`); central password recovery (`identity.password.*`, own token table; no password set → link after the e-mail only, password set → current password first); Office signs in only through IDEAL.10 when the issuer is on and the entity has an `office` OAuth client (`identity:client <entity> --product=office`), password login refused, code redeemed in-process. Admin and Counter keep their own sign-in. No break-glass fallback (user's decision).
-- `feature/ideal10-oauth-sso` (Financiero): with `IDENTITY_MODE=idp` only the styled "Ingresar con IDEAL.10" page shows and `loginUser` answers 403.
-- Open questions from this work: the confirm step reveals that an account with a password exists (as designed); issuer models are excluded from audit logging until Admin screens manage them; `tenants:feature` still stores forced-off features; the Tenants list has no database-migrated column. Worktrees: `/home/jhdg/ideal10/financiero-worktrees/{main,interim-log,oauth-sso,parties,ica-tax}`, all clean. The checkout at `/home/jhdg/ideal10/ams/financiero` is the submodule: do not switch it.
+## 2. Local setup
 
-Worktree state: AMS worktrees are at `/home/jhdg/ideal10/ams/.claude/worktrees/<name>`. Two show local noise that was left alone on purpose: `treasury-transaction-interim-log` has an untracked `.main-tests-check/`, and `ideal10-oauth-sso` has a modified `financiero` submodule pointer (so does the main checkout). `property-data-health` is an unrelated worktree (clean).
+- Worktrees: AMS `/home/jhdg/ideal10/ams/.claude/worktrees/<branch-name>`
+  (`ica-tax` is detached at the branch tip; the main checkout is on
+  `feature/ica-tax`). Financiero `/home/jhdg/ideal10/financiero-worktrees/{main,
+  interim-log,oauth-sso,parties,ica-tax}`; `companions`, `dedupe-*`, `squash`,
+  `stack` are leftovers of the 2026-12-26 work and can be removed (ask first).
+  AMS `.claude/worktrees/restack` and the local `restack/*` branches likewise.
+- Leftover noise kept on purpose: untracked `.main-tests-check/` in the AMS
+  interim-log worktree. `property-data-health` is unrelated.
+- **Docker is down until a reboot**: the running kernel (7.3.9-zen) has no
+  modules installed (only 7.3.10), so veth fails with "operation not
+  supported". After the reboot: start the stack with the dev wizard
+  (`docker/dev/bin/dev`, `just setup|tenant|bridge|sso|financiero`, see
+  `docs/local-development.md`), open `ams.localtest.me`,
+  `<tenant>.ams.localtest.me` and `<tenant>.financiero.localtest.me`, run
+  `docker/dev/bin/dev bridge check <tenant>`, then test both stacks.
 
-## 2. Backups (never delete)
+## 3. Backups (never delete)
 
-AMS `origin/backup/*`: `*-pre-operator-tools-2026-12-22` for admin-command-runner, pdf-document-restyle, ideal10-site-merge, ideal10-oauth-sso, parties, ica-tax; `*-pre-main-rebase-2026-12-21` for admin-command-runner, entity-portals, ideal10-oauth-sso, ideal10-site-merge, parties, pdf-document-restyle, tenant-settings, treasury-transaction-interim-log; `*-pre-restack-2026-12-21` for ica-tax (96c7f08e), ideal10-oauth-sso, ideal10-site-merge, pdf-document-restyle, tenant-settings; `entity-portals-pre-restack-20261217` (plus `-2`, `-3`, `-20261220`); `treasury-transaction-interim-log-pre-restack-20261217`.
+AMS `origin/backup/<branch>-<suffix>`, newest first: `pre-guideline-restack-2026-12-26`,
+`pre-squash-repin-2026-12-26`, `pre-master-repin-2026-12-23`,
+`pre-dev-wizard-2026-12-22b`, `pre-dev-network-2026-12-22`,
+`pre-dev-app-path-2026-12-22`, `pre-main-repin-2026-12-22`,
+`pre-companion-repin-2026-12-22`, `pre-operator-tools-2026-12-22`,
+`pre-main-rebase-2026-12-21`, `pre-restack-2026-12-21`, older `pre-restack-2026121*`.
 
-Financiero `origin/backup/*`: `main-pre-rebase-2026-12-21`, `main-pre-ica-squash-2026-12-21`, `ideal10-oauth-sso-pre-operator-tools-2026-12-22`, `parties-pre-operator-tools-2026-12-22`, `ica-tax-pre-operator-tools-2026-12-22`, `entity-portals-pre-restack-20261217`, `ideal10-oauth-sso-pre-rebase-20261217`, `ideal10-oauth-sso-pre-restack-2026-12-21`, `ideal10-oauth-sso-pre-restack2-2026-12-21`, `treasury-transaction-interim-log-pre-rebase-20261217`, `treasury-transaction-interim-log-pre-restack-2026-12-21`, `treasury-transaction-interim-log-pre-restack2-2026-12-21`.
+Financiero `origin/backup/<branch>-<suffix>`: `pre-squash-2026-12-26` (main and
+every companion, the state before the history rewrite), `pre-squash-float-2026-12-23`,
+`pre-master-rebase-2026-12-23b`, `pre-squash-rebuild-2026-12-22`,
+`pre-squash-drop-2026-12-22`, `pre-operator-tools-2026-12-22`, older
+`pre-restack*`, `pre-rebase*`, `pre-ica-squash-2026-12-21`.
 
-## 3. Staging
+## 4. Staging
 
-- AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) = `feature/document-management` since 2026-12-23, stacked on `feature/ica-tax`.
-- Financiero: staging deploys `main`. Shape: `df4ab5f05` + ONE squash commit of the companion stack + teammates' commits replayed on top. Never base companion branches on the squash.
-  - Rebuilt 2026-12-21 (user's request): squash `e1ab1058b` (tree == `feature/ica-tax` `442a00e64`) with 64 teammate commits (Omar Gutierrez 50, richardlo1305 14) replayed unchanged on top; tip `2fbac875b`; Tests, Commit Lint and Deploy Staging green. Backup `backup/main-pre-ica-squash-2026-12-21` (old tip `c5be5669d`). Teammates must reset their local `main` to `origin/main`.
-  - How to refresh it: backup branch; `git commit-tree <companion tip>^{tree} -p df4ab5f05 -F <msg>`; `git rebase --onto <new squash> <old squash> <current origin/main>`; check `git range-diff` and that `git diff <old main> <new main>` equals `git diff <old squash> <companion tip>`; push `--force-with-lease=main:<current tip>`. Only with the user's yes.
-  - Pending (2026-12-22): the companions moved (oauth-sso `2d9181f3b`, parties `2ee6c2dad`, ica-tax `b201d0d71`), so the squash is behind the SSO sign-in changes until refreshed. Financiero `master` (`7b62e6d57`) has 12 hotfix commits (PRs #50-#55) that `main` lacks; rebasing `main` onto it is the user's decision.
+- AMS: `STAGING_BRANCH` repo variable (read by `.github/workflows/deploy.yml`) =
+  `feature/document-management` since 2026-12-23.
+- Financiero: staging deploys `main` (Deploy Staging green on `116cc306a`). It
+  now runs without the companion code; the companions are tested locally.
 
-## 4. VPS and feature-flag enablement checklist
+## 5. VPS and feature-flag enablement checklist
 
-Everything lands dark. Check command names with `php artisan list` (verified against `app/Console/Commands` on 2026-12-21).
+Everything lands dark. Check command names with `php artisan list` (verified
+against `app/Console/Commands` on 2026-12-21).
 
 Environment (AMS):
 - `ADMIN_COMMAND_RUNNER_ENABLED=true`, `ADMIN_COMMAND_RUNNER_USERS=<comma-separated admin ids/emails>`, optional `ADMIN_COMMAND_RUNNER_TIMEOUT` (900), `ADMIN_COMMAND_RUNNER_PHP`.
@@ -79,36 +155,88 @@ Commands, in order:
 
 Flag order (per tenant, `TenantFeature`): `treasury-ledger` -> `tenant-settings` -> `pdf-document-restyle` -> `counter-restyle` -> `parties` -> `ica-tax`. What an entity's Financiero can take is read from its health, not set by hand. With `ica-tax` on, the eCollect ICA service code pays only AMS slips: pay or import (`dfu:ica-tax`) open Financiero ICA liquidations first.
 
-## 5. Deferred tests (nothing has been run locally; the user deferred them)
+Financiero roll-out note: before the module copies of Terceros reach users,
+give `w`/`u` on `cont-`, `ccp-`, `inve-`, `trans-buscaterceros` to every role that
+saves third parties there, or they get "No tiene permiso para esta acción."
 
-Run on 2026-12-22 (ParaTest, after `npm ci` and `APP_SITE_DOMAINS=localhost npm run build` in the worktree, which tests need for the Vite manifest): the runner, tenant feature and matrix tests pass on admin-command-runner, site-merge, parties and ica-tax; SSO focused tests pass on oauth-sso. On `ica-tax`, the 13 ICA failures of the first run and the Counter sign-in one were fixed on 2026-12-23: all were outdated or badly built tests, except that updating someone else's draft on the Counter answered validation errors instead of 404 (`SaveCounterDeclarationRequest::authorize()`).
+## 6. Tests
 
-Start with the full suite on `feature/ica-tax`, which contains every lower branch:
+Financiero: full ParaTest suite passes on `main` (6353 tests) and on the
+companion `feature/ica-tax` (6464), but **every database test is skipped** while
+MariaDB is down (about 3300). Run them after the reboot; new database tests that
+have never run include the dedupe fixtures (55 `terceros` fixtures gained
+`persona`), the Terceros endpoints used by the module copies, CambioBanco with the in-memory
+directory, and the 5 tests ported in the `master` rebase.
+`php -d memory_limit=-1 vendor/bin/paratest -p 12 --no-progress --passthru-php="'-d' 'memory_limit=-1'"`
+(without the passthru the workers run out of memory). Nothing of the dedupe
+work has been tried in a browser.
+
+AMS: start with the full suite on `feature/ica-tax`, which contains every lower
+branch:
 
 ```
 docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan migrate:fresh --seed'
 docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan test --parallel --processes=$(nproc) --compact'
 ```
 
-For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for the other worktrees use their directory name with `-` replaced by `_` (the base database needs `migrate:fresh --seed` first). Then walk down the stack (parties, ideal10_oauth_sso, ...) only if the tip fails.
+For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for other
+worktrees use their directory name with `-` replaced by `_`. Walk down the stack
+only if the tip fails. Also deferred: `npm run build` and `vue-tsc` per worktree,
+the visual suite, and the per-branch lists in the other handoffs. Financiero CI's
+`tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`; inside
+the companion oauth-sso it fails on a few intermediate commits (the tip passes)
+until the `App\Env` fix is squashed into the `IDENTITY_MODE` commit.
 
-Also deferred: `npm run build` and `vue-tsc` per worktree; the visual suite; the ICA-specific test lists in [ica-tax-handoff.md](ica-tax-handoff.md) and the per-branch lists in the other handoffs. AMS CI used to stop at "Build frontend assets" on missing Wayfinder `@/routes/site/*` modules; `tests.yml` now builds with the domain of `phpunit.xml` (`APP_DOMAIN` and `APP_SITE_DOMAINS` = `localhost`) (2026-12-23, on `feature/ica-tax`; the branches from `feature/ideal10-site-merge` to `feature/parties` still need it). Financiero CI (GitHub Actions "Tests") runs PHPUnit on every push and is green on `feature/ica-tax`; note its `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`.
+## 7. Open decisions and leftovers
 
-## 6. Open decisions
+Financiero:
+- Not ported in the `master` rebase: the initial-investment capture redesign
+  (delete button, highlight, zero deletes the row, CSF/SSF suggestion, header
+  creation) and dependency scoping by `cab.idunidadej`.
+- `ConsolidadoRp` annulled-RP filter; planning redirect stubs; unused legacy
+  backends.
+- 20 files still query `usuarios`: login, passwords, user administration,
+  paginated audit reports that filter users with `LIKE`, "list every user"
+  screens. `usuarios.php` and `verusuario.php` use `oci_*` and look dead.
+- About 116 copies read the lock date (`dominios PERMISO_MODIFICA_DOC`)
+  directly although `getFechaBlock()`, `PeriodoCerrado` and `VigenciaUsuario`
+  exist.
+- 41 tercero-name sites left on purpose (search filters, bank-holder names,
+  212 legacy root pages); they go when those screens are rewritten.
+- `tecnickcom/tcpdf` 7.x upgrade (advisory; affects every PDF).
+- Confirm no consumer of `api/terceros*.php` needs integer `document_type` /
+  `tax_regime` (AMS `TerceroMapper` reads text).
 
-- Financiero terceros required fields (e-mail, address, DANE department and municipality, regime) versus what AMS writes through `PartyWriter`.
-- Office Tailwind restyle, Phase 6 rest.
-- SSO phases 2 and 4 ([ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md)).
-- AMS main's `financiero` submodule pointer now that PR #43 merged (the main checkout shows it modified; left alone; stack branches keep pin `e1eaf6e6e`).
+AMS and both:
+- Financiero terceros required fields (e-mail, address, DANE department and
+  municipality, regime) versus what AMS writes through `PartyWriter`.
+- Office Tailwind restyle, Phase 6 rest; SSO phases 2 and 4
+  ([ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md)).
 - Property tax readers are not on parties yet.
-- ICA (details in [ica-tax-handoff.md](ica-tax-handoff.md)): accountant approval of the `ContabilizacionIca` posting rules (including P11 without a budget line); Financiero cash desk does not read AMS ICA slips; Financiero ICA screens not retired; no paz y salvo certificates; Counter has no official-form view or e-mail verification; Office ICA preview sends an empty CSRF token; Counter sign-in limit commit 41079264 belongs lower in the stack (Counter branch).
-- Refreshing the Financiero staging squash with the 2026-12-22 companions, rebasing Financiero `main` onto the new `master` hotfixes (section 3).
+- ICA (details in [ica-tax-handoff.md](ica-tax-handoff.md)): accountant approval
+  of the `ContabilizacionIca` posting rules; Financiero cash desk does not read AMS
+  ICA slips; Financiero ICA screens not retired; no paz y salvo certificates;
+  Counter has no official-form view or e-mail verification; Office ICA preview
+  sends an empty CSRF token; Counter sign-in limit commit belongs lower in the
+  stack.
+- AMS `feature/document-management` replaces Financiero's deleted document
+  management and is not in production yet.
 
-## 7. Standing rules
+## 8. Standing rules
 
-- No AI attribution anywhere (no `Co-Authored-By` Claude, no "Generated with" lines, no `Claude-Session`). Audit 2026-12-21: none found in commits since 2026-12-20 on either repo (the only co-author trailers are a human teammate on Financiero main).
+- No AI attribution anywhere (no `Co-Authored-By` Claude, no "Generated with"
+  lines, no `Claude-Session`). Human `Co-authored-by` trailers are fine.
 - Conventional, focused English commits; stage AMS with `git add -A -- . ':!financiero'`.
-- Rewriting a pushed branch: backup branch first, then `--force-with-lease=<branch>:<old sha>`; never plain `--force`.
-- PRs, merges into main, deploys, `STAGING_BRANCH` changes, and deleting branches each need an explicit yes from the user.
-- Destructive-command policy in `~/.claude/CLAUDE.md` applies (no `rm -rf` outside the guarded shape, no `git reset --hard`, `git clean`).
-- New 0.2 code uses English domain names; every feature is dark behind a per-tenant flag with a "flags off" guard test.
+- Always `git fetch` first; rewriting a pushed branch: backup branch first, then
+  `--force-with-lease=<branch>:<old sha>`; never plain `--force`. If a remote has
+  commits we don't have, stop and ask.
+- PRs, merges or pushes to AMS `main`, deploys, `STAGING_BRANCH` changes, and
+  deleting branches or backups each need an explicit yes from the user.
+- The `usuarios` inventory tool takes one mode per run:
+  `--allowlist`, then `--docs`. On a conflict, regenerate and check the allowlist
+  only changes by what the commit intended; never use it to hide a new query.
+- Destructive-command policy in `~/.claude/CLAUDE.md` applies (no `rm -rf`
+  outside the guarded shape, no `git reset --hard`, `git clean`; a blocked
+  command is a signal to stop and ask, never to retry another way).
+- New 0.2 code uses English domain names; every feature is dark behind a
+  per-tenant flag with a "flags off" guard test.
