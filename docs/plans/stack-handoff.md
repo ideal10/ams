@@ -11,18 +11,35 @@ parent, local == origin (restacked and synced 2026-12-26):
 
 | # | Branch | Tip | Handoff |
 |---|---|---|---|
-| 1 | feature/treasury-transaction-interim-log | 86706da2 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
-| 2 | feature/entity-portals | 49ad4383 | [entity-portals-handoff.md](entity-portals-handoff.md) |
-| 3 | feature/tenant-settings | 34bdcd7e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
-| 4 | feature/admin-command-runner | 4ac642f7 | (none; see env vars below) |
-| 5 | feature/pdf-document-restyle | 19af5529 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | 203665cd | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | 20305e64 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | 1ae2beff | [parties-handoff.md](parties-handoff.md) |
+| 1 | feature/entity-portals | 449f1d82 | [entity-portals-handoff.md](entity-portals-handoff.md) |
+| 2 | feature/treasury-transaction-interim-log | f1f486c7 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
+| 3 | feature/tenant-settings | cafff27e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
+| 4 | feature/admin-command-runner | b066976d | (none; see env vars below) |
+| 5 | feature/pdf-document-restyle | b285cbe4 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
+| 6 | feature/ideal10-site-merge | 0b4375da | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | 6f6f53e1 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | 7cb00162 | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
 | 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
-AMS `main` pins Financiero `main` (`b8d88dd53`). The stack pins the Financiero
+**Branches 1 and 2 swapped** (2026-12-26, the user's decision). Financiero's `main`
+calls AMS under `/office`, which only `feature/entity-portals` serves, so that branch
+now comes first and each one can be released on its own. The code at the tip of
+the pair, and of every branch above it, is identical to before the swap. What
+changed inside:
+
+- `feature/entity-portals` no longer contains any ledger code. It keeps the central
+  Pennant connection (its entity switches need it) and the whole morph-alias
+  migration, which skips the ledger tables when they do not exist.
+- The ledger's commits are rewritten with the Office and Counter names. Its
+  2026_12_03 migrations now normally run after the 2026_12_06 renames;
+  `TreasuryLedgerMigrationsTest` covers both orders.
+- Only the branch tips were tested, not each commit in between. In the ledger branch,
+  `TreasuryLedgerMigrationsTest` names tables that a few later commits create.
+- The per-branch handoffs and `ideal10-ecosystem.md` still describe the old order.
+
+AMS `main` and `feature/entity-portals` pin Financiero `main` (`b8d88dd53`). The rest
+of the stack pins the Financiero
 companion `feature/ica-tax` (`47a3cd01b`) through one pin commit at the tip of
 `feature/treasury-transaction-interim-log`; the branches above it are rebased on
 top with `git rebase --update-refs` and carry no pin commits of their own.
@@ -35,7 +52,7 @@ of it). Every restack covers all ten branches, from the tip down:
    move them. Restack the local `restack/<branch>` copies instead: point each one
    at its feature branch, then rebase `restack/document-management` with
    `--update-refs` in a temporary worktree.
-3. Back up, check and push as in section 8, bottom-up. Pushing
+3. Check and push as in section 8, bottom-up. Pushing
    `feature/document-management` deploys AMS staging, and Omar must reset to it.
 
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
@@ -119,17 +136,19 @@ the per-branch handoffs.
 
 - Worktrees: AMS `/home/jhdg/ideal10/ams/.claude/worktrees/<branch-name>`
   (`ica-tax` is detached at the branch tip; the main checkout is on
-  `feature/ica-tax`). Financiero `/home/jhdg/ideal10/financiero-worktrees/{main,
+  `feature/ica-tax`; `restack` holds the `restack/*` copies). Financiero `/home/jhdg/ideal10/financiero-worktrees/{main,
   interim-log,oauth-sso,parties,ica-tax}`. The leftovers of the 2026-12-26 work
   (`companions`, `dedupe-*`, `squash`, `stack`, AMS `restack`) were removed that
-  day; their local branches (`restack/*` in AMS; `dedupe/*`, `squashed/*`,
+  day (`restack` was created again for the swap); their local branches (`restack/*` in AMS; `dedupe/*`, `squashed/*`,
   `rebuild/*`, `rebase/*`, `main-*` in Financiero) still exist.
 - Leftover noise kept on purpose: untracked `.main-tests-check/` in the AMS
   interim-log worktree. `property-data-health` is unrelated.
 - **Docker**: before 2026-12-26 the running kernel had no modules installed, so
   veth failed with "operation not supported" and no container could start. The
   machine now runs `7.3.9-1-cachyos-eac` with its modules and Docker 29.10.2
-  answers, but no container has been started yet. Next: start the stack with the dev wizard
+  answers. The AMS app, test database, Valkey and DNS containers start and run the
+  test suite (without `ams-dns-1`, `npm ci` cannot resolve the registry). The full
+  stack has not been tried yet. Next: start it with the dev wizard
   (`docker/dev/bin/dev`, `just setup|tenant|bridge|sso|financiero`, see
   `docs/local-development.md`), open `ams.localtest.me`,
   `<tenant>.ams.localtest.me` and `<tenant>.financiero.localtest.me`, run
@@ -155,7 +174,12 @@ Six Financiero commits pinned by older AMS commits were only kept on the remote 
 those backups (11 more were already unreachable), so `git submodule update` on
 those old AMS commits can fail in a fresh clone. The branch tips are not affected.
 
-New backups are still made before rewriting a pushed branch (section 8).
+New backups are still made before rewriting a pushed branch (section 8), unless the
+user says otherwise: the 2026-12-26 swap was pushed without any, at their request.
+The tips it replaced: entity-portals `49ad4383`, interim-log `86706da2`,
+tenant-settings `34bdcd7e`, admin-command-runner `4ac642f7`, pdf-document-restyle
+`19af5529`, site-merge `203665cd`, oauth-sso `20305e64`, parties `1ae2beff`, ica-tax
+`903a4274`, document-management `5b23b456`.
 
 ## 4. Staging
 
@@ -208,7 +232,10 @@ push.
 (without the passthru the workers run out of memory). Nothing of the dedupe
 work has been tried in a browser.
 
-AMS on GitHub (2026-12-26): branches 1 to 5 pass. Branches 6 to 8 (site-merge,
+The new `feature/entity-portals` passes its full suite locally (1333 tests) and its
+frontend builds.
+
+AMS on GitHub before the swap (2026-12-26): branches 1 to 5 passed. Branches 6 to 8 (site-merge,
 oauth-sso, parties) stopped at "Build frontend assets" because the Site routes were
 not generated; the fix now sits at the tip of site-merge ("ci: build the Site routes
 on the domain the tests use"). Their PHPUnit step had never run on GitHub, so expect
