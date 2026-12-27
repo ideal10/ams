@@ -142,12 +142,14 @@ class AuditLogTest extends TestCase
         $this->actingAs($this->admin, 'admin');
 
         $labels = fn (array $query): array => collect($this->logs($query))->pluck('displayLabel')->all();
+        // The page filters by the user's day, which in the evening is not UTC's.
+        $today = now(config('app.user_timezone'));
 
         $this->assertSame(['Alcaldía de Cubarral'], $labels(['module' => 'entity']));
         $this->assertSame(['3202497418', 'Alcaldía de Cubarral'], $labels(['user' => $other->id]));
         $this->assertSame(['Contabilidad'], $labels(['q' => 'Contab']));
-        $this->assertSame(['3202497418', 'Alcaldía de Cubarral', 'Contabilidad', 'Ana'], $labels(['event' => 'created', 'from' => now()->toDateString(), 'to' => now()->toDateString()]));
-        $this->assertSame([], $labels(['from' => now()->addDay()->toDateString()]));
+        $this->assertSame(['3202497418', 'Alcaldía de Cubarral', 'Contabilidad', 'Ana'], $labels(['event' => 'created', 'from' => $today->toDateString(), 'to' => $today->toDateString()]));
+        $this->assertSame([], $labels(['from' => $today->clone()->addDay()->toDateString()]));
 
         $this->get(route('admin.audit-logs.index', ['user' => $other->id]))
             ->assertInertia(fn (Assert $page) => $page
