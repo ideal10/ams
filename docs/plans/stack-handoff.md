@@ -6,19 +6,19 @@ the tip of the stack and is restacked with every other branch.
 
 ## 1. The stacks
 
-AMS (`ideal10/ams`), all based on AMS `main` `1eaacdd7`, each branch contains its
-parent, local == origin (restacked and synced 2026-12-26):
+AMS (`ideal10/ams`), all based on AMS `main` `dc4912ce` (PHP 8.6, see below), each
+branch contains its parent (restacked 2026-12-26, evening):
 
 | # | Branch | Tip | Handoff |
 |---|---|---|---|
-| 1 | feature/entity-portals | 449f1d82 | [entity-portals-handoff.md](entity-portals-handoff.md) |
-| 2 | feature/treasury-transaction-interim-log | f1f486c7 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
-| 3 | feature/tenant-settings | cafff27e | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
-| 4 | feature/admin-command-runner | b066976d | (none; see env vars below) |
-| 5 | feature/pdf-document-restyle | b285cbe4 | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | 598deca0 | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | 405e7525 | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | a2cceb1b | [parties-handoff.md](parties-handoff.md) |
+| 1 | feature/entity-portals | 7425de41 | [entity-portals-handoff.md](entity-portals-handoff.md) |
+| 2 | feature/treasury-transaction-interim-log | 82b844d9 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
+| 3 | feature/tenant-settings | f8c71f0b | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
+| 4 | feature/admin-command-runner | 9c695437 | (none; see env vars below) |
+| 5 | feature/pdf-document-restyle | 9574d92f | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
+| 6 | feature/ideal10-site-merge | ab565c0c | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 7 | feature/ideal10-oauth-sso | c87ae88a | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 8 | feature/parties | c9d6bd6d | [parties-handoff.md](parties-handoff.md) |
 | 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
 | 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
 
@@ -40,7 +40,7 @@ changed inside:
 
 AMS `main` and `feature/entity-portals` pin Financiero `main` (`b8d88dd53`). The rest
 of the stack pins the Financiero
-companion `feature/ica-tax` (`47a3cd01b`) through one pin commit at the tip of
+companion `feature/ica-tax` (`152bffce5`) through one pin commit at the tip of
 `feature/treasury-transaction-interim-log`; the branches above it are rebased on
 top with `git rebase --update-refs` and carry no pin commits of their own.
 
@@ -65,13 +65,42 @@ companions and the AMS pins are not rebased on it yet):
 | Branch | Tip |
 |---|---|
 | feature/treasury-transaction-interim-log (= feature/entity-portals) | b81438b2b |
-| feature/ideal10-oauth-sso | bf685652f |
-| feature/parties | c41c4d780 |
-| feature/ica-tax | 47a3cd01b |
+| feature/ideal10-site-merge (new) | 413e58369 |
+| feature/ideal10-oauth-sso | 0c0f7a6ab |
+| feature/parties | 7f1b8ffc4 |
+| feature/ica-tax | 152bffce5 |
 
 There is no staging squash commit any more (dropped 2026-12-25 at the user's
 request: both stacks are to be tested locally instead). Code that companions
 need and that belongs on `main` itself goes on `main` as standalone commits.
+
+### 2026-12-26 (evening): PHP 8.6, help and publications
+
+- **AMS `main` runs on PHP 8.6** (Omar's decision: straight on `main`, and the stack
+  rebuilt on it). Images, CI and docs move to 8.6; `composer.json` still allows 8.5.
+  It needed Laravel 13.48.0, PHPUnit 13.5.6 and tenancy 3.10.1. phpredis is
+  compiled from source, as Xdebug is in development. Financiero stays on 8.5.
+- Laravel 13.48 is stricter in two ways that new tests must respect: the test case
+  has a public `query()`, so no helper may use that name, and `morphTo` refuses a
+  class name where the alias is required (use `getMorphClass()`).
+- **Site-merge has what ideal-10.com gained up to `58968e1`**: Financiero's help and
+  general publications, written in the Admin and served through the bridge
+  (`/office/api/financiero/content`, ability `content:read`). Details in
+  [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md).
+- **New Financiero companion `feature/ideal10-site-merge`**, below oauth-sso's: it reads
+  that content from AMS instead of ideal-10.com. oauth-sso, parties and ica-tax were
+  rebased on it, and the AMS pin follows.
+- **Order when releasing it:** AMS before Financiero, unlike the rest. The other
+  way around, the help does not load until AMS has the routes.
+- The tips in both tables are the rewritten ones. When pushing: Financiero first (the
+  AMS pin needs its commits), then AMS `main`, then the AMS branches bottom-up.
+  Everyone must reset their local copies of these branches in both repositories.
+  The tips they replace: entity-portals `449f1d82`, interim-log `f1f486c7`,
+  tenant-settings `cafff27e`, admin-command-runner `b066976d`, pdf-document-restyle
+  `b285cbe4`, site-merge `598deca0`, oauth-sso `405e7525`, parties `a2cceb1b`, ica-tax
+  `ade766dd`, document-management `7a8c7582`; in Financiero, oauth-sso `bf685652f`,
+  parties `c41c4d780`, ica-tax `47a3cd01b`.
+- Not tried in a browser. The `ideal10-*` visual baselines must be captured again.
 
 ### 2026-12-23 to 2026-12-26: what changed
 
