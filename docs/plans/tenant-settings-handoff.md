@@ -1,8 +1,9 @@
-# Handoff: tenant settings (as of 2026-12-21: restacked onto entity-portals `02b455eb`, landed dark behind `tenant-settings`, pushed, no PR yet)
+# Handoff: tenant settings (as of 2026-12-28: implemented, dark behind `tenant-settings`, no PR yet)
 
 Read `docs/plans/tenant-settings.md` first (the plan, its "Review (2026-12-07)" section with the user's answers, and "Implementation status"), then `docs/plans/ideal10-ecosystem.md` for the stack order. This note tells a new session where things are and what to do next.
 
 ## 1. Where things are
+- The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order"; the current tips, pins and backups are in `docs/plans/stack-handoff.md` (on `feature/ica-tax`). Tips, base commits, push states and `backup/*` names below are history: those hashes were rewritten by later restacks and the backups named here were deleted on 2026-12-26.
 - Worktree `.claude/worktrees/tenant-settings`, branch `feature/tenant-settings`. It needs its own `vendor`, `node_modules`, `.env` and `public/build`. Do **not** symlink `vendor` (it autoloads the main checkout).
 - The branch is pushed. On 2026-12-21 it was restacked onto `feature/entity-portals` `02b455eb` (old tip `b5d39f8e`, kept as the pushed `backup/tenant-settings-pre-restack-2026-12-21`) and the dual-read commits were added on top (section 2). No PR yet.
 - Backup branches: `backup/tenant-settings-old` (the pre-implementation plan-only branch), `backup/tenant-settings-pre-restack`, `backup/tenant-settings-pre-main-rebase` and `backup/tenant-settings-pre-restack-2026-12-21`. Do not delete them without asking.
@@ -68,13 +69,11 @@ Deploying needs no maintenance window: with every tenant's flag off, AMS behaves
 Per tenant, when its staff are ready: grant `authorization.entity_settings.view|manage` to the roles that edit entity data (only the super admin has them by default), then `php artisan tenants:feature tenant-settings --tenant=<id> --on` (it re-runs the copy for that tenant first). Turning it back `--off` is safe, since both copies stay equal. Existing logo and signature files need no migration: they stay in the tenant storage where the PDF helpers read them.
 
 ## 6. Stack state and restack
-Stack (see `docs/plans/ideal10-ecosystem.md`): ... -> `feature/entity-portals` -> `feature/tenant-settings` (this branch) -> `feature/pdf-document-restyle` -> `feature/ideal10-site-merge` -> `feature/ideal10-oauth-sso` -> ...
+This branch sits on `feature/treasury-transaction-interim-log` and below `feature/admin-command-runner`.
 
-On 2026-12-10 the stack was restacked onto `feature/entity-portals` rebased on `main`. The `backup/<branch>-pre-main-rebase` branches hold the old tips (`entity-portals`, `tenant-settings`, `ideal10-site-merge`, `ideal10-oauth-sso`). The rewritten branches are not force-pushed yet; push bottom-up with `git push --force-with-lease=<branch>:<old remote sha>` after asking.
+To restack, follow the stack handoff, "Restack set".
 
-Before working on site-merge or oauth-sso, check that each one is based on the current tip of the branch below it (`git merge-base --is-ancestor feature/tenant-settings feature/ideal10-site-merge`). If not, restack it with `git rebase --onto <new tip> <old tip> <branch>`, bottom-up.
-
-Expected conflict areas for site-merge when it moves onto this branch:
+What site-merge has to respect from this branch (its restack is done):
 - `TenantController`, `Store/UpdateTenantRequest`, `resources/js/admin/pages/tenants/*`: the business fields and uploads are back, shown only while `managesEntitySettings` is true (flag off). The Admin redesign must keep that switch.
 - The payment settings are main's central model, routes and pages again (the tenant-scoped routes and `unreachableTenants` are gone); writes are copied to the tenant by `App\Models\ElectronicPaymentSetting`.
 - The entity wizard and `StoreEntityRequest`: a new tenant starts with the flag off, so its business data goes to the central columns; `SeedEntitySettings` copies them into the tenant row.

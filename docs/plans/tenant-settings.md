@@ -4,9 +4,9 @@
 Central `tenants` still carries business configuration as plain columns, and `electronic_payment_settings` lives centrally, forcing `tenancy()->central()` hops. `DocumentSetting` established the pattern (single-row tenant table, `current()` helper, `AuditsChanges`, inline-validated controller, one-off import command, factory). Apply it to the rest.
 
 ## Order
-This branch lands **after `feature/entity-portals`** (see `docs/plans/entity-portals.md`). It is stacked on that branch. All names below are post-rename names: `Office` (was `Private`), `Counter` (was `Public`), the Admin code flattened into `app/`, central `entities` (no `entity_portals` table), and the morph map.
+This branch lands **after `feature/entity-portals`** (see `docs/plans/entity-portals.md`). All names below are post-rename names: `Office` (was `Private`), `Counter` (was `Public`), the Admin code flattened into `app/`, central `entities` (no `entity_portals` table), and the morph map.
 
-It is the second of four stacked branches: `feature/ideal10-site-merge` is stacked on this branch and `feature/ideal10-oauth-sso` on that one. Read `docs/plans/ideal10-ecosystem.md` for the order, the shared entity model and the stacking rules. site-merge restyles every Admin page into the ideal-10 shell after this lands, so Admin changes here stay functional (current Bootstrap Admin, no redesign).
+It sits on `feature/treasury-transaction-interim-log`, the ledger branch. Read `docs/plans/ideal10-ecosystem.md` for the order, the shared entity model and the stacking rules. site-merge restyles every Admin page into the ideal-10 shell after this lands, so Admin changes here stay functional (current Bootstrap Admin, no redesign).
 
 1. `feature/entity-portals` merges into `main` and its production rollout completes.
 2. Rebase this branch onto `main` (`git rebase --onto main <entity-portals tip> feature/tenant-settings`), then re-run the greps listed under "Readers of the moved fields". entity-portals is implemented and this plan was checked against it on 2026-12-07 (see Review), so only drift from `main` needs re-checking.
