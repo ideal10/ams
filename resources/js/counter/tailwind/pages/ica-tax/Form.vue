@@ -2,17 +2,61 @@
 import { computed } from 'vue';
 import Layout from '@/counter/tailwind/layouts/Default.vue';
 import PageContainer from '@/counter/tailwind/components/PageContainer.vue';
-import AppCard from '@/counter/tailwind/components/AppCard.vue';
 import BackLink from '@/counter/tailwind/components/BackLink.vue';
+import IcaAmountField from '@/counter/tailwind/components/ica-sheet/IcaAmountField.vue';
+import IcaSheet from '@/counter/tailwind/components/ica-sheet/IcaSheet.vue';
+import IcaSheetActivities from '@/counter/tailwind/components/ica-sheet/IcaSheetActivities.vue';
+import IcaSheetHeader from '@/counter/tailwind/components/ica-sheet/IcaSheetHeader.vue';
+import IcaSheetRow from '@/counter/tailwind/components/ica-sheet/IcaSheetRow.vue';
+import IcaSheetSection from '@/counter/tailwind/components/ica-sheet/IcaSheetSection.vue';
+import IcaSheetTaxpayer from '@/counter/tailwind/components/ica-sheet/IcaSheetTaxpayer.vue';
+import { INITIAL_ACTIVITY_ROWS, incomeSection, liquidationSection, paymentSection, voluntaryRows } from '@/counter/tailwind/components/ica-sheet/layout';
+import type { IcaRowDefinition, IcaSectionDefinition } from '@/counter/tailwind/components/ica-sheet/layout';
 import { show as showTaxpayer } from '@/actions/App/Counter/Http/Controllers/Page/IcaTax/IcaTaxPortalController';
 import { useIcaDeclarationForm } from '@/counter/composables/useIcaDeclarationForm';
-import { formatCurrency } from '@/counter/formatting';
+import { useEntity } from '@/shared/composables/useEntity';
 import type { IcaPortalFormProps } from '@/counter/types/IcaTax';
+import type { CurrentEntity } from '@/shared/types/models/CurrentEntity';
 
+/**
+ * The Counter's ICA declaration editor, drawn as the printed national form
+ * (form 300): sections A to D, payment and voluntary payment. Rows the
+ * taxpayer types are inputs; the rest are read-only and fill from the
+ * engine's preview as the taxpayer types. Signing, the slip, and the
+ * signature and QR blocks of the paper form stay on the declaration page.
+ */
 const props = defineProps<IcaPortalFormProps>();
 
-const { form, isWithholding, totals, previewError, addActivity, addWithholding, submit } = useIcaDeclarationForm(props);
+const entity = useEntity() as CurrentEntity;
+const { form, isWithholding, totals, previewError, activityPreview, addWithholding, submit } = useIcaDeclarationForm(props);
 const errors = computed(() => form.errors as Record<string, string | undefined>);
+
+// The paper form starts with three activity rows.
+while (form.activities.length < INITIAL_ACTIVITY_ROWS && !props.declaration) {
+    form.activities.push({ economic_activity_id: null, income: '' });
+}
+
+const lineInfo = computed(() => new Map(props.sheetLines.map((line) => [line.line, line])));
+const calculated = computed(() => new Map((totals.value?.lines ?? []).map((line) => [line.line, line.amount])));
+
+const labelOf = (line: number): string => lineInfo.value.get(line)?.label ?? `Renglón ${line}`;
+const isEditable = (line: number): boolean => lineInfo.value.get(line)?.editable ?? false;
+const shownOf = (line: number): string | undefined => calculated.value.get(line);
+const errorOf = (line: number): string | undefined => errors.value[`amounts.${line}`];
+
+const sections: IcaSectionDefinition[] = [incomeSection];
+const afterActivities: IcaSectionDefinition[] = [liquidationSection, paymentSection];
+const shownLines = computed(() => (totals.value?.lines ?? []).filter((line) => Number(line.amount) !== 0));
+const hasErrors = computed(() => Object.keys(form.errors).length > 0);
+
+function rowOf(definition: IcaRowDefinition) {
+    return {
+        number: definition.line,
+        label: labelOf(definition.line),
+        hint: definition.hint,
+        tone: definition.tone,
+    };
+}
 </script>
 
 <template>
@@ -23,94 +67,101 @@ const errors = computed(() => form.errors as Record<string, string | undefined>)
             <h1 class="ct-heading tw:mb-6">{{ declaration ? 'Editar borrador' : 'Nueva declaración' }}</h1>
 
             <form novalidate @submit.prevent="submit">
-                <div class="tw:grid tw:gap-6 tw:lg:grid-cols-12">
-                    <div class="tw:lg:col-span-8">
-                        <AppCard title="Datos de la declaración" icon="calendar3">
-                            <div class="tw:grid tw:gap-3 tw:md:grid-cols-12">
-                                <div class="tw:md:col-span-4">
-                                    <label class="ct-label" for="form_type">Formulario</label>
-                                    <select id="form_type" v-model="form.form_type" class="ct-input" :disabled="!!declaration">
-                                        <option v-for="type in formTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
-                                    </select>
-                                </div>
-                                <div class="tw:md:col-span-4">
-                                    <label class="ct-label" for="fiscal_year">Año gravable</label>
-                                    <input id="fiscal_year" v-model.number="form.fiscal_year" type="number" :max="maxYear" min="2000" class="ct-input" :class="{ 'ct-input-invalid': errors.fiscal_year }" :disabled="!!declaration">
-                                    <div v-if="errors.fiscal_year" class="ct-field-error">{{ errors.fiscal_year }}</div>
-                                </div>
-                                <div v-if="isWithholding" class="tw:md:col-span-4">
-                                    <label class="ct-label" for="period">Mes</label>
-                                    <input id="period" v-model.number="form.period" type="number" min="1" max="12" class="ct-input" :class="{ 'ct-input-invalid': errors.period }">
-                                    <div v-if="errors.period" class="ct-field-error">{{ errors.period }}</div>
-                                </div>
-                                <div v-else class="tw:md:col-span-4">
-                                    <label class="ct-label" for="activity_type">Actividad principal</label>
-                                    <select id="activity_type" v-model="form.activity_type" class="ct-input">
-                                        <option v-for="type in activityTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
-                                    </select>
+                <IcaSheet>
+                    <IcaSheetHeader
+                        v-model:form-type="form.form_type"
+                        v-model:fiscal-year="form.fiscal_year"
+                        v-model:period="form.period"
+                        v-model:activity-type="form.activity_type"
+                        :entity-name="entity.settings.entity ?? entity.name"
+                        :entity-identification="entity.settings.identification_number"
+                        :department="entity.settings.department"
+                        :municipality="entity.name"
+                        :is-draft="!!declaration"
+                        :is-withholding="isWithholding"
+                        :form-types="formTypes"
+                        :activity-types="activityTypes"
+                        :max-year="maxYear"
+                        :errors="errors"
+                    />
+
+                    <template v-if="!isWithholding">
+                        <IcaSheetTaxpayer :taxpayer="taxpayerSheet" />
+
+                        <IcaSheetSection v-for="section in sections" :key="section.key" :title="section.title">
+                            <IcaSheetRow v-for="row in section.rows" :key="row.line" v-bind="rowOf(row)" :error="errorOf(row.line)">
+                                <IcaAmountField v-model="form.amounts[row.line]" :editable="isEditable(row.line)" :shown="shownOf(row.line)" :label="`Renglón ${row.line}: ${labelOf(row.line)}`" :invalid="Boolean(errorOf(row.line))" />
+                            </IcaSheetRow>
+                        </IcaSheetSection>
+
+                        <IcaSheetActivities
+                            v-model:rows="form.activities"
+                            v-model:capacity="form.amounts[18]"
+                            v-model:law56="form.amounts[19]"
+                            :activities="activities"
+                            :previews="activityPreview"
+                            :activities-tax="shownOf(17)"
+                            :capacity-line="{ shown: shownOf(18), editable: isEditable(18), label: labelOf(18) }"
+                            :law56-line="{ shown: shownOf(19), editable: isEditable(19), label: labelOf(19) }"
+                            :errors="errors"
+                        />
+
+                        <IcaSheetSection v-for="section in afterActivities" :key="section.key" :title="section.title">
+                            <IcaSheetRow v-for="row in section.rows" :key="row.line" v-bind="rowOf(row)" :error="errorOf(row.line)">
+                                <IcaAmountField v-model="form.amounts[row.line]" :editable="isEditable(row.line)" :shown="shownOf(row.line)" :label="`Renglón ${row.line}: ${labelOf(row.line)}`" :invalid="Boolean(errorOf(row.line))" />
+                            </IcaSheetRow>
+                        </IcaSheetSection>
+
+                        <div class="ica-box">
+                            <div class="ica-row__label" style="justify-content: center; font-weight: 600; font-size: 13pt; border-right: 0">Sección pago voluntario</div>
+                            <IcaSheetRow v-for="row in voluntaryRows" :key="row.line" v-bind="rowOf(row)" :error="errorOf(row.line)">
+                                <IcaAmountField v-model="form.amounts[row.line]" :editable="isEditable(row.line)" :shown="shownOf(row.line)" :label="`Renglón ${row.line}: ${labelOf(row.line)}`" :invalid="Boolean(errorOf(row.line))" />
+                            </IcaSheetRow>
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <IcaSheetSection title="Retenciones practicadas">
+                            <div v-for="(row, position) in form.withholdings" :key="position" class="ica-row">
+                                <div class="ica-row__no">{{ position + 1 }}</div>
+                                <div class="ica-cells">
+                                    <div class="ica-cell" style="--span: 3">
+                                        <label class="ica-cell__label" :for="`withholding-id-${position}`">Identificación</label>
+                                        <input :id="`withholding-id-${position}`" v-model="row.identification" class="ica-field ica-field--left" :class="{ 'ica-field--invalid': errors[`withholdings.${position}.identification`] }">
+                                    </div>
+                                    <div class="ica-cell" style="--span: 5">
+                                        <label class="ica-cell__label" :for="`withholding-name-${position}`">Nombre del retenido</label>
+                                        <input :id="`withholding-name-${position}`" v-model="row.name" class="ica-field ica-field--left" :class="{ 'ica-field--invalid': errors[`withholdings.${position}.name`] }">
+                                    </div>
+                                    <div class="ica-cell" style="--span: 3">
+                                        <label class="ica-cell__label" :for="`withholding-amount-${position}`">Valor retenido</label>
+                                        <input :id="`withholding-amount-${position}`" v-model="row.amount" type="number" min="0" step="any" class="ica-field" :class="{ 'ica-field--invalid': errors[`withholdings.${position}.amount`] }">
+                                    </div>
+                                    <div class="ica-cell ica-cell--bare" style="--span: 1">
+                                        <button type="button" class="ica-remove" aria-label="Quitar" @click="form.withholdings.splice(position, 1)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    </div>
                                 </div>
                             </div>
-                        </AppCard>
-
-                        <AppCard v-if="!isWithholding" title="Ingresos por actividad" icon="shop" class="tw:mt-6">
-                            <div v-for="(row, position) in form.activities" :key="position" class="tw:mb-2 tw:grid tw:gap-2 tw:md:grid-cols-12">
-                                <div class="tw:md:col-span-8">
-                                    <select v-model="row.economic_activity_id" class="ct-input" :aria-label="`Actividad ${position + 1}`">
-                                        <option v-for="activity in activities" :key="activity.id" :value="activity.id">{{ activity.code }} — {{ activity.name }}</option>
-                                    </select>
-                                </div>
-                                <div class="tw:md:col-span-3">
-                                    <input v-model="row.income" type="number" min="0" class="ct-input" placeholder="Ingresos gravables" :class="{ 'ct-input-invalid': errors[`activities.${position}.income`] }">
-                                </div>
-                                <div class="tw:md:col-span-1">
-                                    <button type="button" class="ct-btn ct-btn-outline tw:w-full" aria-label="Quitar" @click="form.activities.splice(position, 1)"><i class="bi bi-x"></i></button>
-                                </div>
+                            <div class="ica-row">
+                                <div class="ica-row__no"></div>
+                                <div class="ica-row__value"><button type="button" class="ica-more" @click="addWithholding">Agregar retenido</button></div>
                             </div>
-                            <button type="button" class="ct-btn ct-btn-outline ct-btn-sm" @click="addActivity">Agregar actividad</button>
-                        </AppCard>
+                        </IcaSheetSection>
 
-                        <AppCard v-if="!isWithholding" title="Renglones del formulario" icon="list-ol" class="tw:mt-6">
-                            <div class="tw:grid tw:gap-2 tw:md:grid-cols-12">
-                                <div v-for="line in lines" :key="line.line" class="tw:md:col-span-6">
-                                    <label class="ct-label" :for="`line-${line.line}`">{{ line.line }}. {{ line.label }}</label>
-                                    <input :id="`line-${line.line}`" v-model="form.amounts[line.line]" type="number" min="0" class="ct-input" :class="{ 'ct-input-invalid': errors[`amounts.${line.line}`] }">
-                                </div>
-                            </div>
-                            <p class="tw:mt-2 tw:text-sm tw:text-slate-500">Las retenciones, autorretenciones y anticipos que AMS ya conoce se llenan solos si deja el renglón en blanco.</p>
-                        </AppCard>
+                        <IcaSheetSection v-if="shownLines.length" title="Liquidación">
+                            <IcaSheetRow v-for="line in shownLines" :key="line.line" :number="line.line" :label="line.label">
+                                <IcaAmountField :editable="false" :shown="line.amount" :label="`Renglón ${line.line}: ${line.label}`" />
+                            </IcaSheetRow>
+                        </IcaSheetSection>
+                    </template>
+                </IcaSheet>
 
-                        <AppCard v-if="isWithholding" title="Retenciones practicadas" icon="people" class="tw:mt-6">
-                            <div v-for="(row, position) in form.withholdings" :key="position" class="tw:mb-2 tw:grid tw:gap-2 tw:md:grid-cols-12">
-                                <div class="tw:md:col-span-3"><input v-model="row.identification" class="ct-input" placeholder="Identificación"></div>
-                                <div class="tw:md:col-span-5"><input v-model="row.name" class="ct-input" placeholder="Nombre del retenido"></div>
-                                <div class="tw:md:col-span-3"><input v-model="row.amount" type="number" min="0" class="ct-input" placeholder="Valor retenido"></div>
-                                <div class="tw:md:col-span-1">
-                                    <button type="button" class="ct-btn ct-btn-outline tw:w-full" aria-label="Quitar" @click="form.withholdings.splice(position, 1)"><i class="bi bi-x"></i></button>
-                                </div>
-                            </div>
-                            <button type="button" class="ct-btn ct-btn-outline ct-btn-sm" @click="addWithholding">Agregar retenido</button>
-                        </AppCard>
-                    </div>
-
-                    <div class="tw:lg:col-span-4">
-                        <AppCard title="Liquidación" icon="calculator">
-                            <div v-if="previewError" class="tw:text-sm tw:text-slate-500">{{ previewError }}</div>
-                            <template v-if="totals">
-                                <div v-for="line in totals.lines.filter((line) => Number(line.amount) !== 0)" :key="line.line" class="tw:flex tw:justify-between tw:py-1 tw:text-sm">
-                                    <span>{{ line.line }}. {{ line.label }}</span>
-                                    <span>{{ formatCurrency(Number(line.amount)) }}</span>
-                                </div>
-                                <div class="tw:mt-2 tw:flex tw:justify-between tw:border-t tw:border-slate-200 tw:pt-2 tw:font-bold">
-                                    <span>Total a pagar</span>
-                                    <span>{{ formatCurrency(Number(totals.total)) }}</span>
-                                </div>
-                            </template>
-                            <div v-if="Object.keys(form.errors).length" class="tw:mt-3 tw:rounded-lg tw:bg-red-50 tw:p-3 tw:text-sm tw:text-red-700">Revise los datos marcados.</div>
-                            <button type="submit" class="ct-btn ct-btn-primary tw:w-full tw:mt-3" :disabled="form.processing">Guardar borrador</button>
-                            <p class="tw:mt-2 tw:text-sm tw:text-slate-500">Después de guardar podrá revisarla y firmarla para presentarla.</p>
-                        </AppCard>
-                    </div>
+                <div class="tw:mt-6 tw:flex tw:flex-col tw:gap-3 tw:sm:flex-row tw:sm:items-center">
+                    <button type="submit" class="ct-btn ct-btn-primary tw:shrink-0 tw:whitespace-nowrap" :disabled="form.processing">Guardar borrador</button>
+                    <p class="tw:text-sm tw:text-slate-500">Después de guardar podrá revisarla y firmarla para presentarla. Las retenciones, autorretenciones y anticipos que AMS ya conoce se llenan solos si deja el renglón en blanco.</p>
                 </div>
+                <div v-if="previewError" class="tw:mt-3 tw:text-sm tw:text-slate-500" role="status">{{ previewError }}</div>
+                <div v-if="hasErrors" class="tw:mt-3 tw:rounded-lg tw:bg-red-50 tw:p-3 tw:text-sm tw:text-red-700" role="alert">Revise los datos marcados.</div>
             </form>
         </PageContainer>
     </Layout>
