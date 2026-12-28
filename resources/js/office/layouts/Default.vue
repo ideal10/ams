@@ -1,13 +1,27 @@
 <script setup lang="ts">
+import { onMounted, useTemplateRef } from 'vue';
 import { Head } from '@inertiajs/vue3';
+import { UiAppLayout, UiPageTitle } from '@ideal10/stylebook';
 import { useAppName } from '@/shared/composables/useAppName';
-import FlashMessages from '@/shared/components/FlashMessages.vue';
+import FlashMessages from '@/office/components/state/FlashMessages.vue';
 import Navbar from '@/office/components/navbars/Navbar.vue';
-import OfficeNavigation from '@/office/components/navbars/OfficeNavigation.vue';
+
+/**
+ * The frame of every Office page: the top bar with the module's menu, the
+ * action bar (`actions` slot), the flash messages, the title and the page.
+ * The page stays still and its content scrolls.
+ *
+ * `title` is the document title and, unless `showTitle` is off, the heading
+ * of the page. A page that draws its own title (`UiFormPage`, `UiSearchPage`)
+ * passes `:show-title="false"`.
+ */
+withDefaults(defineProps<{ title?: string; showTitle?: boolean }>(), { showTitle: true });
 
 const appName = useAppName();
+const frame = useTemplateRef<{ $el: HTMLElement }>('frame');
 
-defineProps<{ title?: string }>();
+/** Inertia restores the scroll of the elements that carry `scroll-region`. */
+onMounted(() => frame.value?.$el.querySelector('.ui-app__main')?.setAttribute('scroll-region', ''));
 </script>
 
 <template>
@@ -15,29 +29,19 @@ defineProps<{ title?: string }>();
         <slot name="head"></slot>
     </Head>
 
-    <main class="d-flex flex-column w-100 h-100 overflow-hidden">
-        <Navbar>
-            <template #nav>
-                <slot name="nav">
-                    <OfficeNavigation></OfficeNavigation>
-                </slot>
-            </template>
-        </Navbar>
+    <UiAppLayout ref="frame" plain>
+        <template #navbar>
+            <Navbar></Navbar>
+        </template>
 
-        <section id="actions" class="p-2">
+        <template #toolbar>
             <slot name="actions"></slot>
-        </section>
+        </template>
 
-        <section id="alerts" class="px-2">
-            <FlashMessages></FlashMessages>
-        </section>
+        <FlashMessages></FlashMessages>
 
-        <section id="content" class="overflow-x-hidden overflow-y-auto" scroll-region="">
-            <h1 v-if="title" class="org-title">{{ title }}</h1>
+        <UiPageTitle v-if="title && showTitle" :title="title"></UiPageTitle>
 
-            <div class="px-3 pb-3">
-                <slot></slot>
-            </div>
-        </section>
-    </main>
+        <slot></slot>
+    </UiAppLayout>
 </template>

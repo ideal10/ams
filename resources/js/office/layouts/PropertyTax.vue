@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import Layout from '@/office/layouts/Default.vue';
 
-defineProps<{ title?: string }>();
+withDefaults(defineProps<{ title?: string; showTitle?: boolean }>(), { showTitle: true });
 </script>
 
 <template>
-    <Layout :title="title">
+    <Layout :title="title" :show-title="showTitle">
         <template #head>
             <slot name="head"></slot>
         </template>

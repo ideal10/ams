@@ -1,77 +1,63 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { UiModuleNav, type UiSidebarItem } from '@ideal10/stylebook';
 import { useAppName } from '@/shared/composables/useAppName';
+import { stylebookIcon } from '@/shared/stylebookIcon';
 import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
+import { navigationLeaves, useActiveNavigation } from '@/office/composables/useActiveNavigation';
 import NavigationSearch from '@/office/components/navbars/NavigationSearch.vue';
+import type { NavigationNode } from '@/office/types/Navigation';
 import type { OfficePageProps } from '@/office/types/OfficePageProps';
 
+/**
+ * The top bar of the Office: the product, the module menu, the entries of the
+ * current module (the ones that do not fit go into "Más"), the shortcut search
+ * (Ctrl+K) and the user. Inside Financiero it is the compact one, with the
+ * entries and the search only.
+ */
 const appName = useAppName();
 const page = usePage<OfficePageProps>();
 const isEmbedded = useIsEmbedded();
 
-const user = page.props.auth.user;
-const currentModule = computed(() => page.props.navigation?.module ?? null);
-const modules = computed(() => page.props.navigation?.modules ?? []);
+const nodes = computed<NavigationNode[]>(() => page.props.navigation?.items ?? []);
+const { activeKey } = useActiveNavigation(nodes);
 
-const dashboardUrl = '/office';
-const logoutUrl = '/office/logout';
+/** A divider has no label: the menu passes `divider` on to its dropdown, which draws a line. */
+function toMenu(list: NavigationNode[]): UiSidebarItem[] {
+    return list.map(node => node.divider
+        ? ({ divider: true } as unknown as UiSidebarItem)
+        : { key: node.key, label: node.label ?? '', href: node.href ?? undefined, children: toMenu(node.children) });
+}
+
+const items = computed(() => toMenu(nodes.value.filter(node => !node.divider)));
+const activeHref = computed(() => navigationLeaves(nodes.value).find(node => node.key === activeKey.value)?.href ?? '');
+
+const modules = computed(() => (page.props.navigation?.modules ?? []).map(module => ({
+    key: module.key,
+    label: module.label,
+    href: module.href,
+    icon: stylebookIcon(module.icon, 'grid'),
+})));
+
+const isSearching = ref(false);
 </script>
 
 <template>
-    <nav class="priv-navbar" :class="{ 'priv-navbar--compact': isEmbedded }">
-        <div class="priv-navbar__left">
-            <template v-if="!isEmbedded">
-                <Link :href="dashboardUrl" class="priv-navbar__brand" title="Inicio general">
-                    <span class="priv-navbar__mark">A</span>
-                    <span class="priv-navbar__name">{{ appName }}</span>
-                </Link>
+    <UiModuleNav
+        :product="appName"
+        mark="A"
+        home-href="/office"
+        :modules="modules"
+        :module="page.props.navigation?.module?.key ?? ''"
+        :items="items"
+        :active="activeHref"
+        :user="page.props.auth.user?.name ? { name: page.props.auth.user.name } : null"
+        :searchable="Boolean(page.props.navigationIndex?.length)"
+        :compact="isEmbedded"
+        @search="isSearching = true"
+        @logout="router.post('/office/logout')"
+    ></UiModuleNav>
 
-                <div v-if="modules.length" class="dropdown priv-navbar__modules">
-                    <button
-                        type="button"
-                        class="priv-nav-btn priv-navbar__module-toggle dropdown-toggle"
-                        data-bs-toggle="dropdown"
-                        aria-expanded="false"
-                    >
-                        <i :class="`bi bi-${currentModule?.icon ?? 'grid'}`"></i>
-                        <span class="priv-navbar__module-label">{{ currentModule?.label ?? 'Módulos' }}</span>
-                    </button>
-
-                    <div class="dropdown-menu p-2">
-                        <Link :href="dashboardUrl" class="dropdown-item px-1" :class="{ active: currentModule === null }">
-                            <i class="bi bi-grid me-2"></i>Inicio general
-                        </Link>
-                        <hr class="dropdown-divider">
-                        <Link
-                            v-for="module in modules"
-                            :key="module.key"
-                            :href="module.href"
-                            class="dropdown-item px-1"
-                            :class="{ active: currentModule?.key === module.key }"
-                        >
-                            <i :class="`bi bi-${module.icon} me-2`"></i>{{ module.label }}
-                        </Link>
-                    </div>
-                </div>
-            </template>
-
-            <slot name="nav"></slot>
-        </div>
-
-        <div class="priv-navbar__right">
-            <NavigationSearch v-if="page.props.navigationIndex?.length"></NavigationSearch>
-
-            <template v-if="!isEmbedded">
-                <span v-if="user?.name" class="priv-navbar__user">{{ user.name }}</span>
-                <Link
-                    :href="logoutUrl"
-                    method="post"
-                    as="button"
-                    class="btn btn-sm btn-outline-secondary"
-                    title="Cerrar sesión"
-                ><i class="bi bi-box-arrow-right priv-navbar__logout-icon"></i><span class="priv-navbar__logout-label">Cerrar sesión</span></Link>
-            </template>
-        </div>
-    </nav>
+    <NavigationSearch v-model="isSearching"></NavigationSearch>
 </template>

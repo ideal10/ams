@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { computed, inject, onMounted, useTemplateRef } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { UiMenuSearch } from '@ideal10/stylebook';
 import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
-import type { NavigationIndexEntry } from '@/office/types/Navigation';
 import type { OfficePageProps } from '@/office/types/OfficePageProps';
 import type { Actions } from '@/shared/actions_plugin';
 
@@ -18,98 +18,46 @@ const emit = defineEmits<{ navigated: [] }>();
 const page = usePage<OfficePageProps>();
 const isEmbedded = useIsEmbedded();
 const $actions = inject<Actions>('$actions');
+const root = useTemplateRef<HTMLElement>('root');
 
-const query = ref('');
-const selected = ref(0);
-const input = ref<HTMLInputElement | null>(null);
+type SearchItem = { label: string; module: string; href: string; target?: string };
 
-function normalize(value: string): string {
-    return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-}
-
-const results = computed<NavigationIndexEntry[]>(() => {
-    const terms = normalize(query.value).split(/\s+/).filter(Boolean);
-
-    if (!terms.length) {
-        return [];
-    }
-
-    return (page.props.navigationIndex ?? [])
-        .filter(entry => {
-            const haystack = normalize([entry.module, entry.group ?? '', entry.label].join(' '));
-
-            return terms.every(term => haystack.includes(term));
-        })
-        .slice(0, props.limit);
-});
-
-watch(results, () => (selected.value = 0));
-
-function go(entry: NavigationIndexEntry | undefined) {
-    if (!entry) {
-        return;
-    }
-
+const items = computed<SearchItem[]>(() => {
     const currentModule = page.props.navigation?.module?.key ?? null;
 
-    if (isEmbedded && entry.module_key !== currentModule) {
-        $actions?.openUrl(new URL(entry.href, window.location.origin).toString(), '_blank');
-    } else {
-        router.visit(entry.href);
+    return (page.props.navigationIndex ?? []).map(entry => ({
+        label: entry.label,
+        module: [entry.module, entry.group].filter(Boolean).join(' › '),
+        href: entry.href,
+        // A plain link (never Inertia's), so the click can be taken over below.
+        target: isEmbedded && entry.module_key !== currentModule ? '_blank' : undefined,
+    }));
+});
+
+function onSelect(item: SearchItem, event?: Event): void {
+    if (item.target === '_blank') {
+        event?.preventDefault();
+        $actions?.openUrl(new URL(item.href, window.location.origin).toString(), '_blank');
     }
 
-    query.value = '';
     emit('navigated');
-}
-
-function move(step: number) {
-    if (results.value.length) {
-        selected.value = (selected.value + step + results.value.length) % results.value.length;
-    }
 }
 
 onMounted(() => {
     if (props.autofocus) {
-        input.value?.focus();
+        root.value?.querySelector('input')?.focus();
     }
 });
 </script>
 
 <template>
-    <div class="priv-nav-search">
-        <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-search"></i></span>
-            <input
-                ref="input"
-                v-model="query"
-                type="search"
-                class="form-control"
-                placeholder="Ir a… (ej. facturas, mutaciones, roles)"
-                aria-label="Buscar una opción del menú"
-                autocomplete="off"
-                @keydown.down.prevent="move(1)"
-                @keydown.up.prevent="move(-1)"
-                @keydown.enter.prevent="go(results[selected])"
-            >
-        </div>
-
-        <div v-if="query.trim()" class="list-group mt-2">
-            <button
-                v-for="(entry, index) in results"
-                :key="entry.key"
-                type="button"
-                class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                :class="{ active: index === selected }"
-                @mouseenter="selected = index"
-                @click="go(entry)"
-            >
-                <span>
-                    <span class="small opacity-75">{{ entry.module }}<template v-if="entry.group"> › {{ entry.group }}</template> ›</span>
-                    {{ entry.label }}
-                </span>
-                <i v-if="isEmbedded && entry.module_key !== page.props.navigation?.module?.key" class="bi bi-box-arrow-up-right small"></i>
-            </button>
-            <div v-if="!results.length" class="list-group-item text-muted-priv small">Sin resultados.</div>
-        </div>
+    <div ref="root" class="min-h-64">
+        <UiMenuSearch
+            class="w-full!"
+            :items="items"
+            :limit="limit"
+            placeholder="Ir a… (ej. facturas, mutaciones, roles)"
+            @select="onSelect"
+        ></UiMenuSearch>
     </div>
 </template>
