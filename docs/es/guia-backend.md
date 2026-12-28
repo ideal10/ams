@@ -1,6 +1,6 @@
 # Guía de Backend
 
-El código de backend de AMS es Laravel 13 sobre PHP 8.2. La estructura 0.2 usa
+El código de backend de AMS es Laravel 13 sobre PHP 8.5 o superior (las imágenes y CI usan 8.6). La estructura 0.2 usa
 namespaces por portal para mantener separados el comportamiento de la
 plataforma (Admin), el de los funcionarios tenant (portal Office) y el de la
 ciudadanía (portal Counter).

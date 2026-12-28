@@ -7,7 +7,7 @@ It is not a deployment guide.
 
 Backend:
 
-- PHP 8.2 or compatible with `composer.json`;
+- PHP 8.5 or newer (the images and CI use 8.6);
 - Laravel 13;
 - MySQL/MariaDB as the primary configured database;
 - Stancl Tenancy;

@@ -1,6 +1,6 @@
 # Plan: Office/Counter portals, Admin flattening and entity hierarchy (`feature/entity-portals`)
 
-Planned only. This branch lands first, directly on `main`, and gets re-planned in detail against the current `main` before implementation. It is the bottom of a four-branch stack: `feature/tenant-settings`, then `feature/ideal10-site-merge`, then `feature/ideal10-oauth-sso` land after it as separate releases. The order, the shared entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`, which lives on this branch.
+Implemented; status in `docs/plans/entity-portals-handoff.md`. This branch is the first of the stack and lands directly on `main`. The order, the shared entity model and the stacking rules are in the roadmap, `ideal10-ecosystem.md`, which lives on the next branch (`git show origin/feature/treasury-transaction-interim-log:docs/plans/ideal10-ecosystem.md`).
 
 ## Vocabulary
 

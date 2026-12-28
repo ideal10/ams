@@ -1,13 +1,29 @@
-# Handoff: entity portals (as of 2026-12-17)
+# Handoff: entity portals (as of 2026-12-28)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap of the stacked branches; it lives on
-`feature/treasury-transaction-interim-log` and this branch keeps that copy), then
+Read the roadmap of the stacked branches, `ideal10-ecosystem.md` (it lives one branch up:
+`git show origin/feature/treasury-transaction-interim-log:docs/plans/ideal10-ecosystem.md`), then
 `docs/plans/entity-portals.md` (the plan, its production rollout, and the implementation
 decisions and notes). This note is what a new session needs to finish the branch.
 
 ## Where things are
 
-**Restack of 2026-12-17 (current state; the bullets after this block are older history).**
+**Current state (2026-12-28).**
+
+- This branch is **first in the stack**, directly on `main`, since 2026-12-26. The ledger branch,
+  `feature/treasury-transaction-interim-log`, is now the second one. Financiero's `main` calls AMS under
+  `/office`, which only this branch serves, so this one is released first.
+- It holds no ledger code. It keeps the central Pennant connection and the whole morph-alias migration,
+  which skips the ledger tables when they do not exist. Everything below about ledger files describes
+  what is now in the ledger branch.
+- The submodule pins Financiero `main`, as AMS `main` does: this branch has no companion commits.
+- Four general fixes moved down here on 2026-12-28 from site-merge and ica-tax, because the code they fix
+  is already on `main`: the `is_active` cast, the job failed on a fatal memory error, the audit of a central
+  model first read inside a tenant, and the Counter sign-in and sign-up limits.
+- Current tips, pins and backups of the stack: `docs/plans/stack-handoff.md` on `feature/ica-tax`.
+- The tips, push states and `backup/*` names below are history: later restacks rewrote those hashes and
+  the backups named here were deleted on 2026-12-26.
+
+**Restack of 2026-12-17 (history, when this branch was second).**
 
 - The branch is now **second in the stack**, on `feature/treasury-transaction-interim-log` (the
   ledger branch, itself on `main` `f8156a52`). It was moved with
@@ -143,17 +159,13 @@ Follow-up fixes after Phase 6, each its own commit:
 ## Next steps (Phase 7)
 
 1. Full suite (with the user's OK).
-2. Done 2026-12-17: the restack, Financiero's `feature/entity-portals` and all backups are pushed, the ledger branch
-   first. The ledger branch merges first; this branch's PR then targets `main`. Work is paused at the user's request.
-3. Back up and restack the downstream branches (tenant-settings onward) onto the new tip, then update the
-   roadmap's "Resume here" block on the ledger branch.
-4. Open the PR to `main` (no attribution lines). The PR template has Office and Counter checkboxes.
-5. Keep the downstream branches restacked on this branch (restacked and pushed 2026-12-10; push
-   again with `--force-with-lease` after any rewrite, after asking).
-6. Release follows `docs/plans/entity-portals.md`, "Production rollout".
+2. Done: this branch is first and every branch above it is restacked on it.
+3. After any rewrite, restack the branches above (roadmap, "Stacking rules") and update the stack handoff.
+4. Open the PR to `main`, first of the stack (no attribution lines). The PR template has Office and Counter checkboxes.
+5. Release follows `docs/plans/entity-portals.md`, "Production rollout".
 
 Optional leftovers: Office components still use `priv-` CSS class prefixes (internal only);
-`docs/es/guia-backend.md` says PHP 8.2; `docs/es/brechas.md` references `RateCapCallables`, which no
+`docs/es/brechas.md` references `RateCapCallables`, which no
 longer exists.
 
 ## Running things locally

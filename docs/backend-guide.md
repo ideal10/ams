@@ -1,6 +1,6 @@
 # Backend Guide
 
-AMS backend code is Laravel 13 on PHP 8.2. The 0.2 structure uses portal
+AMS backend code is Laravel 13 on PHP 8.5 or newer (the images and CI use 8.6). The 0.2 structure uses portal
 namespaces (`App\Office`, `App\Counter`) and the top-level Admin (central)
 namespaces to keep platform, tenant staff, and citizen behavior separate.
 
