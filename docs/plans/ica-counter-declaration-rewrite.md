@@ -37,6 +37,9 @@
 - Only the Tailwind design (`resources/js/counter/tailwind/pages/ica-tax/Form.vue`) is rewritten. The Bootstrap `pages/ica-tax/Form.vue` is untouched; **drop it when the `counter-restyle` flag goes away.**
 - Rows 1 to 40 are all on the form. Computed rows are read-only and fill from `declarations.preview`, including sanctions (31), discount (36) and interest (37).
 - Sections F (signatures) and the QR block stay on the declaration page.
+- Validation: `SaveCounterDeclarationRequest` (Counter only) now refuses row 9 above row 8, deductions (rows 11 to 15) above row 10, and a repeated economic activity. The form shows the same messages as hints; the server stays authoritative. The Office request is unchanged.
+- Amounts: typed rows mask thousands separators while typing (es-CO); the model sent to the server is raw digits.
+- Header: the preview returns `due_on` from the due-date calendar and the header shows it. Department and municipality stay as DANE codes in section A, because the repo has no DANE catalog; names need a seeded lookup table or a vetted DANE list first. "Número de formulario" keeps "Se asigna al presentar".
 
 ## Mapping: CS3 field to FormLine and request key
 Row numbers are the same in CS3 and `FormLine` (8 to 40). Typed rows are `FormLine::inputs()`, sent as `amounts.<line>`.
@@ -64,4 +67,4 @@ CS3 fields AMS has no line for, and so are not on the page: consortium (`IsCons`
 
 Where CS3 and the engine disagree, the page follows the engine: row 16 subtracts rows 11 to 15 (CS3's label says "menos 1"), interest and discount come from the engine's dated rules, and nothing copies the `NaN` discount dates.
 
-Client hints: the server enforces non-negative amounts, a chosen activity and an income per activity row, so those errors show on the row. It does **not** enforce "deductions not above row 10", "row 9 not above row 8" or "no repeated activity", so the page shows no hint for them; add the server rules first if wanted.
+Client hints: the server enforces non-negative amounts, a chosen activity and an income per activity row, plus (since the decisions above) rows 9 and 10, the deductions and repeated activities. All of them show on the row.
