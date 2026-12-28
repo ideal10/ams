@@ -19,7 +19,7 @@ export function useIcaRegistrationForm(props: { identificationTypes: IcaPortalOp
             mobile_phone: '',
             department_code: '',
             municipality_code: '',
-            tax_regime: '49',
+            tax_regime: '2',
         },
         commercial_name: '',
         regime: props.regimes[0]?.value ?? 'ordinary',

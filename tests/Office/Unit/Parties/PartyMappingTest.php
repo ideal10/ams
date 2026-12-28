@@ -68,4 +68,12 @@ class PartyMappingTest extends TestCase
         ], TerceroMapper::toTercero($party)->body());
         $this->assertSame(['is_taxpayer' => false, 'expected_fingerprint' => 'a', 'user_document' => '1010'], TerceroMapper::toTercero(['is_taxpayer' => false], 'a', '1010')->body());
     }
+
+    public function test_the_dian_iva_codes_are_sent_as_financieros_regime_ids(): void
+    {
+        $this->assertSame('2', TerceroMapper::toTercero(['tax_regime' => '49'])->taxRegime);
+        $this->assertSame('1', TerceroMapper::toTercero(['tax_regime' => '48'])->taxRegime);
+        $this->assertSame('2', TerceroMapper::toTercero(['tax_regime' => '2'])->taxRegime);
+        $this->assertArrayNotHasKey('tax_regime', TerceroMapper::toTercero(['tax_regime' => null])->body());
+    }
 }

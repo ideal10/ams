@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Treasury\IcaTax;
 
+use App\Enums\IdType;
 use App\Office\Enums\Parties\PersonType;
 use App\Office\Enums\Treasury\IcaTax\TaxpayerRegime;
 use App\Office\Enums\Treasury\IcaTax\TaxpayerStatus;
@@ -125,7 +126,7 @@ class TaxpayerRegistration
     {
         IcaFilingService::assertAvailable();
 
-        $number = IdentificationNumber::normalize((string) $data['identification_number']);
+        $number = IdentificationNumber::normalize((string) $data['identification_number'], IdType::tryFrom((string) ($data['party']['identification_type'] ?? '')));
         $party = self::existingParty($number);
 
         if ($party !== null && Taxpayer::query()->where('party_id', $party->id)->exists()) {

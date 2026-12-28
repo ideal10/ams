@@ -22,6 +22,12 @@ final class TerceroMapper
     ];
 
     /**
+     * DIAN tax responsibility codes a form may send for the IVA regime, and
+     * Financiero's `regimen` ids (1 responsible for IVA, 2 not responsible).
+     */
+    private const array DIAN_REGIMES = ['48' => '1', '49' => '2'];
+
+    /**
      * A Financiero third party as party attributes. An unknown document type
      * keeps `$fallbackType`.
      *
@@ -59,7 +65,8 @@ final class TerceroMapper
 
     /**
      * Party attributes as a Financiero save. The verification digit, the
-     * display name and the active flag are Financiero's to set.
+     * display name and the active flag are Financiero's to set. The tax
+     * regime is Financiero's id; the DIAN codes 48 and 49 are translated.
      *
      * @param  array<string, mixed>  $party
      * @param  string|null  $userDocument  who saves it
@@ -71,6 +78,7 @@ final class TerceroMapper
         $personType = $party['person_type'] ?? null;
         $personType = $personType instanceof PersonType ? $personType : PersonType::tryFrom((string) $personType);
 
+        $party['tax_regime'] = self::DIAN_REGIMES[(string) ($party['tax_regime'] ?? '')] ?? ($party['tax_regime'] ?? null);
         $same = [];
 
         foreach (self::SAME_KEYS as $key) {

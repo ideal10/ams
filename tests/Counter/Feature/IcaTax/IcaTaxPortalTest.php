@@ -25,9 +25,12 @@ use Database\Factories\Counter\Models\CounterUserFactory;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Parties\PartyFactory;
 use Database\Factories\Office\Models\Treasury\IcaTax\TaxpayerFactory;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Office\Feature\Concerns\MakesIcaTaxSetup;
+use Tests\Office\Feature\Parties\Concerns\FakesFinancieroTerceros;
 use Tests\TenantTestCase;
 
 /**
@@ -39,6 +42,7 @@ use Tests\TenantTestCase;
  */
 class IcaTaxPortalTest extends TenantTestCase
 {
+    use FakesFinancieroTerceros;
     use MakesIcaTaxSetup;
 
     private OfficeUser $staff;
@@ -330,6 +334,71 @@ class IcaTaxPortalTest extends TenantTestCase
         $this->actingAs($this->staff, 'office')
             ->post(route('office.treasury.ica_portal.reject', $request), ['note' => 'Tarde'], ['X-Inertia' => 'true'])
             ->assertSessionHas('office.error', __('exceptions.office.ica_tax.request_reviewed'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function newCompanyRegistration(string $regime): array
+    {
+        return [
+            'identification_number' => '900.633.164-0',
+            'party' => [
+                'identification_type' => 'nit', 'person_type' => 'legal', 'business_name' => 'IDEAL 10 SAS', 'address' => 'CARRERA 20',
+                'email' => 'info@ideal10.co', 'mobile_phone' => '3001234567', 'department_code' => '51', 'municipality_code' => '001', 'tax_regime' => $regime,
+            ],
+            'regime' => 'ordinary',
+            'registered_on' => '2025-02-01',
+            'establishment' => ['name' => 'SOFTWARE'],
+            'activities' => [$this->activity->id],
+            'role' => 'taxpayer',
+        ];
+    }
+
+    public function test_approving_a_new_company_sends_its_nit_without_the_check_digit_and_financieros_regime(): void
+    {
+        app()->forgetInstance(HttpFactory::class);
+        Http::clearResolvedInstance(HttpFactory::class);
+        Http::fake(['*terceros-save*' => $this->saved([
+            'identification_number' => '900633164', 'document_type' => '31', 'person_type' => 'legal', 'business_name' => 'IDEAL 10 SAS', 'name' => 'IDEAL 10 SAS',
+        ], isNew: true)]);
+
+        $this->actingAs($this->citizen, 'counter')
+            ->post(route('counter.ica.registration.store'), $this->newCompanyRegistration('49'))
+            ->assertRedirect(route('counter.ica.index'));
+        $request = RegistrationRequest::query()->sole();
+        $this->assertSame('900633164', $request->identification);
+
+        $this->actingAs($this->staff, 'office')
+            ->post(route('office.treasury.ica_portal.approve', $request), ['is_withholding_agent' => false, 'is_self_withholder' => false, 'is_large_taxpayer' => false])
+            ->assertSessionHasNoErrors();
+
+        Http::assertSent(fn (Request $sent) => str_ends_with($sent->url(), '/api/terceros-save')
+            && $sent['identification_number'] === '900633164'
+            && $sent['document_type'] === '31'
+            && $sent['person_type'] === 'legal'
+            && $sent['tax_regime'] === '2');
+        $this->assertSame(RegistrationRequestStatus::APPROVED, $request->refresh()->status);
+        $this->assertSame('900633164', Taxpayer::query()->whereRelation('party', 'identification_number', '900633164')->sole()->party->identification_number);
+    }
+
+    public function test_a_refusal_from_financiero_is_flashed_and_leaves_the_request_pending(): void
+    {
+        app()->forgetInstance(HttpFactory::class);
+        Http::clearResolvedInstance(HttpFactory::class);
+        Http::fake(['*terceros-save*' => Http::response(['ok' => false, 'outcome' => null, 'code' => 'data.payload_invalid', 'retryable' => false, 'message' => 'Por favor, completa los campos de Tipo persona, Regimen, Tipo documento y Documento.'], 422)]);
+
+        $this->actingAs($this->citizen, 'counter')->post(route('counter.ica.registration.store'), $this->newCompanyRegistration('2'));
+        $request = RegistrationRequest::query()->sole();
+        $this->actingAs($this->staff, 'office')
+            ->post(route('office.treasury.ica_portal.approve', $request), ['is_withholding_agent' => false], ['X-Inertia' => 'true'])
+            ->assertSessionHas('office.error', __('exceptions.office.parties.financiero_rejected', [
+                'number' => '900633164',
+                'reason' => 'Por favor, completa los campos de Tipo persona, Regimen, Tipo documento y Documento.',
+            ]));
+
+        $this->assertSame(RegistrationRequestStatus::PENDING, $request->refresh()->status);
+        $this->assertFalse(Taxpayer::query()->whereRelation('party', 'identification_number', '900633164')->exists());
     }
 
     public function test_a_rejection_needs_a_note(): void
