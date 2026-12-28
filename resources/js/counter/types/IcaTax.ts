@@ -91,6 +91,47 @@ export interface IcaPortalDraft {
     withholdings: { identification: string; name: string; amount: string }[];
 }
 
+/** One line of the printed form (8 to 40); `editable` lines are the ones the taxpayer types. */
+export interface IcaSheetLine {
+    line: number;
+    label: string;
+    editable: boolean;
+}
+
+/** Section A of the printed form (rows 1 to 7), read-only. */
+export interface IcaTaxpayerSheet {
+    name: string;
+    identification_type: string;
+    identification_number: string;
+    verification_digit: string | null;
+    person_type: string;
+    address: string | null;
+    department_code: string | null;
+    municipality_code: string | null;
+    phone: string | null;
+    email: string | null;
+    establishments: number;
+}
+
+/** What the engine works out for one activity row of line 17. */
+export interface IcaActivityPreview {
+    economic_activity_id: number | null;
+    rate_per_mil: string;
+    tax: string;
+}
+
+/** The answer of `declarations.preview`. */
+export interface IcaPortalPreview {
+    lines: IcaPortalLine[];
+    activities?: IcaActivityPreview[];
+    total: string;
+}
+
+export interface IcaPortalActivityRow {
+    economic_activity_id: number | null;
+    income: string;
+}
+
 export interface IcaPortalFormProps {
     taxpayer: IcaPortalTaxpayer;
     declaration: IcaPortalDraft | null;
@@ -98,6 +139,8 @@ export interface IcaPortalFormProps {
     activityTypes: IcaPortalOption[];
     activities: { id: number; code: string; name: string }[];
     lines: IcaPortalLine[];
+    sheetLines: IcaSheetLine[];
+    taxpayerSheet: IcaTaxpayerSheet;
     maxYear: number;
 }
 
