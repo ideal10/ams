@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { UiButton, UiSelect, UiTable } from '@ideal10/stylebook';
+import { UiButton, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
 import { usePermissions } from '@/office/composables/usePermissions';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -30,7 +30,7 @@ const statusLabels = Object.fromEntries(props.statuses.map((option) => [option.v
 
 const statusOptions = [{ value: '', label: 'Todos' }, ...props.statuses];
 
-const columns = [
+const columns: UiColumn[] = [
     { key: 'consecutive', label: '#' },
     { key: 'status', label: 'Estado' },
     { key: 'lines_count', label: 'Líneas' },

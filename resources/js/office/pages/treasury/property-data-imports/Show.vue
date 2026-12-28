@@ -150,7 +150,7 @@ const emptyMessage = computed(() => {
         <UiTable
             :columns="columns"
             :rows="details.data"
-            :row-tone="(d: Detail) => (d.exception ? 'danger' : null)"
+            :row-tone="(d: Detail) => (d.exception ? 'danger' : undefined)"
             :empty="`${emptyTitle} ${emptyMessage}`"
         >
             <template v-for="key in ['cadastral_code', 'owner_name', 'document', 'address', 'appraisal_value']" #[`cell-${key}`]="{ row }">{{ row[key] ?? '—' }}</template>

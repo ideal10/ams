@@ -4,8 +4,8 @@ import { ref, reactive, computed } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
-import ActiveToggle from '@/office/components/status/ActiveToggle.vue';
+import { UiBadge, UiButton, UiFormGrid, UiInput, UiPanel, UiSelect, UiStatusToggle, UiTable, UiTooltip } from '@ideal10/stylebook';
+import type { UiColumn } from '@ideal10/stylebook';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { edit as editStatute, debug as debugStatute } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/StatuteController';
 import { create as createConcept, edit as editConcept, destroy as destroyConcept, activeToggle as conceptActiveToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptController';
@@ -67,14 +67,32 @@ const sortedConcepts = computed(() => {
     });
 });
 
-// Hover popover (caps)
-const hoveredModifier = ref<{ label: string; detail: string } | null>(null);
-const popoverPos = ref({ x: 0, y: 0 });
+const conceptColumns: UiColumn[] = [
+    { key: 'type_label', label: 'Tipo' },
+    { key: 'min_value', label: 'Valor mínimo', align: 'right' },
+    { key: 'parent', label: 'Concepto padre' },
+    { key: 'rates', label: 'Tarifas', align: 'center' },
+    { key: 'caps', label: 'Topes' },
+    { key: 'options', label: 'Opciones', align: 'center' },
+    { key: 'is_active', label: 'Estado' },
+    { key: 'actions', label: 'Acciones' },
+];
 
-function showPopover(e: MouseEvent, label: string, detail: string) {
-    hoveredModifier.value = { label, detail };
-    popoverPos.value = { x: e.clientX + 14, y: e.clientY - 8 };
-}
+const destinationCodeOptions = [
+    { value: '', label: '— Ninguno —' },
+    { value: 'R', label: 'R — Residencial' },
+    { value: 'S', label: 'S — VIS' },
+];
+
+const propertyTypeOptions = computed(() => [
+    { value: null, label: '— Ninguno —' },
+    ...props.propertyTypes.map((pt) => ({ value: pt.id, label: `${pt.name} (${pt.code})` })),
+]);
+
+const economicDestinationOptions = computed(() => [
+    { value: null, label: '— Ninguno —' },
+    ...props.economicDestinations.map((dest) => ({ value: dest.id, label: dest.name })),
+]);
 
 // Debug panel state
 const debugVisible = ref(false);
@@ -95,11 +113,11 @@ async function runDebug() {
     try {
         const params = new URLSearchParams();
         params.set('year', String(debugForm.year));
-        if (debugForm.stratum !== null) { params.set('stratum', String(debugForm.stratum)); }
-        if (debugForm.property_type_id !== null) { params.set('property_type_id', String(debugForm.property_type_id)); }
-        if (debugForm.economic_destination_id !== null) { params.set('economic_destination_id', String(debugForm.economic_destination_id)); }
+        if (debugForm.stratum !== null && (debugForm.stratum as unknown) !== '') { params.set('stratum', String(debugForm.stratum)); }
+        if (debugForm.property_type_id !== null && (debugForm.property_type_id as unknown) !== '') { params.set('property_type_id', String(debugForm.property_type_id)); }
+        if (debugForm.economic_destination_id !== null && (debugForm.economic_destination_id as unknown) !== '') { params.set('economic_destination_id', String(debugForm.economic_destination_id)); }
         if (debugForm.economic_destination_code) { params.set('economic_destination_code', debugForm.economic_destination_code); }
-        if (debugForm.appraisal !== null) { params.set('appraisal', String(debugForm.appraisal)); }
+        if (debugForm.appraisal !== null && (debugForm.appraisal as unknown) !== '') { params.set('appraisal', String(debugForm.appraisal)); }
 
         const response = await fetch(debugStatute.url(props.statute) + '?' + params.toString(), {
             headers: { Accept: 'application/json' },
@@ -113,10 +131,6 @@ async function runDebug() {
 const { can } = usePermissions();
 </script>
 
-<style scoped>
-.badge-cursor-default { cursor: default; }
-</style>
-
 <template>
     <Layout :title="statute.name">
         <template #actions>
@@ -124,225 +138,157 @@ const { can } = usePermissions();
         </template>
 
         <!-- Statute summary -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h6 class="card-title mb-0 fw-semibold">Detalles del Estatuto</h6>
-                    <button v-if="can('treasury.statutes.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editStatute(statute))">
-                        Editar
-                    </button>
+        <UiPanel title="Detalles del Estatuto">
+            <template #actions>
+                <UiButton v-if="can('treasury.statutes.manage')" size="sm" label="Editar" @click="router.get(editStatute(statute))"></UiButton>
+            </template>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-note">
+                <div>
+                    <span class="text-muted">Vigencia:</span>
+                    {{ statute.applies_from_year ?? '—' }}
+                    <template v-if="statute.applies_from_month"> / {{ formatMonth(statute.applies_from_month) }}</template>
+                    —
+                    {{ statute.applies_to_year ?? '∞' }}
+                    <template v-if="statute.applies_to_month"> / {{ formatMonth(statute.applies_to_month) }}</template>
                 </div>
-                <div class="row g-2 small">
-                    <div class="col-auto">
-                        <span class="text-muted">Vigencia:</span>
-                        {{ statute.applies_from_year ?? '—' }}
-                        <template v-if="statute.applies_from_month"> / {{ formatMonth(statute.applies_from_month) }}</template>
-                        —
-                        {{ statute.applies_to_year ?? '∞' }}
-                        <template v-if="statute.applies_to_month"> / {{ formatMonth(statute.applies_to_month) }}</template>
-                    </div>
-                    <div class="col-auto">
-                        <span class="text-muted">Inicio interés:</span>
-                        {{ statute.interest_start_year ?? '—' }}
-                        <template v-if="statute.interest_start_month"> / {{ formatMonth(statute.interest_start_month) }}</template>
-                    </div>
-                    <div class="col-auto">
-                        <span class="text-muted">Desc. incentivo en deuda:</span>
-                        <span :class="statute.has_incentive_discount_on_debt ? 'text-success' : 'text-danger'">
-                            {{ statute.has_incentive_discount_on_debt ? 'Sí' : 'No' }}
-                        </span>
-                    </div>
-                    <div v-if="statute.administrative_charge" class="col-auto">
-                        <span class="text-muted">Cargo adm.:</span>
-                        {{ formatFloat(statute.administrative_charge) }}
-                    </div>
-                    <div class="col-auto">
-                        <span :class="['badge', statute.is_active ? 'bg-success' : 'bg-secondary']">
-                            {{ statute.is_active ? 'Activo' : 'Inactivo' }}
-                        </span>
-                    </div>
+                <div>
+                    <span class="text-muted">Inicio interés:</span>
+                    {{ statute.interest_start_year ?? '—' }}
+                    <template v-if="statute.interest_start_month"> / {{ formatMonth(statute.interest_start_month) }}</template>
                 </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-muted">Desc. incentivo en deuda:</span>
+                    <UiBadge :tone="statute.has_incentive_discount_on_debt ? 'success' : 'danger'" :label="statute.has_incentive_discount_on_debt ? 'Sí' : 'No'"></UiBadge>
+                </div>
+                <div v-if="statute.administrative_charge">
+                    <span class="text-muted">Cargo adm.:</span>
+                    {{ formatFloat(statute.administrative_charge) }}
+                </div>
+                <UiBadge :tone="statute.is_active ? 'success' : 'neutral'" :label="statute.is_active ? 'Activo' : 'Inactivo'"></UiBadge>
             </div>
-        </div>
+        </UiPanel>
 
         <!-- Concepts section -->
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="mb-0 fw-semibold">Conceptos ({{ statute.concepts.length }})</h6>
-            <button
-                v-if="can('treasury.concepts.manage')"
-                type="button"
-                class="btn btn-sm btn-primary"
-                @click="router.get(createConcept({ statute_id: statute.id }))"
-            >
-                + Agregar concepto
-            </button>
-        </div>
+        <UiPanel :title="`Conceptos (${statute.concepts.length})`" flush>
+            <template #actions>
+                <UiButton
+                    v-if="can('treasury.concepts.manage')"
+                    variant="primary"
+                    size="sm"
+                    icon="add"
+                    label="Agregar concepto"
+                    @click="router.get(createConcept({ statute_id: statute.id }))"
+                ></UiButton>
+            </template>
 
-        <template v-if="sortedConcepts.length > 0">
-            <div class="mb-4">
-            <ResourceTable
-                :items="sortedConcepts"
-                empty-title="Sin conceptos."
-                empty-message=""
+            <UiTable
+                v-if="sortedConcepts.length > 0"
+                :columns="conceptColumns"
+                :rows="sortedConcepts"
+                empty="Sin conceptos."
             >
-                <template #headers>
-                    <th>Tipo</th>
-                    <th class="text-end">Valor mínimo</th>
-                    <th>Concepto padre</th>
-                    <th class="text-center">Tarifas</th>
-                    <th>Topes</th>
-                    <th>Opciones</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
+                <template #cell-type_label="{ row }">
+                    <span class="font-medium">{{ row.type_label }}</span>
                 </template>
-                <template #rows="{ items }">
-                    <tr v-for="concept in items" :key="concept.id">
-                        <td class="fw-medium">{{ concept.type_label }}</td>
-                        <td class="text-end">
-                            {{ concept.min_value !== null ? formatCurrency(Number(concept.min_value)) : '—' }}
-                        </td>
-                        <td>{{ concept.parent?.type_label ?? '—' }}</td>
-                        <td class="text-center">
-                            <span class="badge bg-secondary">{{ concept.rates?.length ?? 0 }}</span>
-                        </td>
-                        <td>
-                            <span
-                                v-for="c in concept.caps"
-                                :key="c.id"
-                                class="badge bg-warning text-dark me-1 badge-xs badge-cursor-default"
-                                @mouseenter="(e) => showPopover(e, capTypeLabels[c.type] ?? c.type, buildCapDetail(c))"
-                                @mouseleave="hoveredModifier = null"
-                            >{{ capTypeShortLabels[c.type] ?? c.type }}</span>
-                            <span v-if="!concept.caps?.length" class="text-muted small">—</span>
-                        </td>
-                        <td class="text-center small">
-                            <span v-if="concept.has_interest" class="badge bg-light text-dark border me-1 badge-xs">Interés</span>
-                            <span v-if="concept.has_interest_discount" class="badge bg-light text-dark border me-1 badge-xs">Desc. interés</span>
-                            <span v-if="concept.has_incentive_discount" class="badge bg-light text-dark border badge-xs">Desc. incentivo</span>
-                        </td>
-                        <ActiveToggle
+                <template #cell-min_value="{ row }">
+                    {{ row.min_value !== null ? formatCurrency(Number(row.min_value)) : '—' }}
+                </template>
+                <template #cell-parent="{ row }">{{ row.parent?.type_label ?? '—' }}</template>
+                <template #cell-rates="{ row }">
+                    <UiBadge tone="neutral" :label="row.rates?.length ?? 0"></UiBadge>
+                </template>
+                <template #cell-caps="{ row }">
+                    <span class="inline-flex flex-wrap gap-1">
+                        <UiTooltip
+                            v-for="c in row.caps"
+                            :key="c.id"
+                            :text="`${capTypeLabels[c.type] ?? c.type}: ${buildCapDetail(c)}`"
+                        >
+                            <UiBadge tone="warning" :label="capTypeShortLabels[c.type] ?? c.type"></UiBadge>
+                        </UiTooltip>
+                    </span>
+                    <span v-if="!row.caps?.length" class="text-muted">—</span>
+                </template>
+                <template #cell-options="{ row }">
+                    <span class="inline-flex flex-wrap justify-center gap-1">
+                        <UiBadge v-if="row.has_interest" tone="neutral" label="Interés"></UiBadge>
+                        <UiBadge v-if="row.has_interest_discount" tone="neutral" label="Desc. interés"></UiBadge>
+                        <UiBadge v-if="row.has_incentive_discount" tone="neutral" label="Desc. incentivo"></UiBadge>
+                    </span>
+                </template>
+                <template #cell-is_active="{ row }">
+                    <UiStatusToggle
+                        v-model="row.is_active"
+                        :disabled="!can('treasury.concepts.manage')"
+                        @update:model-value="router.patch(conceptActiveToggle(row))"
+                    ></UiStatusToggle>
+                </template>
+                <template #cell-actions="{ row }">
+                    <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                        <UiButton v-if="can('treasury.concepts.manage')" size="sm" label="Editar" @click="router.get(editConcept(row))"></UiButton>
+                        <ConfirmAction
                             permission="treasury.concepts.manage"
-                            v-model="concept.is_active"
-                            @update:model-value="router.patch(conceptActiveToggle(concept))"
-                        ></ActiveToggle>
-                        <td class="text-nowrap">
-                            <button v-if="can('treasury.concepts.manage')" type="button" class="btn btn-sm btn-outline-secondary me-1" @click="router.get(editConcept(concept))">
-                                Editar
-                            </button>
-                            <ConfirmAction
-                                permission="treasury.concepts.manage"
-                                label="Eliminar"
-                                message="¿Eliminar este concepto?"
-                                @confirm="router.delete(destroyConcept(concept))"
-                            ></ConfirmAction>
-                        </td>
-                    </tr>
+                            label="Eliminar"
+                            message="¿Eliminar este concepto?"
+                            @confirm="router.delete(destroyConcept(row))"
+                        ></ConfirmAction>
+                    </span>
                 </template>
-            </ResourceTable>
-            </div>
-        </template>
-        <p v-else class="text-muted small mb-4">Este estatuto no tiene conceptos. Agrega uno para configurar el cálculo del impuesto.</p>
+            </UiTable>
+            <p v-else class="p-3 text-note text-muted">Este estatuto no tiene conceptos. Agrega uno para configurar el cálculo del impuesto.</p>
+        </UiPanel>
 
         <!-- Debug panel -->
-        <div class="card mt-2">
-            <div class="card-header card-header-toggle d-flex justify-content-between align-items-center" @click="debugVisible = !debugVisible">
-                <span class="fw-semibold small">Probar tarifas</span>
-                <span class="text-muted small">{{ debugVisible ? '▲ Ocultar' : '▼ Mostrar' }}</span>
-            </div>
-            <div v-show="debugVisible" class="card-body">
-                <p class="text-muted small mb-3">
+        <UiPanel title="Probar tarifas">
+            <template #actions>
+                <UiButton size="sm" variant="link" :label="debugVisible ? '▲ Ocultar' : '▼ Mostrar'" @click="debugVisible = !debugVisible"></UiButton>
+            </template>
+            <div v-show="debugVisible" class="flex flex-col gap-3">
+                <p class="text-note text-muted">
                     Ingresa los atributos de un predio para ver cuáles tarifas de este estatuto aplicarían y cuál sería el impuesto base estimado.
                 </p>
-                <div class="row g-2 mb-3">
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Año</label>
-                        <input v-model.number="debugForm.year" type="number" class="form-control form-control-sm" :min="2000" :max="2100">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Estrato</label>
-                        <input v-model.number="debugForm.stratum" type="number" class="form-control form-control-sm" :min="1" :max="6">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Tipo de predio</label>
-                        <select v-model.number="debugForm.property_type_id" class="form-select form-select-sm">
-                            <option :value="null">— Ninguno —</option>
-                            <option v-for="pt in propertyTypes" :key="pt.id" :value="pt.id">{{ pt.name }} ({{ pt.code }})</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Destino económico</label>
-                        <select v-model.number="debugForm.economic_destination_id" class="form-select form-select-sm">
-                            <option :value="null">— Ninguno —</option>
-                            <option v-for="dest in economicDestinations" :key="dest.id" :value="dest.id">{{ dest.name }}</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Código destino</label>
-                        <select v-model="debugForm.economic_destination_code" class="form-select form-select-sm">
-                            <option value="">— Ninguno —</option>
-                            <option value="R">R — Residencial</option>
-                            <option value="S">S — VIS</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Avalúo catastral</label>
-                        <input v-model.number="debugForm.appraisal" type="number" class="form-control form-control-sm" :min="0" step="1000">
-                    </div>
+                <UiFormGrid :columns="3">
+                    <UiInput v-model="debugForm.year" label="Año" type="number" :min="2000" :max="2100"></UiInput>
+                    <UiInput v-model="debugForm.stratum" label="Estrato" type="number" :min="1" :max="6"></UiInput>
+                    <UiSelect v-model="debugForm.property_type_id" label="Tipo de predio" :options="propertyTypeOptions"></UiSelect>
+                    <UiSelect v-model="debugForm.economic_destination_id" label="Destino económico" :options="economicDestinationOptions"></UiSelect>
+                    <UiSelect v-model="debugForm.economic_destination_code" label="Código destino" :options="destinationCodeOptions"></UiSelect>
+                    <UiInput v-model="debugForm.appraisal" label="Avalúo catastral" type="number" :min="0" step="1000"></UiInput>
+                </UiFormGrid>
+                <div>
+                    <UiButton :disabled="debugLoading" :label="debugLoading ? 'Calculando…' : 'Probar tarifas'" @click="runDebug"></UiButton>
                 </div>
-                <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary"
-                    :disabled="debugLoading"
-                    @click="runDebug"
-                >
-                    {{ debugLoading ? 'Calculando…' : 'Probar tarifas' }}
-                </button>
 
                 <!-- Results -->
-                <div v-if="debugResult" class="mt-3">
-                    <p class="small text-muted mb-2">
+                <div v-if="debugResult" class="flex flex-col gap-2">
+                    <p class="text-note text-muted">
                         Resultados para el año <strong>{{ debugResult.year }}</strong>,
                         avalúo <strong>{{ formatFloat(debugResult.appraisal) }}</strong>
                         — {{ debugResult.rates.filter(r => r.would_apply).length }} de {{ debugResult.rates.length }} tarifas aplican.
                     </p>
-                    <div v-for="rate in debugResult.rates" :key="rate.id" class="border rounded p-2 mb-2 small">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-medium">{{ rateSettingTypeLabels[rate.type] ?? rate.type }}</span>
-                            <span :class="['badge', rate.would_apply ? 'bg-success' : 'bg-secondary']">
-                                {{ rate.would_apply ? 'Aplica' : 'No aplica' }}
-                            </span>
+                    <div v-for="rate in debugResult.rates" :key="rate.id" class="flex flex-col gap-1 rounded-control border border-line p-2 text-note">
+                        <div class="flex items-center justify-between">
+                            <span class="font-medium">{{ rateSettingTypeLabels[rate.type] ?? rate.type }}</span>
+                            <UiBadge :tone="rate.would_apply ? 'success' : 'neutral'" :label="rate.would_apply ? 'Aplica' : 'No aplica'"></UiBadge>
                         </div>
-                        <div class="text-muted mb-1">
+                        <div class="text-muted">
                             Tasa: {{ formatFloat(rate.value) }} / {{ rate.divisor ?? 1 }} = {{ formatFloat(rate.effective_rate * 100) }}‰
-                            <span v-if="rate.would_apply" class="ms-2 text-dark">
+                            <span v-if="rate.would_apply" class="ml-2 text-copy">
                                 → Impuesto base: <strong>{{ formatFloat(rate.base_tax) }}</strong>
                             </span>
                         </div>
-                        <div v-if="rate.filters.length > 0" class="d-flex flex-wrap gap-1">
-                            <span
+                        <div v-if="rate.filters.length > 0" class="flex flex-wrap gap-1">
+                            <UiBadge
                                 v-for="f in rate.filters"
                                 :key="f.id"
-                                :class="['badge', f.matched ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger']"
-                            >
-                                {{ filterTypeShortLabels[f.type] ?? f.type }}: {{ f.matched ? '✓' : '✗' }}
-                            </span>
+                                :tone="f.matched ? 'success' : 'danger'"
+                                :label="`${filterTypeShortLabels[f.type] ?? f.type}: ${f.matched ? '✓' : '✗'}`"
+                            ></UiBadge>
                         </div>
-                        <div v-else class="text-muted fst-italic">Sin filtros — aplica a todos los predios.</div>
+                        <div v-else class="italic text-muted">Sin filtros — aplica a todos los predios.</div>
                     </div>
                 </div>
             </div>
-        </div>
+        </UiPanel>
     </Layout>
-
-    <!-- Hover popover (teleported to body to avoid overflow clipping) -->
-    <Teleport to="body">
-        <div
-            v-if="hoveredModifier"
-            class="priv-cap-tooltip"
-            :style="{ top: popoverPos.y + 'px', left: popoverPos.x + 'px' }"
-        >
-            <div class="fw-semibold mb-1">{{ hoveredModifier.label }}</div>
-            <div class="text-muted-priv">{{ hoveredModifier.detail }}</div>
-        </div>
-    </Teleport>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
+import { UiBadge, UiButton } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
@@ -51,12 +52,10 @@ const { can } = usePermissions();
                 <tr v-for="statute in items" :key="statute.id">
                     <td class="text-center">{{ statute.id }}</td>
                     <td>
-                        <button type="button" class="btn btn-link p-0 text-start fw-medium" @click="router.get(show(statute))">
-                            {{ statute.name }}
-                        </button>
+                        <UiButton variant="link" size="sm" :label="statute.name" @click="router.get(show(statute))"></UiButton>
                     </td>
                     <td class="text-center">
-                        <span class="badge bg-secondary">{{ statute.rates_count }}</span>
+                        <UiBadge tone="neutral" :label="statute.rates_count"></UiBadge>
                     </td>
                     <td class="text-center">{{ statute.applies_from_year ?? '—' }}</td>
                     <td class="text-center">{{ statute.applies_to_year ?? '—' }}</td>
@@ -65,9 +64,7 @@ const { can } = usePermissions();
                         <span v-if="statute.interest_start_month"> / {{ formatMonth(statute.interest_start_month) }}</span>
                     </td>
                     <td class="text-center">
-                        <span :class="statute.has_incentive_discount_on_debt ? 'text-success' : 'text-danger'">
-                            {{ statute.has_incentive_discount_on_debt ? 'Sí' : 'No' }}
-                        </span>
+                        <UiBadge :tone="statute.has_incentive_discount_on_debt ? 'success' : 'danger'" :label="statute.has_incentive_discount_on_debt ? 'Sí' : 'No'"></UiBadge>
                     </td>
                     <RowActions
                         permission="treasury.statutes.manage"

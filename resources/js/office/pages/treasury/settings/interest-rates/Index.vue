@@ -3,6 +3,8 @@ import { usePermissions } from '@/office/composables/usePermissions';
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
+import { UiAlert, UiBadge, UiButton, UiInput, UiTable } from '@ideal10/stylebook';
+import type { UiColumn } from '@ideal10/stylebook';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { upsert, activeToggle, destroy } from '@/actions/App/Office/Http/Controllers/Treasury/InterestRateController';
 import { formatFloat, monthList } from '@/office/formatting';
@@ -17,20 +19,27 @@ const months = monthList();
 const monthAbbr = months.map((m) => m.name.slice(0, 3).replace(/\./, '').toUpperCase());
 
 const localYears = ref<number[]>([]);
-const newYearInput = ref<number | null>(null);
+const newYearInput = ref<number | string>('');
 
 const allYears = computed(() => {
     const combined = [...localYears.value, ...props.years];
     return [...new Set(combined)].sort();
 });
 
+const columns = computed<UiColumn[]>(() => [
+    { key: 'year', label: 'Año', align: 'center', width: '70px' },
+    ...monthAbbr.map((abbr, i) => ({ key: `m${i + 1}`, label: abbr, align: 'center' as const, width: '110px' })),
+]);
+
+const yearRows = computed(() => allYears.value.map((year) => ({ id: year, year })));
+
 function addYear() {
-    const y = newYearInput.value;
+    const y = Number(newYearInput.value);
     if (!y || allYears.value.includes(y)) {
         return;
     }
     localYears.value.push(y);
-    newYearInput.value = null;
+    newYearInput.value = '';
 }
 
 function getCell(year: number, month: number): InterestRate | undefined {
@@ -86,136 +95,77 @@ function deleteCell(cell: InterestRate) {
 const { can } = usePermissions();
 </script>
 
-<style scoped>
-.rate-cell-clickable { cursor: pointer; }
-.rate-cell-text { font-size: 0.7rem; line-height: 1.2; }
-.rate-input-label { font-size: 0.7rem; }
-.rate-error-text { font-size: 0.65rem; }
-.rate-action-btn { font-size: 0.6rem; padding: 1px 4px; }
-</style>
-
 <template>
     <Layout title="Tasas de Interés">
-        <p class="text-muted small mt-2">
-            Haz clic en cualquier celda para editar las tasas. Mor. = Moratorio, Cor. = Corriente.
-        </p>
+        <UiAlert tone="info" message="Haz clic en cualquier celda para editar las tasas. Mor. = Moratorio, Cor. = Corriente."></UiAlert>
 
-        <div v-if="can('treasury.interest_rates.manage')" class="d-flex align-items-center gap-2">
-            <span class="text-muted small">Agregar año:</span>
-            <input
-                v-model.number="newYearInput"
-                class="form-control form-control-sm"
+        <div v-if="can('treasury.interest_rates.manage')" class="flex items-center gap-2">
+            <span class="text-note text-muted">Agregar año:</span>
+            <UiInput
+                v-model="newYearInput"
+                class="w-28"
                 type="number"
                 :min="2000"
                 :max="2100"
                 placeholder="Ej: 2025"
-                style="width: 100px;"
+                aria-label="Agregar año"
                 @keydown.enter.prevent="addYear()"
-            >
-            <button type="button" class="btn btn-sm btn-outline-primary" @click="addYear()">+</button>
+            ></UiInput>
+            <UiButton size="sm" label="+" @click="addYear()"></UiButton>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle" style="min-width: 900px;">
-                <thead class="table-light">
-                    <tr>
-                        <th class="text-center" style="width: 70px;">Año</th>
-                        <th v-for="(abbr, i) in monthAbbr" :key="i" class="text-center" style="min-width: 90px;">
-                            {{ abbr }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="year in allYears" :key="year">
-                        <td class="text-center fw-semibold">{{ year }}</td>
-                        <td v-for="month in 12" :key="month" class="p-1">
-                            <!-- Inline edit form -->
-                            <template v-if="isEditing(year, month)">
-                                <div class="d-flex flex-column gap-1">
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text rate-input-label">Mor.</span>
-                                        <input
-                                            v-model.number="editForm.late_rate"
-                                            class="form-control form-control-sm"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            style="width: 60px;"
-                                        >
-                                    </div>
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text rate-input-label">Cor.</span>
-                                        <input
-                                            v-model.number="editForm.current_rate"
-                                            class="form-control form-control-sm"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            style="width: 60px;"
-                                        >
-                                    </div>
-                                    <div class="d-flex gap-1">
-                                        <button type="button" class="btn btn-xs btn-primary flex-fill badge-xs" :disabled="editForm.processing" @click="saveEdit()">
-                                            Guardar
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-outline-secondary badge-xs" @click="cancelEdit()">
-                                            X
-                                        </button>
-                                    </div>
-                                    <div v-if="editForm.errors.late_rate || editForm.errors.current_rate" class="text-danger rate-error-text">
-                                        {{ editForm.errors.late_rate ?? editForm.errors.current_rate }}
-                                    </div>
-                                </div>
-                            </template>
+        <UiTable :columns="columns" :rows="yearRows" row-key="year" empty="No hay tasas registradas.">
+            <template #cell-year="{ row }">
+                <span class="font-semibold">{{ row.year }}</span>
+            </template>
 
-                            <!-- Empty cell -->
-                            <template v-else-if="!getCell(year, month)">
-                                <div class="text-center">
-                                    <button
-                                        v-if="can('treasury.interest_rates.manage')"
-                                        type="button"
-                                        class="btn btn-sm btn-outline-secondary badge-xs"
-                                        @click="startEdit(year, month)"
-                                    >+</button>
-                                </div>
-                            </template>
+            <template v-for="month in 12" :key="month" #[`cell-m${month}`]="{ row }">
+                <!-- Inline edit form -->
+                <div v-if="isEditing(row.year, month)" class="flex flex-col gap-1">
+                    <UiInput v-model="editForm.late_rate" type="number" step="0.01" min="0" prefix="Mor." aria-label="Tasa moratoria"></UiInput>
+                    <UiInput v-model="editForm.current_rate" type="number" step="0.01" min="0" prefix="Cor." aria-label="Tasa corriente"></UiInput>
+                    <div class="flex gap-1">
+                        <UiButton variant="primary" size="sm" label="Guardar" :disabled="editForm.processing" @click="saveEdit()"></UiButton>
+                        <UiButton size="sm" label="X" @click="cancelEdit()"></UiButton>
+                    </div>
+                    <div v-if="editForm.errors.late_rate || editForm.errors.current_rate" class="text-caption text-danger">
+                        {{ editForm.errors.late_rate ?? editForm.errors.current_rate }}
+                    </div>
+                </div>
 
-                            <!-- Filled cell -->
-                            <template v-else>
-                                <div class="position-relative rate-cell-clickable" @click="can('treasury.interest_rates.manage') && startEdit(year, month)">
-                                    <div class="d-flex align-items-center gap-1 mb-1">
-                                        <span
-                                            :class="['status-dot--xs', getCell(year, month)!.is_active ? 'bg-success' : 'bg-secondary']"
-                                        ></span>
-                                        <span class="rate-cell-text">
-                                            {{ formatFloat(getCell(year, month)!.late_rate) }}% mor.
-                                        </span>
-                                    </div>
-                                    <div class="rate-cell-text" style="padding-left: 10px;">
-                                        {{ formatFloat(getCell(year, month)!.current_rate) }}% cor.
-                                    </div>
-                                </div>
-                                <div v-if="can('treasury.interest_rates.manage')" class="d-flex gap-1 mt-1" @click.stop>
-                                    <button
-                                        type="button"
-                                        class="btn btn-outline-secondary rate-action-btn"
-                                        :title="getCell(year, month)!.is_active ? 'Desactivar' : 'Activar'"
-                                        @click="toggleCellActive(getCell(year, month)!)"
-                                    >
-                                        {{ getCell(year, month)!.is_active ? 'Act.' : 'Inact.' }}
-                                    </button>
-                                    <ConfirmAction
-                                        label="Elim."
-                                        variant="danger"
-                                        size="sm"
-                                        @confirm="deleteCell(getCell(year, month)!)"
-                                    ></ConfirmAction>
-                                </div>
-                            </template>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                <!-- Empty cell -->
+                <div v-else-if="!getCell(row.year, month)" class="text-center">
+                    <UiButton v-if="can('treasury.interest_rates.manage')" size="sm" label="+" @click="startEdit(row.year, month)"></UiButton>
+                </div>
+
+                <!-- Filled cell -->
+                <div v-else class="flex flex-col gap-1">
+                    <div
+                        :class="can('treasury.interest_rates.manage') ? 'cursor-pointer' : ''"
+                        @click="can('treasury.interest_rates.manage') && startEdit(row.year, month)"
+                    >
+                        <div class="flex items-center gap-1 text-caption">
+                            <UiBadge :tone="getCell(row.year, month)!.is_active ? 'success' : 'neutral'" dot></UiBadge>
+                            <span>{{ formatFloat(getCell(row.year, month)!.late_rate) }}% mor.</span>
+                        </div>
+                        <div class="text-caption pl-3">{{ formatFloat(getCell(row.year, month)!.current_rate) }}% cor.</div>
+                    </div>
+                    <div v-if="can('treasury.interest_rates.manage')" class="flex gap-1" @click.stop>
+                        <UiButton
+                            size="sm"
+                            :title="getCell(row.year, month)!.is_active ? 'Desactivar' : 'Activar'"
+                            :label="getCell(row.year, month)!.is_active ? 'Act.' : 'Inact.'"
+                            @click="toggleCellActive(getCell(row.year, month)!)"
+                        ></UiButton>
+                        <ConfirmAction
+                            label="Elim."
+                            variant="danger"
+                            size="sm"
+                            @confirm="deleteCell(getCell(row.year, month)!)"
+                        ></ConfirmAction>
+                    </div>
+                </div>
+            </template>
+        </UiTable>
     </Layout>
 </template>

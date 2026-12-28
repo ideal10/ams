@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
-import { UiButton, UiTable } from '@ideal10/stylebook';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -27,7 +27,7 @@ const { imports } = defineProps<{
 
 const { can } = usePermissions();
 
-const columns = [
+const columns: UiColumn[] = [
     { key: 'readable_type', label: 'Tipo' },
     { key: 'filename', label: 'Archivo' },
     { key: 'status', label: 'Estado' },
