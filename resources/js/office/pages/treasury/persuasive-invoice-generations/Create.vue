@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { UiCheckbox } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -23,15 +24,6 @@ const form = useForm({
     maximum_debt: null as number | null,
     property_type_ids: [] as number[],
 });
-
-function togglePropertyType(id: number) {
-    const idx = form.property_type_ids.indexOf(id);
-    if (idx >= 0) {
-        form.property_type_ids.splice(idx, 1);
-    } else {
-        form.property_type_ids.push(id);
-    }
-}
 </script>
 
 <template>
@@ -59,13 +51,14 @@ function togglePropertyType(id: number) {
 
         <FormSection>
             <FormField id="property_type_ids" label="Tipos de predio (dejar vacío para todos)" :error="form.errors.property_type_ids" :span="3">
-                <div class="d-flex flex-wrap gap-2">
-                    <div v-for="pt in property_types" :key="pt.id" class="form-check form-check-inline m-0">
-                        <input class="form-check-input" type="checkbox" :id="`pt-${pt.id}`"
-                            :value="pt.id" :checked="form.property_type_ids.includes(pt.id as number)"
-                            @change="togglePropertyType(pt.id as number)">
-                        <label class="form-check-label" :for="`pt-${pt.id}`">{{ pt.code }}</label>
-                    </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1">
+                    <UiCheckbox
+                        v-for="pt in property_types"
+                        :key="pt.id"
+                        :label="pt.code"
+                        v-model="form.property_type_ids"
+                        :value="pt.id"
+                    ></UiCheckbox>
                 </div>
             </FormField>
         </FormSection>

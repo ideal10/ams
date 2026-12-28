@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import BackgroundJobStateBadge from '@/office/components/status/BackgroundJobStateBadge.vue';
 import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/MassAccountStatementGenerationController';
 import { formatDate } from '@/office/formatting';
@@ -15,6 +16,14 @@ const { generations } = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'name', label: 'Nombre' },
+    { key: 'years', label: 'Vigencias' },
+    { key: 'state', label: 'Estado' },
+    { key: 'created_at', label: 'Creado' },
+    { key: 'actions', label: '', align: 'right' },
+];
 </script>
 
 <template>
@@ -23,33 +32,24 @@ const { can } = usePermissions();
             <ActionButtons :enable-create="can('treasury.mass_account_statement_generations.create')" @create="router.get(create().url)"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :paginator="generations"
-            empty-title="Sin generaciones"
-            empty-message="Crea una nueva generación masiva de estados de cuenta."
+        <UiTable
+            :columns="columns"
+            :rows="generations.data"
+            empty="Sin generaciones. Crea una nueva generación masiva de estados de cuenta."
+            openable
+            @open="(g: PropertyTaxMassAccountStatementGeneration) => router.get(show(g).url)"
         >
-            <template #headers>
-                <th>Nombre</th>
-                <th>Vigencias</th>
-                <th>Estado</th>
-                <th>Creado</th>
-                <th></th>
+            <template #cell-name="{ row }">{{ row.name ?? '—' }}</template>
+            <template #cell-years="{ row }">{{ row.from_year ?? '—' }} – {{ row.to_year ?? '—' }}</template>
+            <template #cell-state="{ row }">
+                <BackgroundJobStateBadge :state="row.state"></BackgroundJobStateBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="g in items" :key="g.id">
-                    <td>{{ g.name ?? '—' }}</td>
-                    <td>{{ g.from_year ?? '—' }} – {{ g.to_year ?? '—' }}</td>
-                    <td>
-                        <BackgroundJobStateBadge :state="g.state"></BackgroundJobStateBadge>
-                    </td>
-                    <td>{{ formatDate(g.created_at) }}</td>
-                    <td class="text-end">
-                        <Link :href="show(g).url" class="btn btn-sm btn-outline-secondary">
-                            Ver
-                        </Link>
-                    </td>
-                </tr>
+            <template #cell-created_at="{ row }">{{ formatDate(row.created_at) }}</template>
+            <template #cell-actions="{ row }">
+                <UiButton size="sm" :href="show(row).url">Ver</UiButton>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks v-if="generations.data.length > 0" :paginator="generations"></PaginatorLinks>
     </Layout>
 </template>
