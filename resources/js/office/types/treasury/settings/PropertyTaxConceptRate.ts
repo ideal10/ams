@@ -3,7 +3,7 @@ import type { PropertyTaxConceptRateFilter } from '@/office/types/treasury/setti
 import type { PropertyTaxConcept } from '@/office/types/treasury/settings/PropertyTaxConcept';
 
 export type PropertyTaxConceptRate = {
-    id?: number;
+    id: number;
     value: number;
     divisor: number | null;
     divisor_label: string | null;

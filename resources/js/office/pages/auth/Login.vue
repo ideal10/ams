@@ -22,7 +22,7 @@ const form = useForm<LoginForm>({
 
     <div class="flex min-h-screen w-full items-center justify-center bg-page py-10">
         <main class="mx-auto w-full max-w-90 px-4">
-            <form class="flex flex-col gap-3 text-center" @submit.prevent="form.post(loginStore())">
+            <form class="flex flex-col gap-3 text-center" @submit.prevent="form.post(loginStore().url)">
                 <UiIcon name="user" class="mx-auto size-16 text-primary"></UiIcon>
 
                 <h1 class="m-0 text-xl font-normal">Please sign in</h1>

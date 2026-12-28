@@ -4,7 +4,7 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 import type { Property } from '@/office/types/treasury/Property';
 
 export type PropertyTaxAuthorizedInvoice = {
-    id?: string;
+    id: string;
     property_id?: string | null;
     account_statement_id?: string;
     consecutive?: number;

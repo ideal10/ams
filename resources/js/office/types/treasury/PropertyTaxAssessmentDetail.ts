@@ -4,7 +4,7 @@ import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/Pr
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxAssessmentDetail = {
-    id?: number;
+    id: number;
     type: string;
     gross_value: number | null;
     value: number;

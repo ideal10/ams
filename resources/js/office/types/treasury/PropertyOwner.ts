@@ -3,7 +3,7 @@ import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { Property } from '@/office/types/treasury/Property';
 
 export type PropertyOwner = {
-    id?: number;
+    id: number;
     fiscal_year: string;
     name: string;
     identification_type: string;

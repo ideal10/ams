@@ -20,7 +20,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Plantilla de factura persuasiva" :form="form" @submit="form.patch(update())">
+    <FormPage :layout="PropertyTax" title="Plantilla de factura persuasiva" :form="form" @submit="form.patch(update().url)">
         <FormSection>
             <FormField
                 id="persuasive_invoice_template"

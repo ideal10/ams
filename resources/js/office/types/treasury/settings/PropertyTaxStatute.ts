@@ -2,7 +2,7 @@ import type { Timestamps } from '@/shared/types/Timestamps';
 import type { ActiveState } from '@/shared/types/ActiveState';
 
 export type PropertyTaxStatute = {
-    id?: number;
+    id: number;
     name: string;
     applies_from_year: number | null;
     applies_to_year: number | null;

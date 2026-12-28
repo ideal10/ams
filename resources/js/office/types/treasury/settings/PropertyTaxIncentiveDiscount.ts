@@ -2,7 +2,7 @@ import type { Timestamps } from "@/shared/types/Timestamps";
 import type { ActiveState } from "@/shared/types/ActiveState";
 
 export type PropertyTaxIncentiveDiscount = {
-    id?: number;
+    id: number;
     value: number;
     applies_from_month: number;
     applies_to_month: number;

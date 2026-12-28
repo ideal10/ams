@@ -43,7 +43,7 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concepts.rates.create" :create-href="conceptRatesRoutes.create(concept.id!).url" :back-href="conceptsRoutes.edit(concept.id!).url" :layout="PropertyTax" :title="`Editar Tarifa — ${concept.type_label}`" :form="form" @submit="form.put(update(rate))">
+    <FormPage create-route="office.treasury.property_tax_settings.concepts.rates.create" :create-href="conceptRatesRoutes.create(concept.id!).url" :back-href="conceptsRoutes.edit(concept.id!).url" :layout="PropertyTax" :title="`Editar Tarifa — ${concept.type_label}`" :form="form" @submit="form.put(update(rate).url)">
         <FormSection title="Valores">
             <FormField id="value" label="Valor" :error="form.errors.value" required>
                 <NumberInput id="value" v-model="form.value" :min="0" :step="0.000001"></NumberInput>

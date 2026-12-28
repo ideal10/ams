@@ -4,7 +4,7 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 import type { Property } from '@/office/types/treasury/Property';
 
 export type PersuasiveInvoice = {
-    id?: string;
+    id: string;
     property_id?: string | null;
     persuasive_invoice_generation_id?: string | null;
     consecutive?: number;

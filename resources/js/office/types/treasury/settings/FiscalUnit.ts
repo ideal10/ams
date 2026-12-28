@@ -3,7 +3,7 @@ import type { Timestamps } from '@/shared/types/Timestamps';
 import type { FiscalUnitValue } from '@/office/types/treasury/settings/FiscalUnitValue';
 
 export type FiscalUnit = {
-    id?: number;
+    id: number;
     name: string;
     latest_value?: FiscalUnitValue | null;
     values?: Array<FiscalUnitValue>;

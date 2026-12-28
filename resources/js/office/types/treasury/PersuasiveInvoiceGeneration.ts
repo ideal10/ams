@@ -14,7 +14,7 @@ export type MassGenerationLogEntry = {
 };
 
 export type PersuasiveInvoiceGeneration = {
-    id?: string;
+    id: string;
     name?: string | null;
     from_consecutive?: number;
     state?: PersuasiveInvoiceGenerationState;

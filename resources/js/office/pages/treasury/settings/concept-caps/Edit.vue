@@ -71,7 +71,7 @@ async function runDebug() {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :create-href="conceptCapsRoutes.create().url" :back-href="conceptCapsRoutes.index().url" :layout="PropertyTax" title="Editar Tope de Tarifa" :form="form" @submit="form.put(update(conceptCap))">
+    <FormPage create-route="office.treasury.property_tax_settings.concept_caps.create" :create-href="conceptCapsRoutes.create().url" :back-href="conceptCapsRoutes.index().url" :layout="PropertyTax" title="Editar Tope de Tarifa" :form="form" @submit="form.put(update(conceptCap).url)">
         <FormSection>
             <FormField id="type" label="Tipo de tope" :error="form.errors.type" required>
                 <SelectInput id="type" v-model="form.type" :options="typeOptions"></SelectInput>

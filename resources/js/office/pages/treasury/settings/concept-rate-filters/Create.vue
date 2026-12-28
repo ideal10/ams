@@ -40,7 +40,7 @@ function submit() {
             .map((v) => parseInt(v.trim()))
             .filter((n) => !isNaN(n));
     }
-    form.post(store());
+    form.post(store().url);
 }
 </script>
 

@@ -177,7 +177,7 @@ const { can } = usePermissions();
                     size="sm"
                     icon="add"
                     label="Agregar concepto"
-                    @click="router.get(createConcept({ statute_id: statute.id }))"
+                    @click="router.get(createConcept({ query: { statute_id: statute.id } }))"
                 ></UiButton>
             </template>
 

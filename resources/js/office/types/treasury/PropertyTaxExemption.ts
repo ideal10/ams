@@ -6,7 +6,7 @@ import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxA
 export type PropertyTaxExemptionKind = 'exoneration' | 'exemption';
 
 export type PropertyTaxExemption = {
-    id?: string;
+    id: string;
     kind: PropertyTaxExemptionKind;
     property_id?: string | null;
     property?: Property | null;

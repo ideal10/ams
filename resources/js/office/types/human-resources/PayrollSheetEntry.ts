@@ -1,5 +1,5 @@
 export type PayrollSheetEntry = {
-    id?: number;
+    id: number;
     payroll_sheet_id?: number;
     identification_number?: string;
     identification_type?: string;

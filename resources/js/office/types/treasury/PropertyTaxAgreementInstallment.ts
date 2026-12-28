@@ -1,7 +1,7 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
 
 export type PropertyTaxAgreementInstallment = {
-    id?: string;
+    id: string;
     agreement_id?: string;
     number: number;
     due_date: string;

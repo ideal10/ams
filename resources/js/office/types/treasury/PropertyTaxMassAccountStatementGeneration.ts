@@ -3,7 +3,7 @@ import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { MassGenerationLogEntry, MassGenerationState } from '@/office/types/treasury/PersuasiveInvoiceGeneration';
 
 export type PropertyTaxMassAccountStatementGeneration = {
-    id?: string;
+    id: string;
     name?: string | null;
     state?: MassGenerationState;
     minimum_debt?: number | null;

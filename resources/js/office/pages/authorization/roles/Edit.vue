@@ -18,7 +18,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.authorization.roles.create" :create-href="rolesRoutes.create().url" :back-href="rolesRoutes.index().url" title="Editar Rol" :form="form" @submit="form.put(update(role.id))">
+    <FormPage create-route="office.authorization.roles.create" :create-href="rolesRoutes.create().url" :back-href="rolesRoutes.index().url" title="Editar Rol" :form="form" @submit="form.put(update(role.id).url)">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name" :disabled="role.is_built_in"></TextInput>

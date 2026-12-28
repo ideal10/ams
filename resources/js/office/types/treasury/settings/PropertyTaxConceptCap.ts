@@ -3,7 +3,7 @@ import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { PropertyTaxConceptCapType } from '@/office/types/treasury/settings/PropertyTaxConceptCapType';
 
 export type PropertyTaxConceptCap = {
-    id?: number;
+    id: number;
     type: PropertyTaxConceptCapType;
     values: number[];
     priority: number;

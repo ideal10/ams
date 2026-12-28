@@ -24,11 +24,12 @@ import type { PropertyOwner } from '@/office/types/treasury/PropertyOwner';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-const { property } = defineProps<{
+const { property, invoices } = defineProps<{
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
-    invoices: LengthAwarePaginator<PropertyTaxInvoice>;
+    /** Left out where the invoices tab makes no sense, such as while creating a document. */
+    invoices?: LengthAwarePaginator<PropertyTaxInvoice>;
 }>();
 
 const tab = ref<'general' | 'records' | 'owners' | 'invoices'>('general');
@@ -37,7 +38,7 @@ const tabs = [
     { key: 'general', label: 'General' },
     { key: 'records', label: 'Histórico Predial' },
     { key: 'owners', label: 'Histórico de Propietarios' },
-    { key: 'invoices', label: 'Facturas' },
+    ...(invoices ? [{ key: 'invoices', label: 'Facturas' }] : []),
 ];
 
 /** Regular and authorized invoices are listed together; each opens its own page. */
@@ -55,7 +56,7 @@ const ownerName = ref<string | undefined>(params.get('owner_name') ?? undefined)
 const ownerDocument = ref<string | undefined>(params.get('owner_document') ?? undefined);
 
 function reloadRecords() {
-    router.reload({ data: { record_year: recordYear.value, records: undefined }, preserveScroll: true });
+    router.reload({ data: { record_year: recordYear.value, records: undefined } });
 }
 
 function reloadOwners() {
@@ -67,7 +68,6 @@ function reloadOwners() {
             owner_document: ownerDocument.value,
             owners: undefined,
         },
-        preserveScroll: true,
     });
 }
 </script>
@@ -200,7 +200,7 @@ function reloadOwners() {
             </div>
         </template>
 
-        <template #panel-invoices>
+        <template v-if="invoices" #panel-invoices>
             <div class="flex flex-col gap-gap pt-2">
         <ResourceTable :paginator="invoices" empty-title="No hay facturas generadas.">
             <template #headers>

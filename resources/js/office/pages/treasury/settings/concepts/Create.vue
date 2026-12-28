@@ -69,7 +69,7 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :create-href="conceptsRoutes.create().url" :back-href="conceptsRoutes.index().url" :layout="PropertyTax" title="Crear Tarifa Predial" :form="form" @submit="form.post(store())">
+    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :create-href="conceptsRoutes.create().url" :back-href="conceptsRoutes.index().url" :layout="PropertyTax" title="Crear Tarifa Predial" :form="form" @submit="form.post(store().url)">
         <FormSection title="Configuración">
             <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
                 <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>

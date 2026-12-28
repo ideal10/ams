@@ -97,7 +97,7 @@ function openRate(rate: PropertyTaxConceptRate): void {
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :create-href="conceptsRoutes.create().url" :back-href="conceptsRoutes.index().url" :layout="PropertyTax" title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept))">
+    <FormPage create-route="office.treasury.property_tax_settings.concepts.create" :create-href="conceptsRoutes.create().url" :back-href="conceptsRoutes.index().url" :layout="PropertyTax" title="Editar Tarifa Predial" :form="form" @submit="form.put(update(concept).url)">
         <FormSection title="Configuración">
             <FormField id="statute-id" label="Estatuto" :error="form.errors.statute_id" required>
                 <SelectInput id="statute-id" v-model="form.statute_id" :options="statutes.map(s => ({ value: s.id!, label: s.name }))"></SelectInput>

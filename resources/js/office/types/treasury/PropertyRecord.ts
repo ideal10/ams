@@ -4,7 +4,7 @@ import type { Property } from "@/office/types/treasury/Property";
 import type { PropertyType } from "@/office/types/treasury/settings/PropertyType";
 
 export type PropertyRecord = {
-    id?: number;
+    id: number;
     fiscal_year: string;
     address: string;
     appraisal_value: number;

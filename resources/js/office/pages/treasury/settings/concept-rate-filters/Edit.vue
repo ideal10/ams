@@ -48,7 +48,7 @@ function submit() {
             .map((v) => parseInt(v.trim()))
             .filter((n) => !isNaN(n));
     }
-    form.put(update(props.conceptRateFilter));
+    form.put(update(props.conceptRateFilter).url);
 }
 
 // Debug panel

@@ -3,7 +3,7 @@ import type { SoftDeletes } from '@/shared/types/SoftDeletes';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxAccountStatement = {
-    id?: string;
+    id: string;
     property_id?: string;
     consecutive?: number;
     years: Array<number>;

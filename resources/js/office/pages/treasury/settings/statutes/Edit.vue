@@ -28,7 +28,7 @@ const form = useForm({
 </script>
 
 <template>
-    <FormPage create-route="office.treasury.property_tax_settings.statutes.create" :create-href="statutesRoutes.create().url" :back-href="statutesRoutes.index().url" :layout="PropertyTax" title="Editar Estatuto Predial" :form="form" @submit="form.put(update(statute))">
+    <FormPage create-route="office.treasury.property_tax_settings.statutes.create" :create-href="statutesRoutes.create().url" :back-href="statutesRoutes.index().url" :layout="PropertyTax" title="Editar Estatuto Predial" :form="form" @submit="form.put(update(statute).url)">
         <FormSection>
             <FormField id="name" label="Nombre" :error="form.errors.name" required>
                 <TextInput id="name" v-model="form.name" :error="form.errors.name"></TextInput>

@@ -2,7 +2,7 @@ import type { Timestamps } from '@/shared/types/Timestamps';
 import type { PropertyTaxAgreementInstallment } from '@/office/types/treasury/PropertyTaxAgreementInstallment';
 
 export type PropertyTaxAgreementPayment = {
-    id?: string;
+    id: string;
     agreement_id?: string;
     consecutive?: number;
     amount: number;

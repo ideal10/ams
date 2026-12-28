@@ -4,7 +4,7 @@ import type { OfficeUser } from '@/office/types/models/OfficeUser';
 import type { PayrollSheetEntry } from '@/office/types/human-resources/PayrollSheetEntry';
 
 export type PayrollSheet = {
-    id?: number;
+    id: number;
     filename?: string;
     path?: string;
     fiscal_year?: number;

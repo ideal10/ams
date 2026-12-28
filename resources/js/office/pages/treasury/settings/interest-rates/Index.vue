@@ -71,7 +71,7 @@ function cancelEdit() {
 }
 
 function saveEdit() {
-    editForm.post(upsert(), {
+    editForm.post(upsert().url, {
         preserveScroll: true,
         onSuccess: () => {
             editingCell.value = null;

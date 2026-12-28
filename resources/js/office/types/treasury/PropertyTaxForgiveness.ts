@@ -4,7 +4,7 @@ import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxForgiveness = {
-    id?: string;
+    id: string;
     property_id?: string | null;
     property?: Property | null;
     years?: Array<number>;

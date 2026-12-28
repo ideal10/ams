@@ -5,7 +5,7 @@ import type { PropertyTaxConceptCap } from '@/office/types/treasury/settings/Pro
 import type { PropertyTaxConceptRate } from '@/office/types/treasury/settings/PropertyTaxConceptRate';
 
 export type PropertyTaxConcept = {
-    id?: number;
+    id: number;
     type: string;
     type_label: string;
     min_value: string | null;

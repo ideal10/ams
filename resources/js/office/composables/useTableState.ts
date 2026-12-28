@@ -32,7 +32,7 @@ export function useTableState(initialFilters: Record<string, string | number | u
     function reload() {
         clearTimeout(searchTimer);
         reloadedSearch = state.value.search;
-        router.reload({ data: { ...state.value, page: undefined }, preserveScroll: true });
+        router.reload({ data: { ...state.value, page: undefined } });
     }
 
     watch(state, (value) => {

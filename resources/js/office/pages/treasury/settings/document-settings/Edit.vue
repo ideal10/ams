@@ -129,7 +129,7 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
 </script>
 
 <template>
-    <FormPage :layout="PropertyTax" title="Parámetros de documentos prediales" :form="form" @submit="form.patch(update())">
+    <FormPage :layout="PropertyTax" title="Parámetros de documentos prediales" :form="form" @submit="form.patch(update().url)">
         <FormSection title="Firmas">
             <FormField id="treasurer-name" label="Tesorero (facturas persuasivas y notificaciones)" :error="form.errors.treasurer_name">
                 <TextInput id="treasurer-name" v-model="form.treasurer_name" :error="form.errors.treasurer_name"></TextInput>

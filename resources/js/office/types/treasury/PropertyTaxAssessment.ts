@@ -8,7 +8,7 @@ import type { PropertyTaxInterestDiscount } from '@/office/types/treasury/settin
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 
 export type PropertyTaxAssessment = {
-    id?: number;
+    id: number;
     fiscal_year: number;
     total_value: number;
     total_interest: number;

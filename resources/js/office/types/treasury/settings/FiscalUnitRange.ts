@@ -3,7 +3,7 @@ import type { ActiveState } from '@/shared/types/ActiveState';
 import type { FiscalUnit } from '@/office/types/treasury/settings/FiscalUnit';
 
 export type FiscalUnitRange = {
-    id?: number;
+    id: number;
     name: string | null;
     start: number | null;
     end: number | null;
