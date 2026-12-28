@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { computed, inject, onMounted, useTemplateRef } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { UiMenuSearch } from '@ideal10/stylebook';
 import { useIsEmbedded } from '@/office/composables/useIsEmbedded';
@@ -47,15 +47,6 @@ onMounted(() => {
     if (props.autofocus) {
         root.value?.querySelector('input')?.focus();
     }
-});
-
-/*
- * UiMenuSearch reads its own root on focusout, which fires after it is gone
- * when the dialog closes with the input focused. Blurring first keeps it
- * mounted for that event.
- */
-onBeforeUnmount(() => {
-    root.value?.querySelector('input')?.blur();
 });
 </script>
 
