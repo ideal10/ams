@@ -260,6 +260,13 @@ Rules:
 
 - keep validation on the backend;
 - show backend flash messages through shared alert/flash components;
+- report a non-field failure (a calculation that can't run, a record in the
+  wrong state) by flashing it from the controller with the subapp prefix,
+  `back()->with('office.error', $e->getMessage())`. The layout's
+  `FlashMessages` toast shows it on whatever page the redirect lands on. Never
+  return it as `withErrors(['error' => …])`: a page without its own
+  `errors.error` alert drops it silently. Keep `withErrors` for field
+  validation;
 - avoid duplicating backend enum labels manually when the backend can provide
   maps;
 - disable or indicate long-running actions when appropriate;

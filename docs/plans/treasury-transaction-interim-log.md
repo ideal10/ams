@@ -1,6 +1,6 @@
 # Treasury interim transaction log (ledger + Financiero posting log)
 
-> From `feature/entity-portals` on, the paths and names below use the Office names: `app/Office`,
+> The plan was written before the portal renames. In the code, the paths and names below use the Office names: `app/Office`,
 > `tests/Office`, `resources/js/office`, `office_users`, guard `office`, route names `office.*`,
 > `/office/api`, and `tenants:run office:sync-permissions`. The ledger and posting models also
 > have morph aliases there; see `docs/plans/entity-portals.md`, "Treasury ledger (restack of
@@ -302,9 +302,12 @@ under PropertyTax).
 
 - Worktree: `/home/jhdg/ideal10/ams/.claude/worktrees/treasury-transaction-interim-log`, branch
   `feature/treasury-transaction-interim-log`. No PR opened yet.
-- **Place in the stack: first** (`ideal10-ecosystem.md`, which now lives on this branch), directly on `main` and below `feature/entity-portals`. Its migrations
-  (2026-12-03) reference `private_users`, or `office_users` once entity-portals renamed it (2026-12-06), and
-  it can ship alone. Every branch above must be restacked on it.
+- **Place in the stack: second, since 2026-12-26**, on `feature/entity-portals` (it was first before). Its commits use the
+  Office and Counter names, and its migrations (2026-12-03) accept `private_users` or `office_users`. The roadmap,
+  `ideal10-ecosystem.md`, lives on this branch; the current tips, pins and backups are in `stack-handoff.md` on
+  `feature/ica-tax`. The base, pointer, hashes, push states and `backup/*` names below are history.
+- Since 2026-12-28 it also has four Office treasury commits that were in site-merge: the property picker, the flashed
+  non-field errors, the link to the interest rates page, and the flashed posting retry and resolve errors.
 - **Base: `main` @ `f8156a52`** (2026.12.9), rebased 2026-12-17 from `f53b900e`.
   - One conflict, in the imports of `PaymentNotificationTest`: kept `ProcessFinancieroPosting` (this
     branch) and main's `SyncPropertyTaxLiquidation` and `AuthorizedInvoice`; the now unused
@@ -531,7 +534,7 @@ endpoints exist and keep their paths, token check and answers. Differences that 
 | `property-tax-agreement-installments` no longer leaves out agreements whose installments do not add up | more agreements can be paid through eCollect `04`; no change needed |
 | `other-collections-pending` and `electronic-payment-voucher-reversal` did not exist at the old pointer | AMS already calls both, so they start to work |
 | Financiero needs PHP 8.5, and its image serves with FrankenPHP | the compose files build it from the submodule; no AMS change |
-| **Opposite direction:** `AMS_API_PATH` and the embed login moved from `/private` to `/office` (`b827e8840`, on Financiero's `main`) | **incompatible with this branch**, which serves `/private`. `feature/entity-portals` fixes it. See "Open questions" in `ideal10-ecosystem.md` |
+| **Opposite direction:** `AMS_API_PATH` and the embed login moved from `/private` to `/office` (`b827e8840`, on Financiero's `main`) | settled: `feature/entity-portals`, now below this branch, serves `/office` |
 
 **Found, not new and not fixed:** Financiero keys a settlement voucher by its consecutive only. After an
 annulment its registry row stays, so booking the restored document answers `already_processed` with the old,
@@ -614,13 +617,9 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Done 2026-12-17: this branch, Financiero's companion (now `e1eaf6e6e`, rebased on `main` `092c2da5c`; it was `828a88480`) and the backups. The earlier pushes carried the old hashes; push the rebased Financiero first, then this branch. Work is paused at the user's
-   request; see `ideal10-ecosystem.md`, "Resume here".
-2. `feature/entity-portals` is restacked on it and pushed (ledger files in `Office`, morph aliases, the `*_type`
-   columns and the morph-name prefixes of `stream` and both `idempotency_key` columns in the alias conversion). Do
-   not restack it again unless this branch changes.
-3. Decide how this branch is released before entity-portals, given that the pinned Financiero calls `/office`
-   (`ideal10-ecosystem.md`, "Open questions").
+1. Done: this branch and its Financiero companion are rebased and restacked (current tips in the stack handoff).
+2. Done 2026-12-26: `feature/entity-portals` is now below this branch.
+3. Settled by that swap: this branch is released after entity-portals, which serves the `/office` its Financiero calls.
 4. Decide whether to give settlement vouchers booking cycles in Financiero, so a restored document is booked again.
 5. Try both ends together against a staging Financiero: book, reverse, book again, for property tax and ICA; an
    abono and a settlement with their users; and a closed period.
