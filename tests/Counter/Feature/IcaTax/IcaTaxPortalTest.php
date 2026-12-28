@@ -13,6 +13,7 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\IcaTax\AccessCode;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\DeclarationSignature;
+use App\Office\Models\Treasury\IcaTax\DueDate;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\IcaTax\RegistrationRequest;
 use App\Office\Models\Treasury\IcaTax\Representation;
@@ -221,6 +222,36 @@ class IcaTaxPortalTest extends TenantTestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('ica-tax/Form', false)
                 ->where('formTypes', fn ($types) => ! collect($types)->contains('value', 'withholding')));
+    }
+
+    public function test_the_counter_refuses_inconsistent_income_lines_and_repeated_activities(): void
+    {
+        $this->represent();
+        $url = route('counter.ica.declarations.preview', $this->taxpayer);
+        $post = fn (array $changes) => $this->actingAs($this->citizen, 'counter')->postJson($url, array_replace_recursive($this->form(), $changes));
+
+        $post(['amounts' => [9 => '130000000']])
+            ->assertJsonValidationErrors(['amounts.9' => 'El renglón 9 no puede ser mayor al renglón 8.']);
+
+        $post(['amounts' => [11 => '100000001']])
+            ->assertJsonValidationErrors(['amounts.16' => 'Las deducciones no pueden ser mayores al renglón 10.']);
+
+        $post(['activities' => [1 => ['economic_activity_id' => $this->activity->id, 'income' => '1000']]])
+            ->assertJsonValidationErrors(['activities.1.economic_activity_id' => 'La actividad económica está repetida.']);
+
+        $post(['amounts' => [11 => '100000000']])->assertOk();
+        $this->assertSame(0, Declaration::count());
+    }
+
+    public function test_the_preview_says_when_the_return_is_due(): void
+    {
+        $this->represent();
+        DueDate::query()->create(['form_type' => 'annual', 'fiscal_year' => 2024, 'due_on' => '2025-04-30']);
+
+        $this->actingAs($this->citizen, 'counter')
+            ->postJson(route('counter.ica.declarations.preview', $this->taxpayer), $this->form())
+            ->assertOk()
+            ->assertJsonPath('due_on', '2025-04-30');
     }
 
     public function test_the_form_sheet_gets_every_line_and_the_taxpayer_data(): void

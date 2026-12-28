@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Treasury\IcaTax\IcaPortal;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The guided form a taxpayer fills on the Counter: the Office form's rules
@@ -41,6 +42,54 @@ class SaveCounterDeclarationRequest extends SaveDeclarationRequest
         }, 404);
 
         return true;
+    }
+
+    /**
+     * The checks across fields: what the form states as hints (rows 9 and 10,
+     * the deductions, and repeated activities). The Office form keeps its own
+     * behaviour.
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $amount = fn (int $line): string => (string) ($this->input("amounts.{$line}") ?: '0');
+            $over = fn (string $larger, string $smaller): bool => bccomp($smaller, $larger, 2) === 1;
+
+            if ($over($amount(8), $amount(9))) {
+                $validator->errors()->add('amounts.9', 'El renglón 9 no puede ser mayor al renglón 8.');
+            } else {
+                $this->checkDeductions($validator, $amount);
+            }
+
+            $seen = [];
+
+            foreach ((array) $this->input('activities', []) as $position => $row) {
+                $id = $row['economic_activity_id'] ?? null;
+
+                if ($id !== null && in_array((int) $id, $seen, true)) {
+                    $validator->errors()->add("activities.{$position}.economic_activity_id", 'La actividad económica está repetida.');
+                }
+
+                $seen[] = (int) $id;
+            }
+        }];
+    }
+
+    /**
+     * @param  callable(int): string  $amount
+     */
+    private function checkDeductions(Validator $validator, callable $amount): void
+    {
+        $inMunicipality = bcsub($amount(8), $amount(9), 2);
+        $deductions = array_reduce([11, 12, 13, 14, 15], fn (string $carry, int $line): string => bcadd($carry, $amount($line), 2), '0');
+
+        if (bccomp($deductions, $inMunicipality, 2) === 1) {
+            $validator->errors()->add('amounts.16', 'Las deducciones no pueden ser mayores al renglón 10.');
+        }
     }
 
     /**

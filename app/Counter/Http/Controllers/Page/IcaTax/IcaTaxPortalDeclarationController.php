@@ -15,6 +15,7 @@ use App\Office\Enums\Treasury\IcaTax\FormType;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\DeclarationLine;
 use App\Office\Models\Treasury\IcaTax\DeclarationSignature;
+use App\Office\Models\Treasury\IcaTax\DueDate;
 use App\Office\Models\Treasury\IcaTax\EconomicActivity;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
@@ -84,7 +85,10 @@ class IcaTaxPortalDeclarationController extends Controller
 
         $result = $this->filings->preview($taxpayer, $formType, $year, $period, $request->toInput($this->filings->profileFor($taxpayer), $year), $replaces);
 
-        return response()->json($this->result($result));
+        return response()->json([
+            ...$this->result($result),
+            'due_on' => DueDate::resolve($formType, $year, $period, $taxpayer->party->identification_number)?->toDateString(),
+        ]);
     }
 
     public function show(Request $request, Declaration $declaration): Response
