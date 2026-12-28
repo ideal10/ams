@@ -5,6 +5,7 @@ namespace App\Counter\Http\Controllers\Page\IcaTax;
 use App\Counter\Http\Requests\IcaTax\SaveCounterDeclarationRequest;
 use App\Counter\Models\CounterUser;
 use App\Http\Controllers\Controller;
+use App\Office\Calculators\Treasury\IcaTax\ActivityResult;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationInput;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationResult;
 use App\Office\Calculators\Treasury\IcaTax\LineResult;
@@ -236,7 +237,7 @@ class IcaTaxPortalDeclarationController extends Controller
      */
     private function formOptions(Taxpayer $taxpayer): array
     {
-        $taxpayer->loadMissing('establishments.activities.activity');
+        $taxpayer->loadMissing('party', 'establishments.activities.activity');
         $own = $taxpayer->establishments->flatMap(fn ($establishment) => $establishment->activities->pluck('activity'))->filter()->unique('id');
         $activities = ($own->isEmpty() ? EconomicActivity::query()->where('is_active', true)->orderBy('code')->get() : $own->sortBy('code'))
             ->map(fn (EconomicActivity $activity) => ['id' => $activity->id, 'code' => $activity->code, 'name' => $activity->name])->values();
@@ -252,11 +253,45 @@ class IcaTaxPortalDeclarationController extends Controller
             'activityTypes' => array_map(fn (ActivityType $type) => ['value' => $type->value, 'label' => $type->label()], ActivityType::cases()),
             'activities' => $activities,
             'lines' => array_map(fn (FormLine $line) => ['line' => $line->value, 'label' => $line->label()], $typed),
+            'sheetLines' => array_map(fn (FormLine $line) => [
+                'line' => $line->value,
+                'label' => $line->label(),
+                'editable' => in_array($line, FormLine::inputs(), true),
+            ], FormLine::cases()),
+            'taxpayerSheet' => $this->taxpayerSheet($taxpayer),
             'maxYear' => (int) now()->format('Y'),
         ];
     }
 
     /**
+     * What section A of the printed form shows about the taxpayer (rows 1 to
+     * 7): read-only, from its party and its establishments.
+     *
+     * @return array<string, mixed>
+     */
+    private function taxpayerSheet(Taxpayer $taxpayer): array
+    {
+        $party = $taxpayer->party;
+
+        return [
+            'name' => $party->name,
+            'identification_type' => mb_strtoupper($party->identification_type->value),
+            'identification_number' => $party->identification_number,
+            'verification_digit' => $party->verification_digit,
+            'person_type' => $party->person_type->label(),
+            'address' => $party->address,
+            'department_code' => $party->department_code,
+            'municipality_code' => $party->municipality_code,
+            'phone' => $party->phone ?? $party->mobile_phone,
+            'email' => $party->email,
+            'establishments' => $taxpayer->establishments->count(),
+        ];
+    }
+
+    /**
+     * The lines as calculated, and what each activity of line 17 yields
+     * (in the order sent), so the form can show its rate and tax.
+     *
      * @return array<string, mixed>
      */
     private function result(DeclarationResult $result): array
@@ -267,6 +302,11 @@ class IcaTaxPortalDeclarationController extends Controller
                 'label' => $line->line->label(),
                 'amount' => MoneyFactory::toDecimalString($line->amount),
             ], $result->lines)),
+            'activities' => array_map(fn (ActivityResult $activity) => [
+                'economic_activity_id' => $activity->input->economicActivityId,
+                'rate_per_mil' => $activity->input->ratePerMil,
+                'tax' => MoneyFactory::toDecimalString($activity->tax),
+            ], $result->activities),
             'total' => MoneyFactory::toDecimalString($result->total),
         ];
     }

@@ -5,6 +5,7 @@ namespace Tests\Counter\Feature\IcaTax;
 use App\Counter\Models\CounterUser;
 use App\Office\Enums\Treasury\IcaTax\DeclarationStatus;
 use App\Office\Enums\Treasury\IcaTax\FiledVia;
+use App\Office\Enums\Treasury\IcaTax\FormLine;
 use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
 use App\Office\Enums\Treasury\IcaTax\PortalRole;
 use App\Office\Enums\Treasury\IcaTax\RegistrationRequestStatus;
@@ -149,7 +150,10 @@ class IcaTaxPortalTest extends TenantTestCase
         $this->actingAs($this->citizen, 'counter')
             ->postJson(route('counter.ica.declarations.preview', $this->taxpayer), $this->form())
             ->assertOk()
-            ->assertJsonPath('total', '728000.00');
+            ->assertJsonPath('total', '728000.00')
+            ->assertJsonPath('activities.0.economic_activity_id', $this->activity->id)
+            ->assertJsonPath('activities.0.tax', fn (string $tax) => (float) $tax > 0)
+            ->assertJsonStructure(['lines' => [['line', 'label', 'amount']], 'activities' => [['economic_activity_id', 'rate_per_mil', 'tax']]]);
 
         $this->actingAs($this->citizen, 'counter')
             ->post(route('counter.ica.declarations.store', $this->taxpayer), $this->form())
@@ -217,6 +221,24 @@ class IcaTaxPortalTest extends TenantTestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('ica-tax/Form', false)
                 ->where('formTypes', fn ($types) => ! collect($types)->contains('value', 'withholding')));
+    }
+
+    public function test_the_form_sheet_gets_every_line_and_the_taxpayer_data(): void
+    {
+        $this->represent();
+
+        $this->actingAs($this->citizen, 'counter')
+            ->get(route('counter.ica.declarations.create', $this->taxpayer))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('ica-tax/Form', false)
+                ->has('sheetLines', 33)
+                ->where('sheetLines.0', ['line' => 8, 'label' => FormLine::GROSS_INCOME->label(), 'editable' => true])
+                ->where('sheetLines', fn ($lines) => collect($lines)->where('editable', false)->pluck('line')->contains(31)
+                    && collect($lines)->firstWhere('line', 10)['editable'] === false
+                    && collect($lines)->firstWhere('line', 18)['editable'] === true)
+                ->where('taxpayerSheet.identification_number', $this->taxpayer->party->identification_number)
+                ->where('taxpayerSheet.name', $this->taxpayer->party->name)
+                ->has('taxpayerSheet.establishments'));
     }
 
     public function test_a_registration_request_is_reviewed_at_the_office(): void
