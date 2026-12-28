@@ -1,12 +1,11 @@
-# Handoff: PDF document restyle (as of 2026-12-21: restacked onto admin-command-runner, landed dark behind `pdf-document-restyle`, pushed, no PR yet)
+# Handoff: PDF document restyle (as of 2026-12-28: implemented, dark behind `pdf-document-restyle`, no PR yet)
 
 Read `docs/plans/ideal10-ecosystem.md` for the stack and the approvals, and `docs/treasury-property-tax.md` ("PDF Templates (Document Kit)") for how the kit works. This note tells a new session where things are and what to do next.
 
 ## 1. Where things are
 - Worktree `.claude/worktrees/pdf-document-restyle`, branch `feature/pdf-document-restyle`, pushed at the tip of this note's commit. No PR yet.
-- Stack, updated 2026-12-21 (the roadmap on branch 1 still shows the older order; fold this in when branch 1 next changes for real):
-  `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> **`feature/admin-command-runner`** (new, see section 4) -> `feature/pdf-document-restyle` (this branch) -> `feature/ideal10-site-merge` -> `feature/ideal10-oauth-sso` -> `feature/parties` -> `feature/ica-tax`.
-- Backup: `backup/pdf-document-restyle-pre-restack-2026-12-21` (pushed) is the pre-restack tip `60355c71`, still based on the old `main` `f53b900e`. Do not delete it without asking.
+- It sits on `feature/admin-command-runner` (section 4) and below `feature/ideal10-site-merge`. The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order"; the current tips, pins and backups are in `docs/plans/stack-handoff.md` (on `feature/ica-tax`). Tips, base commits, push states and `backup/*` names below are history: those hashes were rewritten by later restacks and the backups named here were deleted on 2026-12-26.
+- Backup: `backup/pdf-document-restyle-pre-restack-2026-12-21` (pushed) is the pre-restack tip `60355c71`, still based on the old `main` `f53b900e`.
 - Running tests: ParaTest on every thread against `mariadb-testing`, with this worktree's own database:
   `docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_pdf_document_restyle ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/pdf-document-restyle && php artisan test --parallel --processes=$(nproc) --compact [--filter=...]'`
   - After a server restart, run `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same `-e` flags first.
@@ -24,11 +23,11 @@ Commits added on top:
 What stays changed with the flag off: the citizen clearance certificate download on the Counter property page (new, renders the classic certificate), the removal of the orphaned `paz_y_salvo` and `InvoiceBundle` views, and the custom dompdf driver (it only stamps page numbers on kit documents).
 
 ## 3. Next steps
-1. Restack `feature/ideal10-site-merge` onto this branch. Its Admin pages convert the command runner pages to Tailwind (section 4).
+1. Done: `feature/ideal10-site-merge` is restacked on this branch and shows the command runner in its Tailwind Admin.
 2. When every tenant has `pdf-document-restyle` on, delete `resources/views/pdf/classic`, `DocumentView` and the classic test.
 3. PRs, merges and deploys still need a separate yes (roadmap, "What is approved and what is not").
 
 ## 4. The Admin command runner (`feature/admin-command-runner`)
 Asked for on 2026-12-21: run artisan commands and PHP scripts from Admin without a shell on the VPS. The user picked "artisan + PHP, no raw shell" and the place after `tenant-settings`.
 - Off unless `ADMIN_COMMAND_RUNNER_ENABLED=true`; `ADMIN_COMMAND_RUNNER_USERS` limits it to some Admin usernames. Every run asks for the password, goes through the queue (a worker must be running) and is kept in `admin_command_runs`. Described in `docs/architecture.md` ("Command runner").
-- Built in today's Bootstrap Admin; site-merge converts it with the rest of Admin.
+- Built in today's Bootstrap Admin; site-merge has its Tailwind version.
