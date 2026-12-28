@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import BackgroundJobStateBadge from '@/office/components/status/BackgroundJobStateBadge.vue';
 import type { BackgroundJobState } from '@/office/types/BackgroundJobState';
 import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
@@ -25,6 +26,15 @@ const { imports } = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+const columns = [
+    { key: 'readable_type', label: 'Tipo' },
+    { key: 'filename', label: 'Archivo' },
+    { key: 'status', label: 'Estado' },
+    { key: 'created_at', label: 'Fecha' },
+    { key: 'finished_at', label: 'Finalizado' },
+    { key: 'actions', label: '', align: 'right' },
+];
 </script>
 
 <template>
@@ -33,35 +43,23 @@ const { can } = usePermissions();
             <ActionButtons :enable-create="can('treasury.property_data_imports.create')" @create="router.get(create())"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :paginator="imports"
-            empty-title="Sin importaciones"
-            empty-message="Crea una nueva importación de datos prediales."
+        <UiTable
+            :columns="columns"
+            :rows="imports.data"
+            empty="Sin importaciones. Crea una nueva importación de datos prediales."
+            openable
+            @open="(item: ImportResult) => router.get(show(item.id).url)"
         >
-            <template #headers>
-                <th>Tipo</th>
-                <th>Archivo</th>
-                <th>Estado</th>
-                <th>Fecha</th>
-                <th>Finalizado</th>
-                <th></th>
+            <template #cell-status="{ row }">
+                <BackgroundJobStateBadge :state="row.status"></BackgroundJobStateBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="item in items" :key="item.id">
-                    <td>{{ item.readable_type }}</td>
-                    <td>{{ item.filename }}</td>
-                    <td>
-                        <BackgroundJobStateBadge :state="item.status"></BackgroundJobStateBadge>
-                    </td>
-                    <td>{{ formatDate(item.created_at) }}</td>
-                    <td>{{ item.finished_at ? formatDate(item.finished_at) : '—' }}</td>
-                    <td class="text-end">
-                        <Link :href="show(item.id).url" class="btn btn-sm btn-outline-secondary">
-                            Ver
-                        </Link>
-                    </td>
-                </tr>
+            <template #cell-created_at="{ row }">{{ formatDate(row.created_at) }}</template>
+            <template #cell-finished_at="{ row }">{{ row.finished_at ? formatDate(row.finished_at) : '—' }}</template>
+            <template #cell-actions="{ row }">
+                <UiButton size="sm" :href="show(row.id).url">Ver</UiButton>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks v-if="imports.data.length > 0" :paginator="imports"></PaginatorLinks>
     </Layout>
 </template>

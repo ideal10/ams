@@ -4,6 +4,7 @@ import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
+import { UiFileInput } from '@ideal10/stylebook';
 import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyDataImportResultController';
 import propertyDataImportsRoutes from '@/routes/office/treasury/property_data_imports';
@@ -25,17 +26,15 @@ const form = useForm({
                 <SelectInput id="type" v-model="form.type" :options="types"></SelectInput>
             </FormField>
 
-            <FormField
+            <UiFileInput
                 id="file"
+                v-model="form.file"
                 label="Archivo IGAC"
                 :error="form.errors.file"
                 required
                 hint="R1/R2 anual: líneas de 312/297 caracteres. Resolución: líneas de 410 caracteres. Codificación Windows-1252."
-            >
-                <input id="file" type="file" class="form-control form-control-sm"
-                    :class="{ 'is-invalid': form.errors.file }"
-                    @input="form.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
-            </FormField>
+                class="ui-span-2"
+            ></UiFileInput>
         </FormSection>
     </FormPage>
 </template>

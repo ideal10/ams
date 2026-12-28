@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiSelect, UiTable } from '@ideal10/stylebook';
 import { usePermissions } from '@/office/composables/usePermissions';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import { create, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyMutationController';
 import { formatDate } from '@/office/formatting';
@@ -26,6 +28,18 @@ const status = ref(props.filters.status ?? '');
 
 const statusLabels = Object.fromEntries(props.statuses.map((option) => [option.value, option.label]));
 
+const statusOptions = [{ value: '', label: 'Todos' }, ...props.statuses];
+
+const columns = [
+    { key: 'consecutive', label: '#' },
+    { key: 'status', label: 'Estado' },
+    { key: 'lines_count', label: 'Líneas' },
+    { key: 'document_filename', label: 'Soporte' },
+    { key: 'created_at', label: 'Registrada' },
+    { key: 'applied_at', label: 'Aplicada' },
+    { key: 'actions', label: '', align: 'right' },
+];
+
 function filter() {
     router.get(index({ query: status.value ? { status: status.value } : {} }), {}, { preserveState: true });
 }
@@ -39,45 +53,28 @@ const { can } = usePermissions();
             <ActionButtons :enable-create="can('treasury.property_mutations.create')" @create="router.get(create())"></ActionButtons>
         </template>
 
-        <div class="row g-2 align-items-end mb-3">
-            <div class="col-auto">
-                <label class="form-label small mb-0" for="status">Estado</label>
-                <select id="status" v-model="status" class="form-select form-select-sm" @change="filter">
-                    <option value="">Todos</option>
-                    <option v-for="option in statuses" :key="option.value" :value="option.value">{{ option.label }}</option>
-                </select>
-            </div>
-        </div>
+        <ResourceFilters>
+            <UiSelect id="status" v-model="status" label="Estado" :options="statusOptions" @update:model-value="filter"></UiSelect>
+        </ResourceFilters>
 
-        <ResourceTable
-            :paginator="mutations"
-            empty-title="Sin mutaciones"
-            empty-message="Registre una mutación para cancelar e inscribir datos de predios con su documento soporte."
+        <UiTable
+            :columns="columns"
+            :rows="mutations.data"
+            empty="Sin mutaciones. Registre una mutación para cancelar e inscribir datos de predios con su documento soporte."
+            openable
+            @open="(item: PropertyMutationListItem) => router.get(show(item.id).url)"
         >
-            <template #headers>
-                <th>#</th>
-                <th>Estado</th>
-                <th>Líneas</th>
-                <th>Soporte</th>
-                <th>Registrada</th>
-                <th>Aplicada</th>
-                <th></th>
+            <template #cell-status="{ row }">
+                <StatusBadge :label="statusLabels[row.status]" :variant="propertyMutationStatusVariants[row.status as PropertyMutationStatus]"></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="item in items" :key="item.id">
-                    <td>{{ item.consecutive }}</td>
-                    <td>
-                        <StatusBadge :label="statusLabels[item.status]" :variant="propertyMutationStatusVariants[item.status as PropertyMutationStatus]"></StatusBadge>
-                    </td>
-                    <td>{{ item.lines_count }}</td>
-                    <td>{{ item.document_filename ?? '—' }}</td>
-                    <td>{{ formatDate(item.created_at) }} — {{ item.creator?.name ?? '—' }}</td>
-                    <td>{{ item.applied_at ? `${formatDate(item.applied_at)} — ${item.applier?.name ?? '—'}` : '—' }}</td>
-                    <td class="text-end">
-                        <Link :href="show(item.id).url" class="btn btn-sm btn-outline-secondary">Ver</Link>
-                    </td>
-                </tr>
+            <template #cell-document_filename="{ row }">{{ row.document_filename ?? '—' }}</template>
+            <template #cell-created_at="{ row }">{{ formatDate(row.created_at) }} — {{ row.creator?.name ?? '—' }}</template>
+            <template #cell-applied_at="{ row }">{{ row.applied_at ? `${formatDate(row.applied_at)} — ${row.applier?.name ?? '—'}` : '—' }}</template>
+            <template #cell-actions="{ row }">
+                <UiButton size="sm" :href="show(row.id).url">Ver</UiButton>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks v-if="mutations.data.length > 0" :paginator="mutations"></PaginatorLinks>
     </Layout>
 </template>

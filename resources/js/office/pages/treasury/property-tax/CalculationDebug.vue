@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { UiAlert, UiBadge, UiButton, UiCheckbox, UiDateInput, UiInput, UiPanel, UiTable } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/CalculationDebugController';
 
@@ -70,115 +71,85 @@ const totalLabels: Record<string, string> = {
 // Debug screen: show the exact decimal string the calculator produced, without whole-peso rounding.
 const money = (value: string | null | undefined) => (value === null || value === undefined ? '—' : `$ ${value}`);
 
+const detailColumns = [
+    { key: 'type', label: 'Concepto' },
+    { key: 'rate', label: 'Tarifa' },
+    { key: 'gross_value', label: 'Bruto' },
+    { key: 'value', label: 'Valor' },
+    { key: 'incentive_discount', label: 'Dto. incentivo' },
+    { key: 'net_value', label: 'Neto' },
+    { key: 'interest', label: 'Intereses' },
+    { key: 'interest_discount', label: 'Dto. interés' },
+    { key: 'total', label: 'Total' },
+    { key: 'caps', label: 'Topes' },
+];
+
+const optionalMoney = (value: string | null | undefined) => (value === null ? '—' : money(value));
+
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 </script>
 
 <template>
     <Layout title="Depuración del cálculo predial">
-        <div class="alert alert-warning py-2">
+        <UiAlert tone="warning">
             Pantalla de desarrollo: calcula todas las vigencias del predio (pagadas o no) sin guardar nada.
-        </div>
+        </UiAlert>
 
-        <div class="card mb-3">
-            <div class="card-header">Predio {{ property.cadastral_code }}</div>
-            <form class="card-body row g-3" @submit.prevent="run">
-                <div class="col-md-3">
-                    <label class="form-label" for="dbg-now">Fecha de cálculo (now)</label>
-                    <input id="dbg-now" v-model="form.now" type="date" class="form-control" />
+        <UiPanel :title="`Predio ${property.cadastral_code}`">
+            <form class="grid grid-cols-1 items-end gap-gap md:grid-cols-4" @submit.prevent="run">
+                <UiDateInput id="dbg-now" v-model="form.now" label="Fecha de cálculo (now)"></UiDateInput>
+                <UiDateInput id="dbg-to" v-model="form.to" label="Intereses hasta (to)"></UiDateInput>
+                <UiInput id="dbg-years" v-model="form.years" label="Vigencias a mostrar" placeholder="todas (ej. 2022, 2023)"></UiInput>
+                <div class="flex flex-col gap-1">
+                    <UiCheckbox id="dbg-interest" v-model="form.interest_enabled" label="Intereses"></UiCheckbox>
+                    <UiCheckbox id="dbg-incentive" v-model="form.incentive_discount_enabled" label="Descuento por incentivo"></UiCheckbox>
+                    <UiCheckbox id="dbg-interest-discount" v-model="form.interest_discount_enabled" label="Descuento de intereses"></UiCheckbox>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="dbg-to">Intereses hasta (to)</label>
-                    <input id="dbg-to" v-model="form.to" type="date" class="form-control" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="dbg-years">Vigencias a mostrar</label>
-                    <input id="dbg-years" v-model="form.years" class="form-control" placeholder="todas (ej. 2022, 2023)" />
-                </div>
-                <div class="col-md-3 d-flex flex-column justify-content-end">
-                    <div class="form-check">
-                        <input id="dbg-interest" v-model="form.interest_enabled" type="checkbox" class="form-check-input" />
-                        <label class="form-check-label" for="dbg-interest">Intereses</label>
-                    </div>
-                    <div class="form-check">
-                        <input id="dbg-incentive" v-model="form.incentive_discount_enabled" type="checkbox" class="form-check-input" />
-                        <label class="form-check-label" for="dbg-incentive">Descuento por incentivo</label>
-                    </div>
-                    <div class="form-check">
-                        <input id="dbg-interest-discount" v-model="form.interest_discount_enabled" type="checkbox" class="form-check-input" />
-                        <label class="form-check-label" for="dbg-interest-discount">Descuento de intereses</label>
-                    </div>
-                </div>
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary btn-sm">Calcular</button>
+                <div class="md:col-span-4">
+                    <UiButton type="submit" variant="primary" size="sm">Calcular</UiButton>
                 </div>
             </form>
-        </div>
+        </UiPanel>
 
-        <div v-for="year in inspection.years" :key="year.fiscal_year" class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span>
+        <UiPanel v-for="year in inspection.years" :key="year.fiscal_year">
+            <template #title>
+                <span class="flex flex-wrap items-center gap-2">
                     Vigencia {{ year.fiscal_year }}
-                    <span v-if="year.is_paid" class="badge text-bg-success ms-2">Pagada</span>
-                    <span v-if="year.is_settled" class="badge text-bg-info ms-2">Saldada</span>
-                    <span v-else class="badge text-bg-secondary ms-2">Pendiente</span>
-                    <span v-if="year.status === 'error'" class="badge text-bg-danger ms-2">Error</span>
-                    <span v-if="year.versions.length > 1" class="badge text-bg-info ms-2">
-                        {{ year.versions.length }} versiones
-                    </span>
+                    <UiBadge v-if="year.is_paid" tone="success" label="Pagada"></UiBadge>
+                    <UiBadge v-if="year.is_settled" tone="info" label="Saldada"></UiBadge>
+                    <UiBadge v-else tone="neutral" label="Pendiente"></UiBadge>
+                    <UiBadge v-if="year.status === 'error'" tone="danger" label="Error"></UiBadge>
+                    <UiBadge v-if="year.versions.length > 1" tone="info" :label="`${year.versions.length} versiones`"></UiBadge>
                 </span>
-                <strong v-if="year.totals">{{ money(year.totals.total) }}</strong>
-            </div>
+            </template>
+            <template v-if="year.totals" #actions>
+                <strong>{{ money(year.totals.total) }}</strong>
+            </template>
 
-            <div class="card-body">
-                <div v-if="year.error" class="alert alert-danger py-2">{{ year.error }}</div>
+            <div class="flex flex-col gap-2">
+                <UiAlert v-if="year.error" tone="danger">{{ year.error }}</UiAlert>
 
                 <template v-if="year.totals && year.context">
-                    <div class="table-responsive mb-3">
-                        <table class="table table-sm mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Concepto</th>
-                                    <th>Tarifa</th>
-                                    <th>Bruto</th>
-                                    <th>Valor</th>
-                                    <th>Dto. incentivo</th>
-                                    <th>Neto</th>
-                                    <th>Intereses</th>
-                                    <th>Dto. interés</th>
-                                    <th>Total</th>
-                                    <th>Topes</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="detail in year.details" :key="detail.type">
-                                    <td>{{ detail.type }}</td>
-                                    <td>{{ detail.concept_rate.value }} / {{ detail.concept_rate.divisor }}</td>
-                                    <td>{{ money(detail.gross_value) }}</td>
-                                    <td>{{ money(detail.value) }}</td>
-                                    <td>{{ detail.incentive_discount === null ? '—' : money(detail.incentive_discount) }}</td>
-                                    <td>{{ money(detail.net_value) }}</td>
-                                    <td>{{ detail.interest === null ? '—' : money(detail.interest) }}</td>
-                                    <td>{{ detail.interest_discount === null ? '—' : money(detail.interest_discount) }}</td>
-                                    <td class="fw-bold">{{ money(detail.total) }}</td>
-                                    <td>
-                                        <span v-if="!detail.applied_caps.length">—</span>
-                                        <span v-for="(cap, i) in detail.applied_caps" :key="i" class="badge text-bg-warning me-1">
-                                            {{ cap.label }}
-                                        </span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <th v-for="(label, key) in totalLabels" :key="key" colspan="1">
-                                        {{ label }}: {{ money(year.totals[key]) }}
-                                    </th>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
+                    <UiTable :columns="detailColumns" :rows="year.details" row-key="type">
+                        <template #cell-rate="{ row }">{{ row.concept_rate.value }} / {{ row.concept_rate.divisor }}</template>
+                        <template #cell-gross_value="{ row }">{{ money(row.gross_value) }}</template>
+                        <template #cell-value="{ row }">{{ money(row.value) }}</template>
+                        <template #cell-incentive_discount="{ row }">{{ optionalMoney(row.incentive_discount) }}</template>
+                        <template #cell-net_value="{ row }">{{ money(row.net_value) }}</template>
+                        <template #cell-interest="{ row }">{{ optionalMoney(row.interest) }}</template>
+                        <template #cell-interest_discount="{ row }">{{ optionalMoney(row.interest_discount) }}</template>
+                        <template #cell-total="{ row }"><strong>{{ money(row.total) }}</strong></template>
+                        <template #cell-caps="{ row }">
+                            <span v-if="!row.applied_caps.length">—</span>
+                            <UiBadge v-for="(cap, i) in row.applied_caps" :key="i" tone="warning" :label="cap.label"></UiBadge>
+                        </template>
+                    </UiTable>
 
-                    <p class="small text-muted mb-2">
+                    <p class="flex flex-wrap gap-x-4 font-semibold">
+                        <span v-for="(label, key) in totalLabels" :key="key">{{ label }}: {{ money(year.totals[key]) }}</span>
+                    </p>
+
+                    <p class="text-muted">
                         Vigencia anterior usada como base de topes:
                         <strong>{{ year.context.previous_year?.fiscal_year ?? 'ninguna (sin topes)' }}</strong>
                         · Estatuto: <strong>{{ year.context.statute.name }}</strong>
@@ -189,32 +160,31 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2);
                         · Dto. incentivo {{ year.context.flags.incentive_discount_enabled ? 'activo' : 'inactivo' }}
                         · Dto. interés {{ year.context.flags.interest_discount_enabled ? 'activo' : 'inactivo' }}
                     </p>
-                    <p v-if="year.persisted_assessment" class="small text-muted mb-2">
+                    <p v-if="year.persisted_assessment" class="text-muted">
                         Liquidación guardada: {{ money(year.persisted_assessment.total) }}
                         ({{ year.persisted_assessment.created_at }})
-                        <span
+                        <UiBadge
                             v-if="year.persisted_assessment.total !== year.totals.total"
-                            class="badge text-bg-warning ms-1"
-                        >
-                            difiere del cálculo actual
-                        </span>
+                            tone="warning"
+                            label="difiere del cálculo actual"
+                        ></UiBadge>
                     </p>
                 </template>
 
-                <details class="mb-2">
-                    <summary>Registro del predio y versiones</summary>
-                    <pre class="small mb-0">{{ pretty({ record: year.record, versions: year.versions }) }}</pre>
+                <details>
+                    <summary class="cursor-pointer">Registro del predio y versiones</summary>
+                    <pre class="overflow-auto">{{ pretty({ record: year.record, versions: year.versions }) }}</pre>
                 </details>
-                <details v-if="year.context" class="mb-2">
-                    <summary>Contexto resuelto (estatuto, conceptos, descuentos, intereses)</summary>
-                    <pre class="small mb-0">{{ pretty(year.context) }}</pre>
+                <details v-if="year.context">
+                    <summary class="cursor-pointer">Contexto resuelto (estatuto, conceptos, descuentos, intereses)</summary>
+                    <pre class="overflow-auto">{{ pretty(year.context) }}</pre>
                 </details>
                 <details v-if="year.details.length">
-                    <summary>Detalles completos (JSON)</summary>
-                    <pre class="small mb-0">{{ pretty(year.details) }}</pre>
+                    <summary class="cursor-pointer">Detalles completos (JSON)</summary>
+                    <pre class="overflow-auto">{{ pretty(year.details) }}</pre>
                 </details>
             </div>
-        </div>
+        </UiPanel>
 
         <p v-if="!inspection.years.length" class="text-muted">El predio no tiene registros para las vigencias solicitadas.</p>
     </Layout>
