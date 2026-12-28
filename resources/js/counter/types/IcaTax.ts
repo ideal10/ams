@@ -124,6 +124,7 @@ export interface IcaActivityPreview {
 export interface IcaPortalPreview {
     lines: IcaPortalLine[];
     activities?: IcaActivityPreview[];
+    due_on?: string | null;
     total: string;
 }
 

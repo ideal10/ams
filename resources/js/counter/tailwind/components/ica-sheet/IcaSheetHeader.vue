@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatDate } from '@/counter/formatting';
 import type { IcaPortalOption } from '@/counter/types/IcaTax';
 
 /**
@@ -17,6 +18,8 @@ const props = defineProps<{
     formTypes: IcaPortalOption[];
     activityTypes: IcaPortalOption[];
     maxYear: number;
+    /** When the return is due, from the calendar; null when it has none. */
+    dueOn?: string | null;
     errors: Record<string, string | undefined>;
 }>();
 
@@ -89,7 +92,7 @@ const hasChoice = computed(() => props.formTypes.length > 1);
             </div>
 
             <div class="ica-cells">
-                <div v-if="isWithholding" class="ica-cell" style="--span: 4">
+                <div v-if="isWithholding" class="ica-cell" style="--span: 3">
                     <label class="ica-cell__label" for="period">Mes</label>
                     <input
                         id="period"
@@ -103,13 +106,17 @@ const hasChoice = computed(() => props.formTypes.length > 1);
                     >
                     <div v-if="errors.period" class="ica-row__error" role="alert">{{ errors.period }}</div>
                 </div>
-                <div v-else class="ica-cell" style="--span: 4">
+                <div v-else class="ica-cell" style="--span: 3">
                     <label class="ica-cell__label" for="activity_type">Tipo de actividad</label>
                     <select id="activity_type" v-model="activityType" class="ica-field ica-field--center">
                         <option v-for="type in activityTypes" :key="type.value" :value="type.value">{{ type.label }}</option>
                     </select>
                 </div>
-                <div class="ica-cell" style="--span: 8">
+                <div class="ica-cell" style="--span: 3">
+                    <span class="ica-cell__label">Fecha máxima de presentación</span>
+                    <output class="ica-field ica-field--readonly ica-field--center">{{ dueOn ? formatDate(new Date(`${dueOn}T00:00:00`)) : '—' }}</output>
+                </div>
+                <div class="ica-cell" style="--span: 6">
                     <span class="ica-cell__label">Número de formulario</span>
                     <output class="ica-field ica-field--readonly ica-field--center">Se asigna al presentar</output>
                 </div>

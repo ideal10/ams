@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import Layout from '@/counter/tailwind/layouts/Default.vue';
 import PageContainer from '@/counter/tailwind/components/PageContainer.vue';
 import BackLink from '@/counter/tailwind/components/BackLink.vue';
@@ -10,7 +10,7 @@ import IcaSheetHeader from '@/counter/tailwind/components/ica-sheet/IcaSheetHead
 import IcaSheetRow from '@/counter/tailwind/components/ica-sheet/IcaSheetRow.vue';
 import IcaSheetSection from '@/counter/tailwind/components/ica-sheet/IcaSheetSection.vue';
 import IcaSheetTaxpayer from '@/counter/tailwind/components/ica-sheet/IcaSheetTaxpayer.vue';
-import { INITIAL_ACTIVITY_ROWS, incomeSection, liquidationSection, paymentSection, voluntaryRows } from '@/counter/tailwind/components/ica-sheet/layout';
+import { INITIAL_ACTIVITY_ROWS, incomeHints, incomeSection, liquidationSection, paymentSection, voluntaryRows } from '@/counter/tailwind/components/ica-sheet/layout';
 import type { IcaRowDefinition, IcaSectionDefinition } from '@/counter/tailwind/components/ica-sheet/layout';
 import { show as showTaxpayer } from '@/actions/App/Counter/Http/Controllers/Page/IcaTax/IcaTaxPortalController';
 import { useIcaDeclarationForm } from '@/counter/composables/useIcaDeclarationForm';
@@ -36,13 +36,18 @@ while (form.activities.length < INITIAL_ACTIVITY_ROWS && !props.declaration) {
     form.activities.push({ economic_activity_id: null, income: '' });
 }
 
+// A server error says what was wrong with the last save; editing makes it stale.
+watch(() => form.data(), () => form.clearErrors(), { deep: true });
+
 const lineInfo = computed(() => new Map(props.sheetLines.map((line) => [line.line, line])));
 const calculated = computed(() => new Map((totals.value?.lines ?? []).map((line) => [line.line, line.amount])));
 
 const labelOf = (line: number): string => lineInfo.value.get(line)?.label ?? `Renglón ${line}`;
 const isEditable = (line: number): boolean => lineInfo.value.get(line)?.editable ?? false;
 const shownOf = (line: number): string | undefined => calculated.value.get(line);
-const errorOf = (line: number): string | undefined => errors.value[`amounts.${line}`];
+const hints = computed(() => incomeHints(form.amounts));
+// The server's answer wins; the hint says the same before the taxpayer saves.
+const errorOf = (line: number): string | undefined => errors.value[`amounts.${line}`] ?? hints.value[line];
 
 const sections: IcaSectionDefinition[] = [incomeSection];
 const afterActivities: IcaSectionDefinition[] = [liquidationSection, paymentSection];
@@ -82,6 +87,7 @@ function rowOf(definition: IcaRowDefinition) {
                         :form-types="formTypes"
                         :activity-types="activityTypes"
                         :max-year="maxYear"
+                        :due-on="totals?.due_on"
                         :errors="errors"
                     />
 

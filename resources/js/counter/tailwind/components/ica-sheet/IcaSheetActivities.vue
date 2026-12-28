@@ -4,7 +4,7 @@ import IcaActivityPicker from './IcaActivityPicker.vue';
 import IcaAmountField from './IcaAmountField.vue';
 import IcaSheetSection from './IcaSheetSection.vue';
 import IcaSheetRow from './IcaSheetRow.vue';
-import { INITIAL_ACTIVITY_ROWS, MAX_ACTIVITY_ROWS } from './layout';
+import { hintMessages, INITIAL_ACTIVITY_ROWS, MAX_ACTIVITY_ROWS } from './layout';
 import { formatFloat } from '@/counter/formatting';
 import type { IcaActivityPreview, IcaPortalActivityRow } from '@/counter/types/IcaTax';
 
@@ -43,7 +43,16 @@ const totalIncome = computed(() => rows.value.reduce((sum, row) => sum + (Number
 function errorOf(position: number, key: 'economic_activity_id' | 'income'): string | undefined {
     const sent = sentIndex.value[position];
 
-    return sent >= 0 ? props.errors[`activities.${sent}.${key}`] : undefined;
+    const server = sent >= 0 ? props.errors[`activities.${sent}.${key}`] : undefined;
+
+    if (server || key !== 'economic_activity_id') {
+        return server;
+    }
+
+    const id = rows.value[position].economic_activity_id;
+    const repeated = id && rows.value.slice(0, position).some((row) => row.economic_activity_id === id);
+
+    return repeated ? hintMessages.repeatedActivity : undefined;
 }
 
 function addActivity(): void {

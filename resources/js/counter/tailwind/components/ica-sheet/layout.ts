@@ -78,3 +78,29 @@ export const voluntaryRows: IcaRowDefinition[] = [
 /** Most activity rows the form shows, and how many it starts with. */
 export const MAX_ACTIVITY_ROWS = 25;
 export const INITIAL_ACTIVITY_ROWS = 3;
+
+/**
+ * The cross-field rules the server enforces on the Counter form
+ * (SaveCounterDeclarationRequest::after), mirrored here as hints. The
+ * messages are the server's; the server stays authoritative.
+ */
+export const hintMessages = {
+    outsideAboveTotal: 'El renglón 9 no puede ser mayor al renglón 8.',
+    deductionsAboveIncome: 'Las deducciones no pueden ser mayores al renglón 10.',
+    repeatedActivity: 'La actividad económica está repetida.',
+} as const;
+
+type Amounts = Record<string, string | null | undefined>;
+
+const num = (amounts: Amounts, line: number): number => Number(amounts[String(line)] || 0);
+
+/** Hints by line number for rows 9 and 16, from what the taxpayer typed. */
+export function incomeHints(amounts: Amounts): Record<number, string | undefined> {
+    if (num(amounts, 9) > num(amounts, 8)) {
+        return { 9: hintMessages.outsideAboveTotal };
+    }
+
+    const deductions = [11, 12, 13, 14, 15].reduce((sum, line) => sum + num(amounts, line), 0);
+
+    return deductions > num(amounts, 8) - num(amounts, 9) ? { 16: hintMessages.deductionsAboveIncome } : {};
+}
