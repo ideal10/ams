@@ -292,7 +292,7 @@ Vite inputs:
 
 - `resources/css/admin.scss`;
 - `resources/js/admin.ts`;
-- `resources/css/office.scss`;
+- `resources/css/office-tailwind.css`;
 - `resources/js/office.ts`;
 - `resources/css/counter.scss`;
 - `resources/js/counter.ts`.

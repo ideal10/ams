@@ -11,7 +11,7 @@ La refactorización de frontend 0.2 separa el código de Admin, del portal Offic
 Vite construye bundles separados:
 
 - Admin: `resources/js/admin.ts` y `resources/css/admin.scss`;
-- Office: `resources/js/office.ts` y `resources/css/office.scss`;
+- Office: `resources/js/office.ts` y `resources/css/office-tailwind.css` (Tailwind y el stylebook);
 - Counter: `resources/js/counter.ts` y `resources/css/counter.scss`.
 
 Cada entry se monta a través de una raíz Blade separada:
@@ -302,12 +302,13 @@ Bootstrap 5 es la base actual. Bootstrap Icons está disponible.
 Usar archivos de entrada SCSS por portal:
 
 - `admin.scss`;
-- `office.scss`;
 - `counter.scss`;
 - estilos compartidos importados donde corresponda.
 
-No reintroducir Tailwind en código 0.2 nuevo a menos que el proyecto decida
-explícitamente cambiar de sistema de diseño.
+Office no usa Bootstrap: es Tailwind 4 con el stylebook de Ideal 10
+(`@ideal10/stylebook`, ver `docs/frontend-guide.md`). No reintroducir Tailwind
+en Admin ni en Counter a menos que el proyecto decida explícitamente cambiar
+de sistema de diseño.
 
 ## Disciplina de Datos Públicos
 

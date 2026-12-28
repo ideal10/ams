@@ -12,7 +12,7 @@ Do not add new pages to the old 0.1 `resources/js/Pages` tree.
 Vite builds separate bundles:
 
 - Admin: `resources/js/admin.ts` and `resources/css/admin.scss`;
-- Office: `resources/js/office.ts` and `resources/css/office.scss`;
+- Office: `resources/js/office.ts` and `resources/css/office-tailwind.css` (Tailwind and the stylebook);
 - Counter: `resources/js/counter.ts` and `resources/css/counter.scss`.
 
 Each entry mounts through a separate Blade root:
@@ -291,12 +291,12 @@ icon style), not as a slot usage.
 
 ## Styling
 
-Bootstrap 5 is the current base. Bootstrap Icons are available.
+Admin and Counter use Bootstrap 5 with Bootstrap Icons. Office uses Tailwind 4
+and the Ideal 10 stylebook (see below).
 
 Use SCSS entry files by Admin/portal:
 
 - `admin.scss`;
-- `office.scss`;
 - `counter.scss`;
 - shared styles imported where appropriate.
 
@@ -332,3 +332,23 @@ Examples of sensitive areas:
 9. Remove old page only when no route/controller references it.
 10. Run `npm run build` or the relevant frontend check.
 
+
+## Tailwind and the stylebook in Office
+
+Office has no Bootstrap: `resources/css/office-tailwind.css` is Tailwind 4 with
+Tailwind's own preflight plus `@ideal10/stylebook/tailwind.css` (the `ui-*`
+component classes, tokens, theme keys such as `bg-primary-soft` and the font).
+`resources/js/office.ts` calls `configure({ locale: 'es', linkComponent: Link })`
+once, so every stylebook link moves with Inertia, and toasts and `confirm()`
+mount themselves.
+
+- utilities have no prefix; only the Office sources are scanned
+  (`resources/js/office/**`, `resources/js/shared/components/**`, the Blade root).
+  Add an `@source` when Office code lives elsewhere;
+- use the stylebook components (`UiButton`, `UiTable`, `UiSearchPage`,
+  `UiFormPage`...) and Tailwind utilities, never `btn`, `form-control`,
+  `d-flex` or `data-bs-*`;
+- the shared page components (`ActionButtons`, `Modal`, `Table`, paginators,
+  `FormPage`, `FilterField`, `ConfirmAction`...) are built on the stylebook and
+  keep their props; icons are the stylebook's (`UiIcon`), and
+  `shared/stylebookIcon.ts` translates a Bootstrap Icons name.
