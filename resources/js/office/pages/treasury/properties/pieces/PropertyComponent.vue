@@ -113,7 +113,7 @@ function reloadOwners() {
                 </div>
 
                 <div class="lg:col-span-5">
-                    <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="person-vcard">
+                    <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="user">
                         <UiFormGrid :columns="4">
                         <div class="ui-span-full">
                             <div class="text-caption text-muted">Nombre completo</div>
