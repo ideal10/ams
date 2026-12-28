@@ -6,7 +6,7 @@
         "build": "vite build"
     },
     "dependencies": {
-        "@ideal10/stylebook": "github:ideal10/stylebook",
+        "@ideal10/stylebook": "github:ideal10/stylebook#v0.3.2",
         "@inertiajs/vue3": "3.2.0",
         "@popperjs/core": "2.11.8",
         "@vitejs/plugin-vue": "6.0.7",
@@ -29,9 +29,11 @@
         "@commitlint/config-conventional": "19.8.1",
         "@laravel/vite-plugin-wayfinder": "^0.1.11",
         "@prettier/plugin-php": "0.25.0",
+        "@tailwindcss/vite": "4.3.5",
         "@types/node": "25.9.1",
         "@vue/tsconfig": "0.9.1",
         "prettier": "3.8.3",
+        "tailwindcss": "4.3.5",
         "typescript": "6.0.3",
         "vue-tsc": "3.3.1"
     }

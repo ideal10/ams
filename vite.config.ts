@@ -1,6 +1,7 @@
 import { defaultAllowedOrigins, defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import path from 'path';
 
@@ -20,11 +21,12 @@ export default defineConfig({
         },
     },
     plugins: [
+        tailwindcss(),
         laravel({
             input: [
                 'resources/css/admin.scss',
                 'resources/js/admin.ts',
-                'resources/css/office.scss',
+                'resources/css/office-tailwind.css',
                 'resources/js/office.ts',
                 'resources/css/counter.scss',
                 'resources/js/counter.ts',

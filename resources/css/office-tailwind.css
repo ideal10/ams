@@ -1,0 +1,47 @@
+/**
+ * Office stylesheet (Tailwind 4, CSS-first): the staff app, built only on
+ * Tailwind and the Ideal 10 stylebook (@ideal10/stylebook). There is no
+ * Bootstrap here, no `tw:` prefix and no preflight of our own: Tailwind's
+ * preflight comes with `@import "tailwindcss"`.
+ *
+ * Utilities are scanned from the Office sources only (`source(none)` turns
+ * the automatic detection off). The stylebook's component classes (`ui-*`)
+ * come already compiled with its tokens, theme keys (`bg-primary-soft`,
+ * `text-muted`, `rounded-panel`...) and font.
+ */
+
+@import "tailwindcss" source(none);
+
+/* Dark mode: `.dark` (or data-ui-mode="dark") on <html> or any ancestor. */
+@custom-variant dark (&:where(.dark, .dark *, [data-ui-mode="dark"], [data-ui-mode="dark"] *));
+
+@import "@ideal10/stylebook/tailwind.css";
+
+@source "../views/office.blade.php";
+@source "../js/office/**/*.vue";
+@source "../js/office/**/*.ts";
+@source "../js/shared/components/**/*.vue";
+
+/*
+ * Plain `<th>` and `<td>` inside `shared/components/Table.vue` (the slot-based
+ * table older pages use). They get the cells of `UiTable`, so a page that has
+ * not moved to `UiTable` yet still looks like the rest. New pages use UiTable.
+ */
+@layer components {
+  .ui-table--raw > thead > tr > th {
+    @apply px-cell-x py-1.5 text-left align-middle text-note font-semibold whitespace-nowrap;
+    background-color: var(--ui-head-bg);
+    color: var(--ui-head-text);
+    text-transform: var(--ui-head-case);
+    letter-spacing: var(--ui-head-tracking);
+    border-bottom: 1px solid var(--ui-head-line);
+  }
+  .ui-table--raw > tbody > tr > td {
+    @apply px-cell-x py-cell-y align-top;
+    border-bottom: 1px solid var(--ui-line-soft);
+    background-color: inherit;
+  }
+  .ui-table--raw > tbody > tr { background-color: var(--ui-surface); }
+  .ui-table--raw > tbody > tr:nth-child(even) { background-color: var(--ui-sunken); }
+  .ui-table--raw > tbody > tr:hover { background-color: var(--ui-primary-tint); }
+}

@@ -1,13 +1,16 @@
 import { createApp, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
-import { ZiggyVue } from 'ziggy-js';
+import { createInertiaApp, Link } from '@inertiajs/vue3';
+import { configure } from '@ideal10/stylebook';
 import { ActionsPlugin } from '@/shared/actions_plugin';
 import { PrintPlugin } from '@/shared/format_plugin';
 import { installEmbedBridge, isEmbedded } from '@/shared/embed/bridge';
-import 'bootstrap';
 import type { DefineComponent } from 'vue';
 
 installEmbedBridge();
+
+// The stylebook draws every link with Inertia's, so they move without a reload.
+// Toasts, confirm() and alert() mount themselves the first time they are called.
+configure({ locale: 'es', linkComponent: Link });
 
 createInertiaApp({
     id: 'office-app',
@@ -18,7 +21,6 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         createApp({ render: () => h(App, props) })
             .use(plugin)
-            .use(ZiggyVue)
             .use(ActionsPlugin)
             .use(PrintPlugin)
             .mount(el);

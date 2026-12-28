@@ -4,8 +4,7 @@
         <meta charset="utf-8">
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
-        @routes
-        @vite(['resources/css/office.scss', 'resources/js/office.ts'])
+        @vite(['resources/css/office-tailwind.css', 'resources/js/office.ts'])
         <x-inertia::head />
     </head>
 
