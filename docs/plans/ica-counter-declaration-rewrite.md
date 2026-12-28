@@ -31,3 +31,37 @@
 ## Out of scope
 - Changing the engine, the registration flow, the taxpayer and declaration show pages, or payment slips.
 - Importing CS3 data or code; the reference is for layout and row behaviour only.
+
+## Decisions (2026-12-28)
+- Fidelity: pixel-close CS3 sheet from 800px up; under 800px the rows stack and nothing scrolls sideways.
+- Only the Tailwind design (`resources/js/counter/tailwind/pages/ica-tax/Form.vue`) is rewritten. The Bootstrap `pages/ica-tax/Form.vue` is untouched; **drop it when the `counter-restyle` flag goes away.**
+- Rows 1 to 40 are all on the form. Computed rows are read-only and fill from `declarations.preview`, including sanctions (31), discount (36) and interest (37).
+- Sections F (signatures) and the QR block stay on the declaration page.
+
+## Mapping: CS3 field to FormLine and request key
+Row numbers are the same in CS3 and `FormLine` (8 to 40). Typed rows are `FormLine::inputs()`, sent as `amounts.<line>`.
+
+| CS3 | Row | FormLine / request key | On the page |
+|---|---|---|---|
+| `RAZSOC`, `TIPIDENTIF`, `IDENTIF`, `DIV`, `DIREST`, `DEPARTAMENTODCL`, `MUNICIPIODCL`, `TELNOTI`, `EMAIL`, `NESTABL`, `TIPERS` | 1 to 7 | none; `taxpayerSheet` prop (party and establishments) | read-only; department and municipality as codes, as AMS has no DANE names |
+| `ANOGRAV` | header | `fiscal_year` | input (disabled when editing) |
+| `TIPODCL` | option of use | none (the Counter only files initial returns) | disabled radios, "inicial" marked |
+| `tipo_impuesto` (not a field) | header | `activity_type` | select |
+| `ACTING` 8, `ACTDEDFUEMUN` 9, `ACTDED` 11, `ACTEXP` 12, `ACTVEN` 13, `ACTEXC` 14, `TOTEXEN` 15 | 8, 9, 11 to 15 | `amounts.8,9,11..15` | inputs |
+| `ACTINGMUN` 10, `ACTBAS` 16 | 10, 16 | `INCOME_IN_MUNICIPALITY`, `TAXABLE_INCOME` | read-only |
+| `ACTCOD1..25`, `ACTING1..25` | 17 | `activities.*.economic_activity_id`, `activities.*.income` | picker and input; 3 rows, up to 25 |
+| `ACTTAR1..25`, `VLRICA1..25` | 17 | none; preview `activities[].rate_per_mil`, `.tax` | read-only |
+| `ACTBAST`, `VLRICAT` | 17 | client sum of incomes; `ACTIVITIES_TAX` | read-only |
+| `ENERBASE` 18, `ENERTOTIMPCAR` 19 | 18, 19 | `amounts.18`, `amounts.19` | inputs |
+| `VLRICA` 20, `VLRAYT` 21, `VLRUNDADI` 22, `SOBBOMB` 23, `SOBSEG` 24, `TOTIMPCAR` 25 | 20 to 25 | concept lines, `TOTAL_TAX` | read-only (CS3 lets 21 and 22 be typed; AMS works them out from concepts) |
+| `EXENICA` 26, `RETTER` 27, `AURETICA` 28, `ANTPERDEC` 29, `ANTPICA` 30, `MENSDOFAV` 32 | 26 to 30, 32 | `amounts.26..30,32` | inputs (CS3 disables 26, 28, 30, 32; AMS types them, and prefills 27, 28, 29 and 32 when left blank) |
+| `TOTSAN` 31 | 31 | `SANCTIONS` | read-only |
+| `TOTIMPCAR2` 33, `SDOFAV` 34, `TOTSDOCAR` 35, `DESCPRONTO` 36, `INTOMORA` 37, `TOTSDOCAR2` 38 | 33 to 38 | same-named lines | read-only |
+| `TOTPAGVOL` 39 | 39 | `amounts.39` | input (CS3 disables it) |
+| `TOTPAG` 40 | 40 | `TOTAL_WITH_VOLUNTARY` | read-only |
+
+CS3 fields AMS has no line for, and so are not on the page: consortium (`IsCons`) and autonomous trust (`IsPatr`) flags; sanction kind boxes (`IsSanExt`, `IsSanCor`, `IsSanIne`, `IsSanOtr`, `SANOTRDES`); "sin pago" (`SINPAGOCHECK`); voluntary payment destination (`DESAPO`); due date (`FECHVENC`, kept by the service); correction number and date (`DclIdCorr`, `DclFecCorr`); signatory, accountant and auditor fields (`NOMREPLEG`, `NOMREVFISC`, `NUMTARPROF`, ...); per-activity CIIU/municipal split (`ACTCIU`, `ACTCODMUN`).
+
+Where CS3 and the engine disagree, the page follows the engine: row 16 subtracts rows 11 to 15 (CS3's label says "menos 1"), interest and discount come from the engine's dated rules, and nothing copies the `NaN` discount dates.
+
+Client hints: the server enforces non-negative amounts, a chosen activity and an income per activity row, so those errors show on the row. It does **not** enforce "deductions not above row 10", "row 9 not above row 8" or "no repeated activity", so the page shows no hint for them; add the server rules first if wanted.
