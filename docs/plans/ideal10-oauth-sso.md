@@ -4,7 +4,7 @@ Status: phase 1 (central identity store and issuer core) and the Financiero side
 
 ## Order
 
-This branch is #6 of the stack: `feature/treasury-transaction-interim-log` → `feature/entity-portals` → `feature/tenant-settings` → `feature/admin-command-runner` → `feature/pdf-document-restyle` → `feature/ideal10-site-merge` → **`feature/ideal10-oauth-sso`** → `feature/parties` → `feature/ica-tax` (order of 2026-12-21). It is stacked on the site-merge tip. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`.
+This branch sits on `feature/ideal10-site-merge` and below `feature/parties`. The roadmap, the unified entity model and the stacking rules are in `docs/plans/ideal10-ecosystem.md`.
 
 What the earlier branches give this one:
 - **Stable identities.** entity-portals renames `PrivateUser` → `OfficeUser` (`office` guard) and `PublicUser` → `CounterUser` (`counter` guard). It also registers morph aliases, so `sub` mapping and token tables never depend on class names.

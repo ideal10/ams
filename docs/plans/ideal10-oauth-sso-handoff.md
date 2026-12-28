@@ -1,10 +1,10 @@
-# Handoff: central identity issuer (as of 2026-12-22: Office signs in through IDEAL.10, central password recovery, IDEAL.10-only Financiero login; local commits, not pushed)
+# Handoff: central identity issuer (as of 2026-12-28: Office signs in through IDEAL.10, central password recovery, IDEAL.10-only Financiero login; dark, no PR yet)
 
 Read `docs/plans/ideal10-oauth-sso.md` first (design, and its "Implementation (2026-12-21)" section), then this note. The roadmap is `docs/plans/ideal10-ecosystem.md`.
 
 ## Where things are
 
-- Stack (bottom to top): `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> `feature/admin-command-runner` -> `feature/pdf-document-restyle` -> `feature/ideal10-site-merge` -> **`feature/ideal10-oauth-sso`** -> `feature/parties` -> `feature/ica-tax`.
+- This branch sits on `feature/ideal10-site-merge` and below `feature/parties`. The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order"; the current tips, pins and backups are in `docs/plans/stack-handoff.md` (on `feature/ica-tax`). Tips, base commits, push states and `backup/*` names below are history: those hashes were rewritten by later restacks and the backups named here were deleted on 2026-12-26.
 - AMS worktree `.claude/worktrees/ideal10-oauth-sso` (own `vendor`, `node_modules`, `.env`, copied with `cp -a`; never symlink vendor). Pushed with `--force-with-lease`; no PR.
 - Backup: `backup/ideal10-oauth-sso-pre-restack-2026-12-21` (pushed) = the pre-restack tip `b3c27f93` (four plan-only commits on the old site-merge `f374dd86`).
 - **2026-12-26:** the Financiero companion is stacked on the new `feature/ideal10-site-merge` there, no longer directly on entity-portals'. Current tips: `stack-handoff.md` on `feature/ica-tax`. The next line is history.
@@ -30,7 +30,7 @@ Financiero commits (`feature/ideal10-oauth-sso`):
 
 Decided by the user: SSO replaces only Office's sign-in (Admin and Counter keep theirs); "SSO on" for an entity's Office is the issuer enabled plus an `office` OAuth client for the entity (no new flag); no break-glass fallback; Financiero in `IDENTITY_MODE=idp` hides its password form entirely.
 
-AMS commits (local, not pushed):
+AMS commits:
 - `refactor(identity): share the authorization code checks outside the token endpoint`: `App\Services\Identity\AuthorizationCodeGrant` (+ `InvalidGrant`), used by `TokenController`.
 - `feat(identity): restyle the issuer pages and recover central passwords by mail`: Vite entry `resources/css/identity.css` (Tailwind + `ideal10/components.css`, added to `vite.config.ts`), split layout (emerald-50 brand panel, card), the sign-in page names the client it continues to (`OAuthClient::productLabel()`), "¿Olvidó su contraseña?". Recovery: `PasswordRecoveryController`, `NewPasswordController`, routes `identity.password.*` (`password/forgot`, `password/confirm`, `password/sent`, `password/reset/{token}`), broker `identity_accounts` on its own table `identity_password_reset_tokens` (migration `2026_12_22_100000`), `IdentityAccount` is `Notifiable`, `IdentityResetPassword` notification, `ResetPasswordMail` generalized to any `CanResetPassword` (subject and template are parameters; Admin keeps the defaults), mail views `mail/identity-reset-password(-text)`.
 - `feat(office): sign in through IDEAL.10 when the entity has an Office client`: `OfficeIdentityClient`, `App\Office\Http\Controllers\Auth\IdentitySignInController` (`office.sso.redirect`, `office.sso.callback`), the login GET renders `auth/IdentitySignIn` (Vue, `tw:` utilities) and the POST refuses passwords, logout also ends the issuer session, `identity:client --product=office`.
@@ -49,7 +49,7 @@ Office: decisions.
 
 How to enable Office SSO for an entity: issuer on (`IDENTITY_ISSUER_ENABLED`, `IDENTITY_ISSUER_URL`, key), `php artisan identity:link-office-users {entity}`, then `php artisan identity:client {entity} --product=office`. People without a central password use "¿Olvidó su contraseña?" on the issuer. To switch back: `identity:client {entity} --product=office --revoke`.
 
-Financiero commits (`feature/ideal10-oauth-sso`, local, not pushed): `feat(identity): sign in only through IDEAL.10 under IDENTITY_MODE=idp` (`Vistas/Auth/login-idp.php`, `IdentityConfig::acceptsPasswordLogin()` and `forgotPasswordUrl()`, `LoginController::loginUser()` answers 403 with the JSON `login.js` shows) and `docs(identity): ...`. The handoff's earlier "Financiero keeps the password form in idp mode" no longer holds.
+Financiero commits (`feature/ideal10-oauth-sso`): `feat(identity): sign in only through IDEAL.10 under IDENTITY_MODE=idp` (`Vistas/Auth/login-idp.php`, `IdentityConfig::acceptsPasswordLogin()` and `forgotPasswordUrl()`, `LoginController::loginUser()` answers 403 with the JSON `login.js` shows) and `docs(identity): ...`. The handoff's earlier "Financiero keeps the password form in idp mode" no longer holds.
 
 Also fixed on the way: `identity:client` had `{financiero URL}` inside its option help, which Laravel's signature parser reads as an argument, so the command could not be built at all (it surfaced once the tests ran).
 
