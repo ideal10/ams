@@ -53,6 +53,7 @@ const rows = computed(() => agreements.data.map((agreement) => ({
             fill
             :columns="columns"
             :rows="rows"
+            :row-tone="(agreement) => (agreement.annulled_at ? 'neutral' : undefined)"
             empty="Sin acuerdos de pago. Crea un nuevo acuerdo de pago para este predio."
         >
             <template #cell-status="{ row }">

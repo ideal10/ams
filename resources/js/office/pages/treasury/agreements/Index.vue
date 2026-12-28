@@ -106,6 +106,7 @@ function openAgreement(row: PropertyTaxAgreement): void {
             openable
             :columns="columns"
             :rows="agreements.data"
+            :row-tone="(agreement) => (agreement.annulled_at ? 'neutral' : undefined)"
             empty="Sin acuerdos de pago registrados."
             @open="openAgreement"
         >
