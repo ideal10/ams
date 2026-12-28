@@ -398,9 +398,13 @@ mismas imágenes. Cada imagen se etiqueta `sha-<commit>`; `:staging` y
 
 | Disparador | Resultado |
 |---|---|
-| Push a `main` | Tests, build de `ams-app` y `ams-schedule` como `sha-<commit>`, `:staging` apunta a ellas, se dispara el despliegue de staging en Coolify |
-| Push de un tag `YYYY.M.N` | El commit etiquetado debe estar en `main` y ya construido. `:production` y `:<tag>` apuntan a sus imágenes, se dispara el despliegue de producción en Coolify |
+| Push a `main` | Build de `ams-app` y `ams-schedule` como `sha-<commit>`, `:staging` apunta a ellas, se dispara el despliegue de staging en Coolify |
+| Push de un tag `YYYY.M.N` | El commit etiquetado debe estar en `main` y ya construido. Se ejecutan los tests y, solo si pasan, `:production` y `:<tag>` apuntan a sus imágenes, se dispara el despliegue de producción en Coolify |
 | Ejecución manual (`environment`, `ref`) | Redesplegar o revertir cualquier commit. En staging, una rama nunca construida se construye primero (preview de rama). En producción solo se aceptan commits de `main` ya construidos |
+
+La suite de tests solo se ejecuta para tags de release. Las ramas, los pull
+requests, los despliegues de staging y las ejecuciones manuales no la ejecutan,
+así que hay que correr los tests localmente antes del merge.
 
 Para publicar un release: merge a `main`, revisar staging y etiquetar ese commit:
 

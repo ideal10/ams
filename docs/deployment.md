@@ -433,9 +433,13 @@ rebuilding.
 
 | Trigger | Result |
 |---|---|
-| Push to `main` | Tests, build `ams-app` and `ams-schedule` as `sha-<commit>`, point `:staging` at them, trigger the Coolify staging deploy |
-| Push a `YYYY.M.N` tag | The tagged commit must be on `main` and already built. Point `:production` and `:<tag>` at its images, trigger the Coolify production deploy |
+| Push to `main` | Build `ams-app` and `ams-schedule` as `sha-<commit>`, point `:staging` at them, trigger the Coolify staging deploy |
+| Push a `YYYY.M.N` tag | The tagged commit must be on `main` and already built. Run the tests and, only if they pass, point `:production` and `:<tag>` at its images, trigger the Coolify production deploy |
 | Manual run (`environment`, `ref`) | Redeploy or roll back any commit. For staging, a branch that was never built is built first (branch preview). For production, only built commits from `main` are accepted |
+
+The test suite runs only for release tags. Branches, pull requests and staging
+deploys do not run it, and neither do manual runs, so run the tests locally
+before merging.
 
 To release: merge to `main`, check staging, then tag that commit:
 

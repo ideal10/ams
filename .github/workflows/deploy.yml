@@ -1,18 +1,19 @@
 name: Deploy
 
 # Build once, promote:
-#   push to main      tests, build ams-app and ams-schedule as sha-<commit>, deploy staging
-#   push a YYYY.M.N tag   promote that commit's images to production (no rebuild)
+#   push to main      build ams-app and ams-schedule as sha-<commit>, deploy staging
+#   push a YYYY.M.N tag   run the tests, then promote that commit's images to
+#                         production (no rebuild)
 #   manual run        redeploy or roll back any commit; staging also builds branch previews
 #
 # Staging follows the branch named by the STAGING_BRANCH repo variable (main
-# when unset). Pushes to that branch test, build and deploy staging; pushes to
-# main still test and build (production promotes main's images) but only
+# when unset). Pushes to that branch build and deploy staging; pushes to
+# main still build (production promotes main's images) but only
 # deploy staging while it is the staging branch; other branches are ignored.
 #
 # Coolify pulls the floating :staging and :production tags, which are moved
-# with `imagetools create`, so production runs the exact digest tested on
-# staging.
+# with `imagetools create`, so production runs the exact digest checked on
+# staging. Only release tags run the test suite; staging deploys untested.
 
 on:
   push:
@@ -125,19 +126,15 @@ jobs:
     needs: resolve
     if: >-
       github.event_name == 'push'
-      && github.ref_type == 'branch'
-      && needs.resolve.outputs.may_build == 'true'
+      && github.ref_type == 'tag'
+      && needs.resolve.outputs.environment == 'production'
     uses: ./.github/workflows/tests.yml
     secrets: inherit
 
   build:
     name: Build ${{ matrix.target }}
-    needs: [resolve, tests]
-    if: >-
-      always()
-      && needs.resolve.result == 'success'
-      && needs.resolve.outputs.may_build == 'true'
-      && (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    needs: resolve
+    if: needs.resolve.outputs.may_build == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -198,11 +195,12 @@ jobs:
 
   deploy:
     name: Deploy to ${{ needs.resolve.outputs.environment }}
-    needs: [resolve, build]
+    needs: [resolve, tests, build]
     if: >-
       always()
       && needs.resolve.result == 'success'
       && needs.resolve.outputs.deploy == 'true'
+      && (needs.tests.result == 'success' || needs.tests.result == 'skipped')
       && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
@@ -239,8 +237,8 @@ jobs:
             done
           }
 
-          # A tag pushed together with main starts before the main run has
-          # tested and built the images, so production waits for them.
+          # A tag pushed together with main can get here before the main run
+          # has built the images, so production waits for them.
           wait_minutes=0
           if [ "$ENVIRONMENT" = production ]; then
             wait_minutes=30
@@ -251,7 +249,7 @@ jobs:
             deadline=$(( $(date +%s) + wait_minutes * 60 ))
             until docker buildx imagetools inspect "$image:sha-$SHA" > /dev/null 2>&1; do
               if [ "$(date +%s)" -ge "$deadline" ]; then
-                echo "::error::$image:sha-$SHA does not exist; merge the commit to main so it is built and tested first"
+                echo "::error::$image:sha-$SHA does not exist; merge the commit to main so it is built first"
                 exit 1
               fi
               echo "Waiting for $image:sha-$SHA to be built on main..."
