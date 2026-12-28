@@ -9,6 +9,7 @@ export interface AbstractPaginator<T> {
 export interface LengthAwarePaginator<T> extends AbstractPaginator<T> {
     total: number;
     current_page: number;
+    last_page: number;
     first_page_url: string;
     last_page_url: string;
     from: number | null;

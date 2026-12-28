@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { UiButton } from '@ideal10/stylebook';
+import { stylebookIcon } from '@/shared/stylebookIcon';
+
 /**
- * A button of the page action bar (`#actions` slot), styled like the default
- * `ActionButtons` set. Use it, or `ActionBarLink`, for every custom action
- * placed next to them so the whole bar looks the same.
+ * A button of the page action bar (`#actions` slot), the same as the ones of
+ * `ActionButtons`. Use it, or `ActionBarLink`, for every custom action placed
+ * next to them so the whole bar looks the same.
  */
 withDefaults(defineProps<{
     label: string;
-    /** Bootstrap Icons name, e.g. `bi-arrow-repeat`. */
+    /** A stylebook icon name (`refresh`, `pdf`...); Bootstrap Icons names (`bi-arrow-repeat`) are translated. */
     icon?: string;
     type?: 'button' | 'submit';
     disabled?: boolean;
@@ -19,14 +22,12 @@ defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
 <template>
-    <button
+    <UiButton
         :type="type"
-        class="btn btn-action"
-        :disabled="disabled || loading"
+        :label="label"
+        :icon-end="stylebookIcon(icon)"
+        :disabled="disabled"
+        :loading="loading"
         @click="$emit('click', $event)"
-    >
-        <span v-if="loading" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-        <span>{{ label }}</span>
-        <i v-if="icon" :class="['bi', icon]" aria-hidden="true"></i>
-    </button>
+    ></UiButton>
 </template>

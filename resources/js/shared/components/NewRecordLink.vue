@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { UiButton } from '@ideal10/stylebook';
+import { useCreatableRoute } from '@/shared/composables/useCreatableRoute';
 
 /**
  * "Nuevo" shortcut of the action bar on show, edit and create pages: opens the
@@ -18,18 +18,9 @@ const props = defineProps<{
     routeName: string;
 }>();
 
-const page = usePage<{ auth?: { creatableRoutes?: string[] } }>();
-
-const visible = computed(() => {
-    const creatable = page.props.auth?.creatableRoutes;
-
-    return creatable === undefined || creatable.includes(props.routeName);
-});
+const isCreatable = useCreatableRoute();
 </script>
 
 <template>
-    <Link v-if="visible" class="btn btn-action" :href="href">
-        <span>Nuevo</span>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"></path></svg>
-    </Link>
+    <UiButton v-if="isCreatable(props.routeName)" :href="href" icon-end="add" title="Nuevo (Alt+N)">Nuevo</UiButton>
 </template>

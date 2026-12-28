@@ -1,18 +1,29 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiPagination } from '@ideal10/stylebook';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-defineProps<{ paginator: LengthAwarePaginator<any> }>();
+/**
+ * The pages of a Laravel length-aware paginator, with the stylebook's
+ * pagination. A page change keeps the state and the scroll, and the query
+ * string the paginator already carries.
+ */
+const props = defineProps<{ paginator: LengthAwarePaginator<any> }>();
+
+function visit(page: number): void {
+    const url = new URL(props.paginator.first_page_url, window.location.origin);
+
+    url.searchParams.set('page', String(page));
+    router.visit(url.pathname + url.search, { preserveState: true, preserveScroll: true });
+}
 </script>
 
 <template>
-    <nav>
-        <ul class="pagination justify-content-center">
-            <li v-for="link in paginator.links" class="page-item" :class="{ active: link.active, disabled: !link.url }">
-                <Link class="page-link" v-if="link.url" :href="link.url" preserve-state preserve-scroll>{{ link.label }}</Link>
-
-                <span class="page-link" v-else>{{ link.label }}</span>
-            </li>
-        </ul>
-    </nav>
+    <UiPagination
+        v-if="paginator.last_page > 1"
+        :page="paginator.current_page"
+        :pages="paginator.last_page"
+        :total="paginator.total"
+        @change="visit"
+    ></UiPagination>
 </template>
