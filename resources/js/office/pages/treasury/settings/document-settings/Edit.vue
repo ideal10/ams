@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { UiAlert, UiButton, UiSpinner } from '@ideal10/stylebook';
 import Modal from '@/shared/components/Modal.vue';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
@@ -134,11 +135,11 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
                 <TextInput id="treasurer-name" v-model="form.treasurer_name" :error="form.errors.treasurer_name"></TextInput>
             </FormField>
             <FormField id="treasurer-title" label="Cargo del tesorero" :error="form.errors.treasurer_title ?? form.errors.treasurer_title_article">
-                <div class="input-group input-group-sm flex-nowrap">
+                <div class="flex flex-nowrap gap-1">
                     <select
                         id="treasurer-title-article"
                         v-model="form.treasurer_title_article"
-                        :class="['form-select', 'form-select-sm', 'treasurer-title-article', form.errors.treasurer_title_article ? 'is-invalid' : '']"
+                        :class="['ui-control', 'w-18 shrink-0', form.errors.treasurer_title_article ? 'ui-control--invalid' : '']"
                         aria-label="Artículo del cargo del tesorero"
                     >
                         <option v-for="article in treasurer_title_articles" :key="article" :value="article">{{ article }}</option>
@@ -146,16 +147,16 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
                     <TextInput id="treasurer-title" v-model="form.treasurer_title" :error="form.errors.treasurer_title"></TextInput>
                 </div>
             </FormField>
-            <div class="col-12">
+            <div class="ui-span-full">
                 <BooleanInput
                     id="issuer-uses-treasurer-title"
                     v-model="form.issuer_uses_treasurer_title"
                     label="Iniciar la factura persuasiva con el cargo del tesorero en lugar del nombre de la entidad"
                     :error="form.errors.issuer_uses_treasurer_title"
                 ></BooleanInput>
-                <div class="legal-text-preview small text-muted mt-1 p-2 rounded">
-                    <span class="fw-semibold">Vista previa:</span>
-                    {{ issuerArticle }} <mark v-if="issuerPreview" class="legal-text-value">{{ issuerPreview }}</mark><span v-else class="legal-text-missing">{{ treasurer_title_label.toLocaleUpperCase('es') }}</span> del {{ tenant_name }}, en uso de sus facultades legales y reglamentarias…
+                <div class="mt-1 rounded-control bg-sunken p-2 text-note text-muted">
+                    <span class="font-semibold">Vista previa:</span>
+                    {{ issuerArticle }} <mark v-if="issuerPreview" class="bg-primary-soft px-0.5 text-copy">{{ issuerPreview }}</mark><span v-else class="bg-yellow-300 text-black">{{ treasurer_title_label.toLocaleUpperCase('es') }}</span> del {{ tenant_name }}, en uso de sus facultades legales y reglamentarias…
                 </div>
             </div>
             <FormField id="clearance-signer-name" label="Firmante del paz y salvo" :error="form.errors.clearance_signer_name">
@@ -178,30 +179,30 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
                     :options="generation_modes"
                     :error="form.errors.persuasive_invoice_generation_mode"
                 ></SelectInput>
-                <div class="form-text">
+                <p class="mt-1 text-note text-muted">
                     Define si las facturas persuasivas se generan de forma masiva, una a una por predio (PDF individual) o de ambas
                     formas. Las facturas generadas de la forma elegida se publican en Notificaciones jurídicas.
-                </div>
+                </p>
             </FormField>
         </FormSection>
 
         <FormSection title="Textos de la factura persuasiva">
             <FormField v-for="{ field, id } in legalTextFields" :key="field" :id="id" :label="labels[field]" :error="form.errors[field]" :span="3">
                 <TextareaInput :id="id" v-model="form[field]" :error="form.errors[field]" :rows="2"></TextareaInput>
-                <div class="legal-text-preview small text-muted mt-1 p-2 rounded">
-                    <span class="fw-semibold">Vista previa:</span>
-                    …{{ preview_context[field][0] }}<mark v-if="form[field]" class="legal-text-value">{{ form[field] }}</mark><span v-else class="legal-text-missing">{{ labels[field].toLocaleUpperCase('es') }}</span>{{ preview_context[field][1] }}…
+                <div class="mt-1 rounded-control bg-sunken p-2 text-note text-muted">
+                    <span class="font-semibold">Vista previa:</span>
+                    …{{ preview_context[field][0] }}<mark v-if="form[field]" class="bg-primary-soft px-0.5 text-copy">{{ form[field] }}</mark><span v-else class="bg-yellow-300 text-black">{{ labels[field].toLocaleUpperCase('es') }}</span>{{ preview_context[field][1] }}…
                 </div>
             </FormField>
-            <div class="col-12">
-                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openPdfPreview">Vista previa PDF</button>
-                <span class="form-text ms-2">Usa los valores sin guardar y datos de ejemplo; no guarda nada.</span>
+            <div class="ui-span-full flex items-center gap-2">
+                <UiButton size="sm" label="Vista previa PDF" @click="openPdfPreview"></UiButton>
+                <span class="text-note text-muted">Usa los valores sin guardar y datos de ejemplo; no guarda nada.</span>
             </div>
             <Modal :model-value="pdfPreviewOpen" title="Vista previa de la factura persuasiva" size="xl" @update:model-value="onPdfPreviewToggle">
-                <div v-if="pdfPreviewError" class="alert alert-danger mb-0">{{ pdfPreviewError }}</div>
-                <iframe v-else-if="pdfPreviewUrl" :src="pdfPreviewUrl" title="Vista previa de la factura persuasiva" class="pdf-preview-frame"></iframe>
-                <div v-else class="d-flex align-items-center justify-content-center pdf-preview-frame">
-                    <div class="spinner-border text-secondary" role="status"><span class="visually-hidden">Generando vista previa…</span></div>
+                <UiAlert v-if="pdfPreviewError" tone="danger" :message="pdfPreviewError"></UiAlert>
+                <iframe v-else-if="pdfPreviewUrl" :src="pdfPreviewUrl" title="Vista previa de la factura persuasiva" class="h-[75vh] w-full border-0"></iframe>
+                <div v-else class="flex h-[75vh] w-full items-center justify-center">
+                    <UiSpinner label="Generando vista previa…"></UiSpinner>
                 </div>
             </Modal>
         </FormSection>
@@ -216,29 +217,3 @@ const issuerPreview = computed(() => (form.issuer_uses_treasurer_title ? form.tr
         </FormSection>
     </FormPage>
 </template>
-
-<style scoped>
-.legal-text-preview {
-    background-color: #f4f5f7;
-}
-
-.legal-text-value {
-    background-color: #e7f1ff;
-    padding: 0 0.15em;
-}
-
-.treasurer-title-article {
-    flex: 0 0 4.5rem;
-}
-
-.pdf-preview-frame {
-    width: 100%;
-    height: 75vh;
-    border: 0;
-}
-
-.legal-text-missing {
-    background-color: #ffff00;
-    color: #000;
-}
-</style>

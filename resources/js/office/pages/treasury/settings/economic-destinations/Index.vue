@@ -3,16 +3,27 @@ import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
-import RowActions from '@/office/components/tables/RowActions.vue';
-import InlineToggle from '@/office/components/status/InlineToggle.vue';
+import { UiStatusToggle, UiTable, type UiColumn } from '@ideal10/stylebook';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { create, edit, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/EconomicDestinationController';
 import type { EconomicDestination } from '@/office/types/treasury/settings/EconomicDestination';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
-defineProps<{ economicDestinations: LengthAwarePaginator<EconomicDestination> }>();
+const props = defineProps<{ economicDestinations: LengthAwarePaginator<EconomicDestination> }>();
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'id', label: 'Id', align: 'center', fit: true },
+    { key: 'name', label: 'Nombre' },
+    { key: 'status', label: 'Estado', fit: true },
+];
+
+function openRow(row: EconomicDestination): void {
+    if (can('treasury.economic_destinations.manage')) {
+        router.get(edit(row));
+    }
+}
 </script>
 
 <template>
@@ -21,31 +32,19 @@ const { can } = usePermissions();
             <ActionButtons :enable-create="can('treasury.economic_destinations.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :paginator="economicDestinations"
-            empty-title="No hay destinos económicos registrados."
-            empty-message="Crea un destino económico para clasificar los registros prediales."
+        <UiTable
+            fill
+            openable
+            :columns="columns"
+            :rows="props.economicDestinations.data"
+            empty="No hay destinos económicos registrados. Crea un destino económico para clasificar los registros prediales."
+            @open="openRow"
         >
-            <template #headers>
-                <th>Id</th>
-                <th>Nombre</th>
-                <th>Acciones</th>
-                <th>Estado</th>
+            <template #cell-status="{ row }">
+                <UiStatusToggle :model-value="!row.is_trashed" disabled></UiStatusToggle>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="economicDestination in items" :key="economicDestination.id">
-                    <td class="text-center">{{ economicDestination.id }}</td>
-                    <td>{{ economicDestination.name }}</td>
-                    <RowActions permission="treasury.economic_destinations.manage" @edit="router.get(edit(economicDestination))"></RowActions>
-                    <InlineToggle
-                        permission="treasury.economic_destinations.manage"
-                        invert
-                        readonly
-                        v-model="economicDestination.is_trashed"
-                        @update:model-value="router.patch(trashedToggle(economicDestination))"
-                    ></InlineToggle>
-                </tr>
-            </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks :paginator="economicDestinations"></PaginatorLinks>
     </Layout>
 </template>
