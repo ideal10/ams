@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import { UiDropdown } from '@ideal10/stylebook';
+import { stylebookIcon } from '@/shared/stylebookIcon';
+
+/**
+ * A button that opens a menu. The menu entries go in the default slot as
+ * `<button type="button" class="ui-menu__item">` or links with that class;
+ * pages that can describe them as data use `UiDropdown` and its `items`.
+ */
 withDefaults(defineProps<{
     label?: string;
     icon?: string;
@@ -12,19 +20,11 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-    <div class="dropdown">
-        <button
-            type="button"
-            :class="['btn', `btn-${size}`, 'btn-outline-secondary', 'dropdown-toggle']"
-            data-bs-toggle="dropdown"
-            :aria-expanded="false"
-        >
-            <i v-if="icon" :class="['bi', icon, 'me-1']"></i>
-            {{ label }}
-        </button>
-
-        <ul :class="['dropdown-menu', `dropdown-menu-${align}`]">
-            <slot></slot>
-        </ul>
-    </div>
+    <UiDropdown :label="label" :icon="stylebookIcon(icon)" :size="size" :align="align">
+        <template #default="{ close }">
+            <div @click="close">
+                <slot></slot>
+            </div>
+        </template>
+    </UiDropdown>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiPanel } from '@ideal10/stylebook';
+
+/** A part of a page in its own white card, with an optional title. `padded: false` lets a table reach the edges of the card. */
 defineProps<{
     title?: string;
     padded?: boolean;
@@ -6,8 +9,7 @@ defineProps<{
 </script>
 
 <template>
-    <section :class="padded !== false ? 'px-3 py-2' : ''">
-        <h2 v-if="title" class="h6 text-muted fw-semibold mb-2">{{ title }}</h2>
+    <UiPanel :title="title" :flush="padded === false">
         <slot></slot>
-    </section>
+    </UiPanel>
 </template>

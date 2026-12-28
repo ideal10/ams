@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import ActionButton from '@/office/components/actions/ActionButton.vue';
 import ActionBarButton from '@/shared/components/ActionBarButton.vue';
-import Modal from '@/shared/components/Modal.vue';
+import { UiConfirm } from '@ideal10/stylebook';
 import { usePermissions } from '@/office/composables/usePermissions';
 
 const props = withDefaults(defineProps<{
@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
     disabled?: boolean;
     /** Render the trigger as a page action bar button (`#actions` slot) instead of a small inline button. */
     bar?: boolean;
-    /** Bootstrap Icons name for the bar trigger. */
+    /** Stylebook icon name for the bar trigger (Bootstrap Icons names are translated). */
     icon?: string;
     /** Permission needed to see the action; hidden without it. The server still enforces it. */
     permission?: string;
@@ -32,6 +32,8 @@ const { can } = usePermissions();
 const allowed = computed(() => !props.permission || can(props.permission));
 
 const confirming = ref(false);
+
+const tones = { danger: 'danger', warning: 'warning', primary: 'info' } as const;
 
 function confirm() {
     confirming.value = false;
@@ -57,12 +59,14 @@ function confirm() {
         @click="confirming = true"
     ></ActionButton>
 
-    <Modal v-if="allowed" v-model="confirming" title="Confirmar acción">
-        <p v-if="message" class="mb-0">{{ message }}</p>
-
-        <template #footer>
-            <ActionButton :label="cancelLabel" :size="size" variant="outline-secondary" @click="confirming = false"></ActionButton>
-            <ActionButton :label="confirmLabel" :size="size" :variant="variant" @click="confirm"></ActionButton>
-        </template>
-    </Modal>
+    <UiConfirm
+        v-if="allowed"
+        v-model="confirming"
+        title="Confirmar acción"
+        :message="message"
+        :tone="tones[variant]"
+        :confirm-text="confirmLabel"
+        :cancel-text="cancelLabel"
+        @confirm="confirm"
+    ></UiConfirm>
 </template>

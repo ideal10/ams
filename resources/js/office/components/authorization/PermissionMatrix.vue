@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiCheckbox } from '@ideal10/stylebook';
 import type { PermissionModuleGroup } from '@/office/types/Authorization';
 
 defineProps<{
@@ -26,34 +27,29 @@ function allSelected(names: string[]): boolean {
 </script>
 
 <template>
-    <div class="d-flex flex-column gap-4">
+    <div class="flex flex-col gap-4">
         <section v-for="group in groups" :key="group.module">
-            <h2 class="h6 text-uppercase text-secondary border-bottom pb-1">{{ group.label }}</h2>
+            <h2 class="mb-1 border-b border-line pb-1 text-note font-semibold tracking-wide text-muted uppercase">{{ group.label }}</h2>
 
-            <div v-for="resource in group.resources" :key="resource.resource" class="d-flex flex-wrap align-items-center gap-3 py-1">
-                <div class="form-check me-2" style="min-width: 18rem;">
-                    <input
-                        :id="`resource-${resource.resource}`"
-                        class="form-check-input"
-                        type="checkbox"
-                        :checked="allSelected(resource.permissions.map(permission => permission.name))"
-                        :disabled="disabled"
-                        @change="toggleResource(resource.permissions.map(permission => permission.name), ($event.target as HTMLInputElement).checked)"
-                    >
-                    <label class="form-check-label fw-semibold" :for="`resource-${resource.resource}`">{{ resource.label }}</label>
-                </div>
+            <div v-for="resource in group.resources" :key="resource.resource" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+                <UiCheckbox
+                    :id="`resource-${resource.resource}`"
+                    class="min-w-72 font-semibold"
+                    :label="resource.label"
+                    :model-value="allSelected(resource.permissions.map(permission => permission.name))"
+                    :disabled="disabled"
+                    @update:model-value="toggleResource(resource.permissions.map(permission => permission.name), $event)"
+                ></UiCheckbox>
 
-                <div v-for="permission in resource.permissions" :key="permission.name" class="form-check">
-                    <input
-                        :id="permission.name"
-                        class="form-check-input"
-                        type="checkbox"
-                        :checked="selected.includes(permission.name)"
-                        :disabled="disabled"
-                        @change="toggle(permission.name, ($event.target as HTMLInputElement).checked)"
-                    >
-                    <label class="form-check-label" :for="permission.name">{{ permission.label }}</label>
-                </div>
+                <UiCheckbox
+                    v-for="permission in resource.permissions"
+                    :id="permission.name"
+                    :key="permission.name"
+                    :label="permission.label"
+                    :model-value="selected.includes(permission.name)"
+                    :disabled="disabled"
+                    @update:model-value="toggle(permission.name, $event)"
+                ></UiCheckbox>
             </div>
         </section>
     </div>

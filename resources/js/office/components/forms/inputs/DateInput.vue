@@ -18,7 +18,7 @@ defineEmits<{ 'update:modelValue': [value: string | null] }>();
     <input
         :id="id"
         type="date"
-        :class="['form-control', 'form-control-sm', error ? 'is-invalid' : '']"
+        :class="['ui-control', error ? 'ui-control--invalid' : '']"
         :value="modelValue ?? ''"
         :disabled="disabled"
         :readonly="readonly"

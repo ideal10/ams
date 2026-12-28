@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiIcon } from '@ideal10/stylebook';
+
+/** A `<th>` of a slot-based table that sorts by its column when pressed. (`UiTable` columns sort with `sortable`.) */
 const props = defineProps<{
     column: string;
     currentSort?: string;
@@ -9,22 +12,20 @@ const props = defineProps<{
 defineEmits<{ sort: [column: string] }>();
 
 const isActive = () => props.currentSort === props.column;
-const iconClass = () => {
-    if (!isActive()) return 'bi bi-arrow-down-up text-muted';
-    return props.direction === 'asc' ? 'bi bi-sort-up' : 'bi bi-sort-down';
+const iconName = () => {
+    if (!isActive()) {
+        return 'sort';
+    }
+
+    return props.direction === 'asc' ? 'chevron-up' : 'chevron-down';
 };
 </script>
 
-<style scoped>
-.sortable-th {
-    cursor: pointer;
-    user-select: none;
-}
-</style>
-
 <template>
-    <th class="sortable-th" @click="$emit('sort', column)">
-        {{ label }}
-        <i :class="iconClass()" class="ms-1 small"></i>
+    <th :aria-sort="isActive() ? (direction === 'asc' ? 'ascending' : 'descending') : undefined">
+        <button type="button" class="ui-table__sort" @click="$emit('sort', column)">
+            {{ label }}
+            <UiIcon :name="iconName()" size="sm"></UiIcon>
+        </button>
     </th>
 </template>

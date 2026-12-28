@@ -18,12 +18,12 @@ defineEmits<{ 'update:modelValue': [value: number | null] }>();
 </script>
 
 <template>
-    <div class="input-group input-group-sm">
-        <span class="input-group-text">{{ currency }}</span>
+    <div class="ui-input-group">
+        <span class="ui-input-group__addon">{{ currency }}</span>
         <input
             :id="id"
             type="number"
-            :class="['form-control', error ? 'is-invalid' : '']"
+            :class="['ui-control', 'ui-control--number', error ? 'ui-control--invalid' : '']"
             :value="modelValue ?? ''"
             :placeholder="placeholder"
             :disabled="disabled"

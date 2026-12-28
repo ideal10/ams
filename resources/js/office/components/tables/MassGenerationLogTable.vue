@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { UiPanel, UiSelect } from '@ideal10/stylebook';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
@@ -78,16 +79,18 @@ const visibleEntries = computed(() => {
 const emptyMessage = computed(() => (typeFilter.value === 'none'
     ? 'Selecciona un tipo de registro para ver el detalle.'
     : 'Ajusta la búsqueda o el filtro de tipo.'));
+
+const typeOptions = computed(() => [
+    { value: 'none', label: 'Ninguno' },
+    { value: 'all', label: `Todos (${entries.length})` },
+    { value: 'success', label: `OK (${countByType.value.success})` },
+    { value: 'skipped', label: `Omitidos (${countByType.value.skipped})` },
+    { value: 'error', label: `Errores (${countByType.value.error})` },
+]);
 </script>
 
-<style scoped>
-.log-timestamp { font-size: 0.8em; }
-</style>
-
 <template>
-    <div class="card mt-3">
-        <div class="card-header">Registro de eventos</div>
-
+    <UiPanel title="Registro de eventos" flush>
         <ResourceFilters id="log-filters">
             <FilterField
                 id="log-filter-search"
@@ -96,37 +99,26 @@ const emptyMessage = computed(() => (typeFilter.value === 'none'
                 type="search"
                 placeholder="Código catastral o mensaje"
             ></FilterField>
-            <div class="col-12 col-sm-auto">
-                <label class="field-label" for="log-filter-type">Tipo</label>
-                <select id="log-filter-type" v-model="typeFilter" class="form-select form-select-sm">
-                    <option value="none">Ninguno</option>
-                    <option value="all">Todos ({{ entries.length }})</option>
-                    <option value="success">OK ({{ countByType.success }})</option>
-                    <option value="skipped">Omitidos ({{ countByType.skipped }})</option>
-                    <option value="error">Errores ({{ countByType.error }})</option>
-                </select>
-            </div>
+            <UiSelect id="log-filter-type" v-model="typeFilter" label="Tipo" :options="typeOptions" class="w-full sm:w-56"></UiSelect>
         </ResourceFilters>
 
-        <div class="card-body p-0">
-            <ResourceTable :items="visibleEntries" empty-title="Sin registros para mostrar." :empty-message="emptyMessage">
-                <template #headers>
-                    <th>Estado</th>
-                    <th>Código catastral</th>
-                    <th>Mensaje</th>
-                    <th>Fecha</th>
-                </template>
-                <template #rows="{ items }">
-                    <tr v-for="(entry, idx) in items" :key="idx">
-                        <td class="ps-3" style="width: 1%">
-                            <StatusBadge :label="logLabel[entry.type] ?? entry.type" :variant="logVariant[entry.type] ?? 'secondary'"></StatusBadge>
-                        </td>
-                        <td>{{ entry.cadastral_code }}</td>
-                        <td>{{ entry.message }}</td>
-                        <td class="text-muted text-nowrap pe-3 log-timestamp">{{ entry.timestamp }}</td>
-                    </tr>
-                </template>
-            </ResourceTable>
-        </div>
-    </div>
+        <ResourceTable :items="visibleEntries" empty-title="Sin registros para mostrar." :empty-message="emptyMessage">
+            <template #headers>
+                <th>Estado</th>
+                <th>Código catastral</th>
+                <th>Mensaje</th>
+                <th>Fecha</th>
+            </template>
+            <template #rows="{ items }">
+                <tr v-for="(entry, idx) in items" :key="idx">
+                    <td class="w-px">
+                        <StatusBadge :label="logLabel[entry.type] ?? entry.type" :variant="logVariant[entry.type] ?? 'secondary'"></StatusBadge>
+                    </td>
+                    <td>{{ entry.cadastral_code }}</td>
+                    <td>{{ entry.message }}</td>
+                    <td class="text-caption whitespace-nowrap text-muted">{{ entry.timestamp }}</td>
+                </tr>
+            </template>
+        </ResourceTable>
+    </UiPanel>
 </template>

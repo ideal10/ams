@@ -1,17 +1,18 @@
 <script setup lang="ts">
+import { UiPanel } from '@ideal10/stylebook';
+import { stylebookIcon } from '@/shared/stylebookIcon';
+
+/** A card with a title and an icon (a stylebook name, or a Bootstrap Icons one that is translated); `actions` go in its header and `header` under it. */
 defineProps<{ title?: string; icon?: string }>();
 </script>
 
 <template>
-    <div class="card-pub h-100">
-        <div v-if="title || $slots.header || $slots.actions" class="info-card__head">
-            <i v-if="icon" :class="`bi bi-${icon} info-card__icon`"></i>
-            <div class="flex-grow-1">
-                <h5 v-if="title" class="heading-card">{{ title }}</h5>
-                <slot name="header" />
-            </div>
-            <slot name="actions" />
-        </div>
-        <slot />
-    </div>
+    <UiPanel class="h-full" :title="title" :icon="stylebookIcon(icon)">
+        <template v-if="$slots.actions" #actions>
+            <slot name="actions"></slot>
+        </template>
+
+        <slot name="header"></slot>
+        <slot></slot>
+    </UiPanel>
 </template>

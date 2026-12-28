@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { UiStatusToggle } from '@ideal10/stylebook';
 import { usePermissions } from '@/office/composables/usePermissions';
 
+/** The `<td>` of an active / inactive state that a click changes (`UiStatusToggle`), read-only without the permission. */
 const props = defineProps({
     readonly: { type: Boolean, default: false },
     /** Permission needed to flip the toggle; it is read-only without it. */
@@ -15,20 +17,7 @@ const model = defineModel<boolean>();
 </script>
 
 <template>
-    <td class="d-flex justify-content-center">
-        <span
-            :class="[model ? 'bg-success' : 'bg-danger', 'status-dot', 'ms-1', 'my-1']"
-        ></span>
-
-        <div class="ms-3 form-check form-switch">
-            <input
-                class="form-check-input"
-                type="checkbox"
-                role="switch"
-                :readonly="isReadonly"
-                :disabled="isReadonly"
-                v-model="model"
-            >
-        </div>
+    <td class="ui-table__td">
+        <UiStatusToggle v-model="model" :disabled="isReadonly"></UiStatusToggle>
     </td>
 </template>

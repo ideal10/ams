@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { UiField } from '@ideal10/stylebook';
+
+/**
+ * A labelled control of a form (the control goes in the default slot, with
+ * the same `id`), with its error or hint. It is a cell of `FormSection`, or of
+ * the stylebook's `UiFormGrid`; `span` is how many columns it takes.
+ */
 withDefaults(defineProps<{
     id: string;
     label: string;
@@ -12,15 +19,14 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-    <div :class="['col', span > 1 ? `col-md-${Math.min(span * 4, 12)}` : '']">
-        <label class="field-label" :for="id">
-            {{ label }}
-            <span v-if="required" class="text-danger ms-1" aria-hidden="true">*</span>
-        </label>
-
+    <UiField
+        :for="id"
+        :label="label"
+        :error="error"
+        :hint="hint"
+        :required="required"
+        :class="span > 1 ? `ui-span-${Math.min(span, 4)}` : ''"
+    >
         <slot></slot>
-
-        <div v-if="error" class="invalid-feedback d-block">{{ error }}</div>
-        <div v-else-if="hint" class="form-text">{{ hint }}</div>
-    </div>
+    </UiField>
 </template>

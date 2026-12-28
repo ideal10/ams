@@ -18,7 +18,7 @@ defineEmits<{ 'update:modelValue': [value: string | null] }>();
 <template>
     <textarea
         :id="id"
-        :class="['form-control', 'form-control-sm', error ? 'is-invalid' : '']"
+        :class="['ui-control', error ? 'ui-control--invalid' : '']"
         :placeholder="placeholder"
         :disabled="disabled"
         :readonly="readonly"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { UiCheckbox } from '@ideal10/stylebook';
+
 defineProps<{
     id?: string;
     label: string;
@@ -11,17 +13,15 @@ defineEmits<{ 'update:modelValue': [value: boolean] }>();
 </script>
 
 <template>
-    <div :class="['form-check', error ? 'is-invalid' : '']">
-        <input
+    <div>
+        <UiCheckbox
             :id="id"
-            type="checkbox"
-            class="form-check-input"
-            :checked="modelValue"
+            :label="label"
+            :model-value="modelValue ?? false"
             :disabled="disabled"
-            :class="error ? 'is-invalid' : ''"
-            @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
-        >
-        <label class="form-check-label" :for="id">{{ label }}</label>
-        <div v-if="error" class="invalid-feedback d-block">{{ error }}</div>
+            @update:model-value="$emit('update:modelValue', $event)"
+        ></UiCheckbox>
+
+        <p v-if="error" class="mt-0.5 text-note text-danger-text" role="alert">{{ error }}</p>
     </div>
 </template>

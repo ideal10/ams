@@ -20,7 +20,7 @@ defineEmits<{ 'update:modelValue': [value: number | null] }>();
     <input
         :id="id"
         type="number"
-        :class="['form-control', 'form-control-sm', error ? 'is-invalid' : '']"
+        :class="['ui-control', error ? 'ui-control--invalid' : '']"
         :value="modelValue ?? ''"
         :placeholder="placeholder"
         :disabled="disabled"

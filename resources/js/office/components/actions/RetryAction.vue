@@ -1,5 +1,8 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { computed } from 'vue';
+import { UiButton } from '@ideal10/stylebook';
+
+const props = withDefaults(defineProps<{
     label?: string;
     processing?: boolean;
     size?: 'sm' | 'md';
@@ -12,16 +15,17 @@ withDefaults(defineProps<{
 });
 
 defineEmits<{ retry: [] }>();
+
+const uiVariants = {
+    'primary': 'primary',
+    'secondary': 'secondary',
+    'outline-primary': 'outline',
+    'outline-secondary': 'outline',
+} as const;
+
+const uiVariant = computed(() => uiVariants[props.variant]);
 </script>
 
 <template>
-    <button
-        type="button"
-        :class="['btn', `btn-${size}`, `btn-${variant}`]"
-        :disabled="processing"
-        @click="$emit('retry')"
-    >
-        <span v-if="processing" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-        {{ label }}
-    </button>
+    <UiButton :variant="uiVariant" :size="size" :label="label" :loading="processing" @click="$emit('retry')"></UiButton>
 </template>

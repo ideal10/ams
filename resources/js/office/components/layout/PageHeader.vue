@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiPageTitle } from '@ideal10/stylebook';
+
+/** The heading of a page that does not go through `UiFormPage` or `UiSearchPage`: what the screen does, an optional line above and below it, and the default slot beside it. */
 defineProps<{
     title: string;
     eyebrow?: string;
@@ -7,10 +10,13 @@ defineProps<{
 </script>
 
 <template>
-    <div class="px-3 pt-3 pb-2">
-        <p v-if="eyebrow" class="page-eyebrow mb-0">{{ eyebrow }}</p>
-        <h1 class="org-title heading-page mb-0">{{ title }}</h1>
-        <p v-if="subtitle" class="lead-priv mt-1 mb-0">{{ subtitle }}</p>
-        <slot></slot>
+    <div>
+        <p v-if="eyebrow" class="mb-0.5 text-caption font-semibold tracking-wide text-muted uppercase">{{ eyebrow }}</p>
+
+        <UiPageTitle :title="title" :text="subtitle">
+            <template v-if="$slots.default" #actions>
+                <slot></slot>
+            </template>
+        </UiPageTitle>
     </div>
 </template>

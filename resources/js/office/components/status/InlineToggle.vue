@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { UiStatusToggle } from '@ideal10/stylebook';
 import { usePermissions } from '@/office/composables/usePermissions';
 
+/** `ActiveToggle` for a flag that means the opposite (`invert`, e.g. "trashed"). */
 const props = defineProps({
     invert: { type: Boolean, default: false },
     readonly: { type: Boolean, default: false },
@@ -19,18 +21,8 @@ const toggle = computed({
 });
 </script>
 
-<style scoped>
-.btn-trashed-toggle {
-    width: 87px;
-}
-</style>
-
 <template>
-    <td class="d-flex justify-content-center">
-        <span :class="[toggle ? 'bg-success' : 'bg-danger', 'status-dot', 'ms-1', 'my-1']"></span>
-
-        <div class="ms-3 form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" :readonly="isReadonly" :disabled="isReadonly" :checked="toggle" v-model="toggle">
-        </div>
+    <td class="ui-table__td">
+        <UiStatusToggle v-model="toggle" :disabled="isReadonly"></UiStatusToggle>
     </td>
 </template>

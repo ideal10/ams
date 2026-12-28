@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { UiInput } from '@ideal10/stylebook';
+
 type FilterValue = string | number | null | undefined;
 
+/** One filter of a listing (a labelled input); an empty value is reported as `undefined` so it leaves the query string. */
 withDefaults(defineProps<{
     id: string;
     label: string;
@@ -19,15 +22,13 @@ defineEmits<{
 </script>
 
 <template>
-    <div class="col-12 col-sm-auto">
-        <label class="field-label" :for="id">{{ label }}</label>
-        <input
-            :id="id"
-            class="form-control form-control-sm"
-            :type="type"
-            :value="modelValue ?? ''"
-            :placeholder="placeholder"
-            @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value || undefined)"
-        >
-    </div>
+    <UiInput
+        :id="id"
+        :label="label"
+        :type="type"
+        :model-value="modelValue ?? ''"
+        :placeholder="placeholder"
+        class="w-full sm:w-56"
+        @update:model-value="$emit('update:modelValue', $event === '' ? undefined : $event)"
+    ></UiInput>
 </template>

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { computed } from 'vue';
+import { UiBadge } from '@ideal10/stylebook';
+
+/**
+ * A small label for something that is not the state of a document (that one is
+ * `UiStatus`, which colors its table cell). The Bootstrap variants are kept:
+ * `secondary` is the neutral tone, `primary` the green.
+ */
+const props = withDefaults(defineProps<{
     label: string;
     variant?: 'success' | 'danger' | 'warning' | 'secondary' | 'info' | 'primary';
     pill?: boolean;
@@ -7,10 +15,10 @@ withDefaults(defineProps<{
     variant: 'secondary',
     pill: true,
 });
+
+const tone = computed(() => (props.variant === 'secondary' ? 'neutral' : props.variant));
 </script>
 
 <template>
-    <span :class="['badge', `text-bg-${variant}`, pill ? 'rounded-pill' : '']">
-        {{ label }}
-    </span>
+    <UiBadge :tone="tone" :label="label" :pill="pill"></UiBadge>
 </template>

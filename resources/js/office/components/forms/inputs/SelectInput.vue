@@ -19,7 +19,7 @@ defineEmits<{ 'update:modelValue': [value: string | number | null] }>();
 <template>
     <select
         :id="id"
-        :class="['form-select', 'form-select-sm', error ? 'is-invalid' : '']"
+        :class="['ui-control', error ? 'ui-control--invalid' : '']"
         :value="modelValue ?? ''"
         :disabled="disabled"
         @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value || null)"

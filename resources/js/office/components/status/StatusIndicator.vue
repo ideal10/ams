@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiBadge } from '@ideal10/stylebook';
+
+/** Active or inactive, as a badge with a dot. */
 withDefaults(defineProps<{
     active: boolean;
     activeLabel?: string;
@@ -10,8 +13,5 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-    <span class="d-inline-flex align-items-center gap-1">
-        <span :class="['status-dot--sm', active ? 'bg-success' : 'bg-danger']"></span>
-        <span class="small">{{ active ? activeLabel : inactiveLabel }}</span>
-    </span>
+    <UiBadge :tone="active ? 'success' : 'danger'" :label="active ? activeLabel : inactiveLabel" dot></UiBadge>
 </template>

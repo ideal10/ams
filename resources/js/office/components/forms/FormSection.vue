@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiFormGrid, UiPanel } from '@ideal10/stylebook';
+
+/** A titled card with a grid of `FormField`s, `cols` columns wide (they stack on narrow screens). */
 withDefaults(defineProps<{
     title?: string;
     cols?: number;
@@ -8,10 +11,9 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-    <div class="px-3 mb-3">
-        <h2 v-if="title" class="h6 text-muted fw-semibold mb-2">{{ title }}</h2>
-        <div :class="['row', 'g-3', `row-cols-md-${cols}`]">
+    <UiPanel :title="title">
+        <UiFormGrid :columns="cols">
             <slot></slot>
-        </div>
-    </div>
+        </UiFormGrid>
+    </UiPanel>
 </template>

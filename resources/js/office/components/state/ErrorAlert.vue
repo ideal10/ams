@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { UiAlert } from '@ideal10/stylebook';
+
+/** A dismissible red note; `v-model` says whether it shows. */
 withDefaults(defineProps<{
     title?: string;
     message?: string;
@@ -12,13 +15,8 @@ const visible = defineModel<boolean>({ default: true });
 </script>
 
 <template>
-    <div v-if="visible" class="alert alert-danger d-flex align-items-start" :class="{ 'alert-dismissible': dismissible }" role="alert">
-        <div class="flex-grow-1">
-            <strong>{{ title }}</strong>
-            <p v-if="message" class="mb-0 mt-1 small">{{ message }}</p>
-            <slot></slot>
-        </div>
-
-        <button v-if="dismissible" type="button" class="btn-close" aria-label="Cerrar" @click="visible = false"></button>
-    </div>
+    <UiAlert v-if="visible" tone="danger" :title="title" :dismissible="dismissible" @close="visible = false">
+        <p v-if="message">{{ message }}</p>
+        <slot></slot>
+    </UiAlert>
 </template>
