@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ClearanceCertificateController';
 import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -20,6 +21,15 @@ const { property, clearanceCertificates } = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#' },
+    { key: 'created_at', label: 'Fecha de Elaboración', format: (value) => formatDate(value) },
+    { key: 'purpose', label: 'Propósito', format: (value) => value ?? '—' },
+    { key: 'valid_until', label: 'Válido Hasta', format: (value) => formatDate(value) },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: 'Acción', align: 'right' },
+];
 </script>
 
 <template>
@@ -28,46 +38,32 @@ const { can } = usePermissions();
             <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="clearanceCertificatesRoutes.index().url" :enable-create="can('treasury.clearance_certificates.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :paginator="clearanceCertificates"
-            empty-title="Sin paz y salvos generados"
-            empty-message="Genera un nuevo paz y salvo para este predio."
+        <UiTable
+            fill
+            :columns="columns"
+            :rows="clearanceCertificates.data"
+            empty="Sin paz y salvos generados. Genera un nuevo paz y salvo para este predio."
         >
-            <template #headers>
-                <th>#</th>
-                <th>Fecha de Elaboración</th>
-                <th>Propósito</th>
-                <th>Válido Hasta</th>
-                <th>Estado</th>
-                <th>Acción</th>
+            <template #cell-status="{ row }">
+                <StatusBadge
+                    :label="row.deleted_at ? 'Anulado' : 'Activo'"
+                    :variant="row.deleted_at ? 'secondary' : 'primary'"
+                ></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="certificate in items" :key="certificate.id"
-                    :class="{ 'table-secondary': certificate.deleted_at }">
-                    <td>{{ certificate.consecutive }}</td>
-                    <td>{{ formatDate(certificate.created_at) }}</td>
-                    <td>{{ certificate.purpose ?? '—' }}</td>
-                    <td>{{ formatDate(certificate.valid_until) }}</td>
-                    <td>
-                        <StatusBadge
-                            :label="certificate.deleted_at ? 'Anulado' : 'Activo'"
-                            :variant="certificate.deleted_at ? 'secondary' : 'primary'"
-                        ></StatusBadge>
-                    </td>
-                    <td class="text-end">
-                        <Link :href="show({ property, clearance_certificate: certificate }).url" class="btn btn-sm btn-outline-secondary me-1">
-                            Ver
-                        </Link>
-                        <ConfirmAction
-                            permission="treasury.clearance_certificates.delete"
-                            :label="certificate.deleted_at ? 'Restaurar' : 'Anular'"
-                            :variant="certificate.deleted_at ? 'primary' : 'danger'"
-                            message="¿Confirmar?"
-                            @confirm="router.patch(trashedToggle({ property, clearance_certificate: certificate }).url)"
-                        ></ConfirmAction>
-                    </td>
-                </tr>
+            <template #cell-actions="{ row }">
+                <span class="inline-flex items-center gap-1">
+                    <UiButton size="sm" :href="show({ property, clearance_certificate: row }).url">Ver</UiButton>
+                    <ConfirmAction
+                        permission="treasury.clearance_certificates.delete"
+                        :label="row.deleted_at ? 'Restaurar' : 'Anular'"
+                        :variant="row.deleted_at ? 'primary' : 'danger'"
+                        message="¿Confirmar?"
+                        @confirm="router.patch(trashedToggle({ property, clearance_certificate: row }).url)"
+                    ></ConfirmAction>
+                </span>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks v-if="clearanceCertificates.data.length > 0" :paginator="clearanceCertificates"></PaginatorLinks>
     </Layout>
 </template>

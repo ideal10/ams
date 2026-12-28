@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
+import { UiAlert, UiFileInput } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
+import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import OutstandingYearsSelector from '@/office/components/property/OutstandingYearsSelector.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
@@ -12,6 +14,8 @@ import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
 import type { PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
 import propertyExemptionsRoutes from '@/routes/office/treasury/properties/exemptions';
 
+const page = usePage<{ errors: Record<string, string> }>();
+
 const { property, kinds } = defineProps<{
     property: Property;
     kinds: Array<{ value: PropertyTaxExemptionKind; label: string }>;
@@ -19,7 +23,6 @@ const { property, kinds } = defineProps<{
     calculationError: string | null;
 }>();
 
-const page = usePage<{ errors: Record<string, string> }>();
 
 const form = useForm({
     kind: kinds[0]?.value ?? 'exoneration',
@@ -36,47 +39,38 @@ const form = useForm({
         :submit-disabled="form.years.length === 0"
         @submit="form.post(store(property).url)"
     >
-        <div class="alert alert-info">
+        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
+        <UiAlert tone="info">
             <strong>Exoneración o exento de impuesto predial para el predio {{ property.cadastral_code }}</strong>
-            <p class="mb-0 small">
+            <p class="text-note">
                 Seleccione las vigencias. El monto se calcula con la liquidación vigente de cada año.
             </p>
-        </div>
+        </UiAlert>
 
         <ErrorAlert v-if="calculationError" :message="calculationError" :dismissible="false"></ErrorAlert>
-        <ErrorAlert v-if="page.props.errors?.error" :key="page.props.errors.error" :message="page.props.errors.error"></ErrorAlert>
         <ErrorAlert v-if="form.errors.years" :key="form.errors.years" :message="form.errors.years"></ErrorAlert>
 
         <FormSection>
             <FormField id="kind" label="Tipo" :error="form.errors.kind" required>
-                <select id="kind" v-model="form.kind" class="form-select form-select-sm" :class="{ 'is-invalid': form.errors.kind }">
-                    <option v-for="kind in kinds" :key="kind.value" :value="kind.value">{{ kind.label }}</option>
-                </select>
+                <SelectInput id="kind" v-model="form.kind" :options="kinds" :error="form.errors.kind"></SelectInput>
             </FormField>
 
-            <FormField
-                id="document"
+            <UiFileInput
+                v-model="form.document"
+                class="ui-span-2"
                 label="Documento soporte"
                 :error="form.errors.document"
                 hint="Resolución, acuerdo o acto administrativo que lo autoriza (PDF o imagen, máx. 10 MB)."
                 required
-                :span="2"
-            >
-                <input
-                    id="document"
-                    type="file"
-                    class="form-control form-control-sm"
-                    :class="{ 'is-invalid': form.errors.document }"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    @input="form.document = ($event.target as HTMLInputElement).files?.[0] ?? null"
-                >
-            </FormField>
+                accept=".pdf,.jpg,.jpeg,.png"
+                :max-size="10 * 1024 * 1024"
+            ></UiFileInput>
         </FormSection>
 
-        <div v-if="outstandingYears.length === 0 && !calculationError" class="alert alert-secondary mt-3">
+        <UiAlert v-if="outstandingYears.length === 0 && !calculationError" tone="info">
             El predio no tiene vigencias con deuda pendiente.
-        </div>
+        </UiAlert>
 
-        <OutstandingYearsSelector v-else v-model="form.years" :years="outstandingYears" class="mt-3"></OutstandingYearsSelector>
+        <OutstandingYearsSelector v-else v-model="form.years" :years="outstandingYears"></OutstandingYearsSelector>
     </FormPage>
 </template>

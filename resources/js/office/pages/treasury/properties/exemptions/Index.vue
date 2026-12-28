@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
-import { formatDate, formatCurrency } from '@/office/formatting';
+import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import { exemptionKindLabels, type PropertyTaxExemption, type PropertyTaxExemptionKind } from '@/office/types/treasury/PropertyTaxExemption';
 import type { Property } from '@/office/types/treasury/Property';
@@ -20,6 +21,18 @@ const { property, exemptions } = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#' },
+    { key: 'kind', label: 'Tipo', format: (value) => exemptionKindLabels[value as PropertyTaxExemptionKind] },
+    { key: 'years', label: 'Vigencias', format: (value) => value?.join(', ') ?? '' },
+    { key: 'amount', label: 'Monto', format: 'money' },
+    { key: 'support', label: 'Soporte' },
+    { key: 'created_at', label: 'Registrada', format: (value) => formatDate(value) },
+    { key: 'creator', label: 'Por' },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: '', align: 'right' },
+];
 </script>
 
 <template>
@@ -28,51 +41,34 @@ const { can } = usePermissions();
             <ActionButtons :back-href="propertiesRoutes.show(property.id!).url" :search-href="exemptionsRoutes.index().url" :enable-create="can('treasury.exemptions.create')" @create="router.get(create(property))"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :paginator="exemptions"
-            empty-title="Sin exoneraciones ni exentos registrados"
-            empty-message="Registra una nueva exoneración o exento para este predio."
+        <UiTable
+            fill
+            :columns="columns"
+            :rows="exemptions.data"
+            empty="Sin exoneraciones ni exentos registrados. Registra una nueva exoneración o exento para este predio."
         >
-            <template #headers>
-                <th>#</th>
-                <th>Tipo</th>
-                <th>Vigencias</th>
-                <th>Monto</th>
-                <th>Soporte</th>
-                <th>Registrada</th>
-                <th>Por</th>
-                <th>Estado</th>
-                <th></th>
+            <template #cell-support="{ row }">{{ row.resolution_number ?? row.document_filename ?? '—' }}</template>
+            <template #cell-creator="{ row }">{{ row.creator?.name ?? '—' }}</template>
+            <template #cell-status="{ row }">
+                <StatusBadge
+                    :label="row.deleted_at ? 'Anulado' : 'Activo'"
+                    :variant="row.deleted_at ? 'secondary' : 'primary'"
+                ></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="item in items" :key="item.id" :class="{ 'table-secondary': item.deleted_at }">
-                    <td>{{ item.consecutive }}</td>
-                    <td>{{ exemptionKindLabels[item.kind as PropertyTaxExemptionKind] }}</td>
-                    <td>{{ item.years?.join(', ') }}</td>
-                    <td>{{ formatCurrency(item.amount) }}</td>
-                    <td>{{ item.resolution_number ?? item.document_filename ?? '—' }}</td>
-                    <td>{{ formatDate(item.created_at) }}</td>
-                    <td>{{ item.creator?.name ?? '—' }}</td>
-                    <td>
-                        <StatusBadge
-                            :label="item.deleted_at ? 'Anulado' : 'Activo'"
-                            :variant="item.deleted_at ? 'secondary' : 'primary'"
-                        ></StatusBadge>
-                    </td>
-                    <td class="text-end">
-                        <Link :href="show({ property, exemption: item }).url" class="btn btn-sm btn-outline-secondary me-1">
-                            Ver
-                        </Link>
-                        <ConfirmAction
-                            permission="treasury.exemptions.delete"
-                            :label="item.deleted_at ? 'Restaurar' : 'Anular'"
-                            :variant="item.deleted_at ? 'primary' : 'danger'"
-                            message="Anular reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
-                            @confirm="router.patch(trashedToggle({ property, exemption: item }).url)"
-                        ></ConfirmAction>
-                    </td>
-                </tr>
+            <template #cell-actions="{ row }">
+                <span class="inline-flex items-center gap-1">
+                    <UiButton size="sm" :href="show({ property, exemption: row }).url">Ver</UiButton>
+                    <ConfirmAction
+                        permission="treasury.exemptions.delete"
+                        :label="row.deleted_at ? 'Restaurar' : 'Anular'"
+                        :variant="row.deleted_at ? 'primary' : 'danger'"
+                        message="Anular reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
+                        @confirm="router.patch(trashedToggle({ property, exemption: row }).url)"
+                    ></ConfirmAction>
+                </span>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks v-if="exemptions.data.length > 0" :paginator="exemptions"></PaginatorLinks>
     </Layout>
 </template>
