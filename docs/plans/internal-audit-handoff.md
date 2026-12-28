@@ -1,13 +1,12 @@
-# Handoff: internal audit (as of 2026-12-23: implemented dark, local, not pushed)
+# Handoff: internal audit (as of 2026-12-28: implemented dark, on staging, no PR yet)
 
 Read `docs/internal-audit.md` first.
 
 ## Where things are
 
-- AMS `feature/document-management`, from `a739a9e3` on. It arrives together with
+- AMS `feature/document-management`, from "add the internal audit feature, permissions and roles" on. It arrives together with
   document management; each has its own feature.
-- Financiero `main`: `8b0dc7caa8` (processes handed over to AMS) and the MECI menu.
-  Not pushed. The submodule pointer was not moved.
+- Financiero: on `main` (`3adac2b02`, "hand the processes and the internal audit over to AMS").
 
 ## Not checked
 
@@ -17,7 +16,6 @@ Read `docs/internal-audit.md` first.
   report, verification.
 - Nothing ran against a real Financiero: the tests fake its answers. Its migration
   ran only on test databases.
-- The full suites were not run.
 
 ## Judgement calls
 

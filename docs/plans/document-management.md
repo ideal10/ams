@@ -1,7 +1,7 @@
 # Plan: document management in AMS
 
 The archive module of Financiero (`Modules\Mipg\GestionDocumental`, 2026-12-22)
-in AMS, on `feature/document-management`, stacked on `feature/parties`. The
+in AMS, on `feature/document-management`, stacked on `feature/ica-tax`. The
 module itself is described in `docs/document-management.md`; its status, in
 `document-management-handoff.md`.
 
