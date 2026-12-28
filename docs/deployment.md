@@ -235,7 +235,7 @@ AMS can be the one OpenID Connect issuer that signs staff in to Financiero and t
 
 Clients: `php artisan identity:client {entity}` registers the entity's Financiero and prints its `IDENTITY_*` settings; `php artisan identity:link-office-users {entity}` gives the entity's Office users central accounts.
 
-Office: `php artisan identity:client {entity} --product=office` switches the entity's Office to IDEAL.10 sign-in. Its login page then only shows "Ingresar con IDEAL.10", password logins are refused, and there is no fallback form; `--revoke` switches it back. Link the Office users first (`identity:link-office-users`), or nobody can sign in. Office redeems its codes in process, so it needs no settings. The redirect URI is `{office URL}/sso/callback`; pass `--redirect-uri` when the entity is reached on another host.
+Office: `php artisan identity:client {entity} --product=office` switches the entity's Office to IDEAL.10 sign-in. Its login page then goes straight to the issuer (whoever already has a session there enters without a click; only a failed sign-in shows a page), password logins are refused, and there is no fallback form; `--revoke` switches it back. Link the Office users first (`identity:link-office-users`), or nobody can sign in. Office redeems its codes in process, so it needs no settings. The redirect URI is `{office URL}/sso/callback`; pass `--redirect-uri` when the entity is reached on another host.
 
 Passwords: people create or change their central password at `{IDENTITY_ISSUER_URL}/password/forgot`. An account without a password gets the mail after its email; one with a password confirms it first. The mail needs a working `MAIL_*` setup.
 

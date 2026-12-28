@@ -14,26 +14,32 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Office's sign-in. While the entity signs in through IDEAL.10
- * (OfficeIdentityClient) the page only offers "Ingresar con IDEAL.10"
- * (IdentitySignInController) and passwords are refused here.
+ * (OfficeIdentityClient) it goes straight to the issuer
+ * (IdentitySignInController): whoever already has a session there comes back
+ * signed in, anyone else gets the issuer's login. Passwords are refused here.
  */
 class AuthenticatedSessionController extends Controller
 {
     /**
-     * Show the login page.
+     * Show the login page. A failed IDEAL.10 sign-in shows what happened
+     * instead of starting another one, which could go on forever.
      */
-    public function create(): Response
+    public function create(Request $request): Response|SymfonyResponse
     {
-        $client = OfficeIdentityClient::current();
+        if (OfficeIdentityClient::current() === null) {
+            return Inertia::render('auth/Login');
+        }
 
-        if ($client !== null) {
+        if ($request->query(IdentitySignInController::FAILED_PARAMETER) === IdentitySignInController::FAILED_VALUE) {
             return Inertia::render('auth/IdentitySignIn', [
                 'signInUrl' => route('office.sso.redirect'),
-                'entityLogoUrl' => $client->entity->logo_url,
+                'otherAccountUrl' => route('office.sso.redirect', ['prompt' => 'login']),
+                'forgotPasswordUrl' => route('identity.password.request'),
             ]);
         }
 
-        return Inertia::render('auth/Login');
+        // A full visit also for an Inertia request: the issuer is on another host.
+        return Inertia::location(route('office.sso.redirect'));
     }
 
     /**
@@ -42,7 +48,7 @@ class AuthenticatedSessionController extends Controller
     public function store(Request $request): RedirectResponse
     {
         if (OfficeIdentityClient::current() !== null) {
-            return to_route('office.login')->with('office.error', __('Esta entidad ingresa con su cuenta IDEAL.10.'));
+            return IdentitySignInController::failed(__('Esta entidad ingresa con su cuenta IDEAL.10.'));
         }
 
         $validated = $request->validate([

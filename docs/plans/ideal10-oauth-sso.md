@@ -126,3 +126,7 @@ Not done yet: Admin screens for clients and accounts (console only), back-channe
 
 Details and how to enable: `docs/plans/ideal10-oauth-sso-handoff.md`.
 
+## Direct sign-in (2026-12-28)
+
+The screens with only "Ingresar con IDEAL.10" are gone (user decision). In both products the login page redirects to the authorization endpoint at once: the issuer detects its own session cookie, which the products cannot read from their hosts, and answers with a code, or shows the one login page. A failed sign-in returns to the product's login with `?sso=failed`, which shows the reason and starts nothing by itself, so it cannot loop; "Usar otra cuenta" sends `prompt=login`.
+

@@ -35,6 +35,15 @@ class IdentitySignInController extends Controller
 {
     public const SESSION_KEY = 'office.identity_sign_in';
 
+    /** `login?sso=failed` shows what failed; plain `login` signs in at once. */
+    public const FAILED_PARAMETER = 'sso';
+
+    public const FAILED_VALUE = 'failed';
+
+    /**
+     * `?prompt=login` asks for the account again even with an issuer session,
+     * for someone whose current account may not enter.
+     */
     public function redirect(Request $request): RedirectResponse
     {
         $client = OfficeIdentityClient::current();
@@ -59,6 +68,7 @@ class IdentitySignInController extends Controller
             'nonce' => $nonce,
             'code_challenge' => Jwt::base64UrlEncode(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
+            ...($request->query('prompt') === 'login' ? ['prompt' => 'login'] : []),
         ], '', '&', PHP_QUERY_RFC3986));
     }
 
@@ -71,11 +81,11 @@ class IdentitySignInController extends Controller
 
         if (! is_array($pending) || ! is_string($request->query('state'))
             || ! hash_equals((string) ($pending['state'] ?? ''), $request->query('state'))) {
-            return $this->failed(__('La solicitud de ingreso venció. Vuelva a intentarlo.'));
+            return self::failed(__('La solicitud de ingreso venció. Vuelva a intentarlo.'));
         }
 
         if ($request->filled('error') || ! $request->filled('code')) {
-            return $this->failed($request->query('error') === 'access_denied'
+            return self::failed($request->query('error') === 'access_denied'
                 ? __('Su cuenta IDEAL.10 no tiene acceso a esta entidad.')
                 : __('IDEAL.10 no pudo completar el ingreso. Vuelva a intentarlo.'));
         }
@@ -84,17 +94,17 @@ class IdentitySignInController extends Controller
             $tokens = $grant->redeem($client, (string) $request->query('code'), route('office.sso.callback'), (string) $pending['verifier']);
             $claims = $signingKey->verify($tokens['id_token']);
         } catch (RuntimeException|JsonException) {
-            return $this->failed(__('IDEAL.10 no pudo completar el ingreso. Vuelva a intentarlo.'));
+            return self::failed(__('IDEAL.10 no pudo completar el ingreso. Vuelva a intentarlo.'));
         }
 
         if (! $this->claimsAreValid($claims, $client, (string) $pending['nonce'])) {
-            return $this->failed(__('IDEAL.10 no pudo completar el ingreso. Vuelva a intentarlo.'));
+            return self::failed(__('IDEAL.10 no pudo completar el ingreso. Vuelva a intentarlo.'));
         }
 
         $user = $this->officeUserFor((string) $claims['sub'], $client);
 
         if ($user === null) {
-            return $this->failed(__('Su cuenta IDEAL.10 no está vinculada a un usuario de la oficina de esta entidad.'));
+            return self::failed(__('Su cuenta IDEAL.10 no está vinculada a un usuario de la oficina de esta entidad.'));
         }
 
         Auth::guard('office')->login($user);
@@ -126,8 +136,11 @@ class IdentitySignInController extends Controller
         return $membership?->office_user_id === null ? null : OfficeUser::query()->find($membership->office_user_id);
     }
 
-    private function failed(string $message): RedirectResponse
+    /**
+     * Back to the login page, which shows the message instead of signing in.
+     */
+    public static function failed(string $message): RedirectResponse
     {
-        return to_route('office.login')->with('office.error', $message);
+        return to_route('office.login', [self::FAILED_PARAMETER => self::FAILED_VALUE])->with('office.error', $message);
     }
 }
