@@ -1,20 +1,28 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
-import Layout from '@/office/layouts/PropertyTax.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import Layout from '@/office/layouts/PropertyTax.vue';
+import { UiAlert, UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
+import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
 
+const page = usePage<{ errors: Record<string, string> }>();
+
 const { property, accountStatements } = defineProps<{
     property: Property;
     accountStatements: LengthAwarePaginator<PropertyTaxAccountStatement>;
 }>();
 
-const page = usePage<{ errors: Record<string, string> }>();
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#' },
+    { key: 'years', label: 'Vigencias', format: (value: Array<number> | undefined) => value?.join(', ') ?? '' },
+    { key: 'valid_before', label: 'Válido hasta', format: (value: string | null) => formatDate(value) },
+    { key: 'actions', label: '' },
+];
 
 const form = useForm({
     account_statement_id: null as string | null,
@@ -29,34 +37,19 @@ function selectStatement(statement: PropertyTaxAccountStatement) {
 <template>
     <Layout title="Generar Factura Autorizada">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
+        <UiAlert tone="info" message="Selecciona el estado de cuenta a partir del cual se generará la factura autorizada."></UiAlert>
 
-        <div class="alert alert-info">
-            Selecciona el estado de cuenta a partir del cual se generará la factura autorizada.
-        </div>
-
-        <ResourceTable
-            :paginator="accountStatements"
-            empty-title="Sin estados de cuenta disponibles"
-            empty-message="Genera un estado de cuenta para este predio antes de generar una factura autorizada."
+        <UiTable
+            fill
+            :columns="columns"
+            :rows="accountStatements.data"
+            empty="Sin estados de cuenta disponibles. Genera un estado de cuenta para este predio antes de generar una factura autorizada."
         >
-            <template #headers>
-                <th>#</th>
-                <th>Vigencias</th>
-                <th>Válido hasta</th>
-                <th></th>
+            <template #cell-actions="{ row }">
+                <UiButton size="sm" label="Generar" @click="selectStatement(row)"></UiButton>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="statement in items" :key="statement.id">
-                    <td>{{ statement.consecutive }}</td>
-                    <td>{{ statement.years?.join(', ') }}</td>
-                    <td>{{ formatDate(statement.valid_before) }}</td>
-                    <td class="text-end">
-                        <button type="button" class="btn btn-sm btn-outline-primary" @click="selectStatement(statement)">
-                            Generar
-                        </button>
-                    </td>
-                </tr>
-            </template>
-        </ResourceTable>
+        </UiTable>
+
+        <LengthAwarePaginatorLinks v-if="accountStatements.data.length > 0" :paginator="accountStatements"></LengthAwarePaginatorLinks>
     </Layout>
 </template>

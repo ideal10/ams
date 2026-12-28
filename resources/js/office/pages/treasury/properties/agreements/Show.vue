@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import { UiButton, UiDetails, UiEmpty, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import { annul, download, downloadInstallment } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
@@ -21,20 +22,47 @@ const { property, agreement } = defineProps<{
 }>();
 
 const { can } = usePermissions();
+
+const details = [
+    { label: 'Consecutivo', value: agreement.consecutive },
+    { label: 'Vigencias', value: agreement.years?.join(', ') },
+    { label: 'Valor total', value: formatCurrency(agreement.total_amount) },
+    { label: 'Fecha del acuerdo', value: formatDate(agreement.agreed_at) },
+    { label: 'Estado', key: 'status' },
+];
+
+const installmentColumns: UiColumn[] = [
+    { key: 'number', label: '#' },
+    { key: 'due_date', label: 'Fecha de vencimiento', format: (value: string | null) => formatDate(value) },
+    { key: 'amount', label: 'Valor', format: (value: number) => formatCurrency(value), align: 'right' },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: '' },
+];
+
+const paymentColumns: UiColumn[] = [
+    { key: 'consecutive', label: '#' },
+    { key: 'amount', label: 'Valor', format: (value: number) => formatCurrency(value), align: 'right' },
+    { key: 'installments', label: 'Cuotas cubiertas' },
+    { key: 'posting', label: 'Contabilidad' },
+    { key: 'created_at', label: 'Fecha', format: (value: string | null) => formatDate(value) },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: '' },
+];
+
 </script>
 
 <template>
     <Layout title="Acuerdo de Pago">
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.agreements.create" :create-href="propertyAgreementsRoutes.create(property.id!).url" :back-href="propertyAgreementsRoutes.index(property.id!).url" :search-href="agreementsRoutes.index().url">
-                <ActionBarLink external :href="download({ property, agreement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external :href="download({ property, agreement }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
                 <ActionBarLink
                     v-if="!agreement.annulled_at && !agreement.paid_at && can('treasury.agreements.register_payment')"
                     :href="createPayment({ property, agreement }).url"
                     label="Registrar Abono"
-                    icon="bi-cash-coin"
+                    icon="money"
                 ></ActionBarLink>
-                <ConfirmAction bar icon="bi-slash-circle"
+                <ConfirmAction bar icon="ban"
                     permission="treasury.agreements.annul"
                     v-if="!agreement.annulled_at"
                     label="Anular"
@@ -45,121 +73,67 @@ const { can } = usePermissions();
             </ActionButtons>
         </template>
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-header">Datos del Acuerdo</div>
-                    <div class="card-body">
-                        <dl class="row mb-0">
-                            <dt class="col-sm-5">Consecutivo</dt>
-                            <dd class="col-sm-7">{{ agreement.consecutive }}</dd>
-                            <dt class="col-sm-5">Vigencias</dt>
-                            <dd class="col-sm-7">{{ agreement.years?.join(', ') }}</dd>
-                            <dt class="col-sm-5">Valor total</dt>
-                            <dd class="col-sm-7">{{ formatCurrency(agreement.total_amount) }}</dd>
-                            <dt class="col-sm-5">Fecha del acuerdo</dt>
-                            <dd class="col-sm-7">{{ formatDate(agreement.agreed_at) }}</dd>
-                            <dt class="col-sm-5">Estado</dt>
-                            <dd class="col-sm-7">
-                                <StatusBadge
-                                    :label="agreement.annulled_at ? 'Anulado' : (agreement.paid_at ? 'Pagado' : 'Vigente')"
-                                    :variant="agreement.annulled_at ? 'secondary' : (agreement.paid_at ? 'primary' : 'success')"
-                                ></StatusBadge>
-                            </dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <UiPanel title="Datos del Acuerdo">
+            <UiDetails :items="details">
+                <template #status>
+                    <StatusBadge
+                        :label="agreement.annulled_at ? 'Anulado' : (agreement.paid_at ? 'Pagado' : 'Vigente')"
+                        :variant="agreement.annulled_at ? 'secondary' : (agreement.paid_at ? 'primary' : 'success')"
+                    ></StatusBadge>
+                </template>
+            </UiDetails>
+        </UiPanel>
 
-        <div class="card mb-4">
-            <div class="card-header">Cuotas</div>
-            <div class="card-body p-0">
-                <table class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Fecha de vencimiento</th>
-                            <th>Valor</th>
-                            <th>Estado</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="installment in agreement.installments" :key="installment.id">
-                            <td>{{ installment.number }}</td>
-                            <td>{{ formatDate(installment.due_date) }}</td>
-                            <td>{{ formatCurrency(installment.amount) }}</td>
-                            <td>
-                                <StatusBadge
-                                    :label="installment.paid_at ? 'Pagada' : 'Pendiente'"
-                                    :variant="installment.paid_at ? 'success' : 'secondary'"
-                                ></StatusBadge>
-                            </td>
-                            <td class="text-end">
-                                <a
-                                    v-if="!installment.paid_at && !agreement.annulled_at && can('treasury.agreements.download')"
-                                    :href="downloadInstallment({ property, agreement, installment }).url"
-                                    class="btn btn-outline-primary btn-sm"
-                                >
-                                    Descargar cuota
-                                </a>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <UiPanel title="Cuotas" flush>
+            <UiTable :columns="installmentColumns" :rows="agreement.installments ?? []" bare>
+                <template #cell-status="{ row }">
+                    <StatusBadge
+                        :label="row.paid_at ? 'Pagada' : 'Pendiente'"
+                        :variant="row.paid_at ? 'success' : 'secondary'"
+                    ></StatusBadge>
+                </template>
+                <template #cell-actions="{ row }">
+                    <UiButton
+                        v-if="!row.paid_at && !agreement.annulled_at && can('treasury.agreements.download')"
+                        as="a"
+                        size="sm"
+                        label="Descargar cuota"
+                        :href="downloadInstallment({ property, agreement, installment: row }).url"
+                    ></UiButton>
+                </template>
+            </UiTable>
+        </UiPanel>
 
-        <div class="card mb-4">
-            <div class="card-header">Abonos</div>
-            <div class="card-body p-0">
-                <table v-if="agreement.payments?.length" class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Valor</th>
-                            <th>Cuotas cubiertas</th>
-                            <th>Contabilidad</th>
-                            <th>Fecha</th>
-                            <th>Estado</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="payment in agreement.payments" :key="payment.id">
-                            <td>{{ payment.consecutive }}</td>
-                            <td>{{ formatCurrency(payment.amount) }}</td>
-                            <td>{{ payment.installments?.map((i) => i.number).join(', ') }}</td>
-                            <td>
-                                <StatusBadge
-                                    v-if="!payment.reversed_at"
-                                    :label="payment.financiero_synced_at ? 'Contabilizado' : (payment.financiero_sync_error ? 'Error' : 'Pendiente')"
-                                    :variant="payment.financiero_synced_at ? 'success' : (payment.financiero_sync_error ? 'danger' : 'secondary')"
-                                ></StatusBadge>
-                            </td>
-                            <td>{{ formatDate(payment.created_at) }}</td>
-                            <td>
-                                <StatusBadge
-                                    :label="payment.reversed_at ? 'Reversado' : 'Activo'"
-                                    :variant="payment.reversed_at ? 'secondary' : 'success'"
-                                ></StatusBadge>
-                            </td>
-                            <td class="text-end">
-                                <ConfirmAction
-                                    permission="treasury.agreements.reverse_payment"
-                                    v-if="!payment.reversed_at"
-                                    label="Reversar"
-                                    variant="danger"
-                                    message="¿Confirmar reversión del abono?"
-                                    @confirm="router.post(reverse({ property, agreement, payment }).url)"
-                                ></ConfirmAction>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p v-else class="text-muted p-3 mb-0">Sin abonos registrados.</p>
-            </div>
-        </div>
+        <UiPanel title="Abonos" flush>
+            <UiTable v-if="agreement.payments?.length" :columns="paymentColumns" :rows="agreement.payments" bare>
+                <template #cell-installments="{ row }">
+                    {{ row.installments?.map((i: { number?: number }) => i.number).join(', ') }}
+                </template>
+                <template #cell-posting="{ row }">
+                    <StatusBadge
+                        v-if="!row.reversed_at"
+                        :label="row.financiero_synced_at ? 'Contabilizado' : (row.financiero_sync_error ? 'Error' : 'Pendiente')"
+                        :variant="row.financiero_synced_at ? 'success' : (row.financiero_sync_error ? 'danger' : 'secondary')"
+                    ></StatusBadge>
+                </template>
+                <template #cell-status="{ row }">
+                    <StatusBadge
+                        :label="row.reversed_at ? 'Reversado' : 'Activo'"
+                        :variant="row.reversed_at ? 'secondary' : 'success'"
+                    ></StatusBadge>
+                </template>
+                <template #cell-actions="{ row }">
+                    <ConfirmAction
+                        v-if="!row.reversed_at"
+                        permission="treasury.agreements.reverse_payment"
+                        label="Reversar"
+                        variant="danger"
+                        message="¿Confirmar reversión del abono?"
+                        @confirm="router.post(reverse({ property, agreement, payment: row }).url)"
+                    ></ConfirmAction>
+                </template>
+            </UiTable>
+            <UiEmpty v-else title="Sin abonos" text="Sin abonos registrados."></UiEmpty>
+        </UiPanel>
     </Layout>
 </template>

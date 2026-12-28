@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
+import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
-import MoneyInput from '@/office/components/forms/inputs/MoneyInput.vue';
-import DateInput from '@/office/components/forms/inputs/DateInput.vue';
-import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
-import TextInput from '@/office/components/forms/inputs/TextInput.vue';
-import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
+import { UiAlert, UiCheckbox, UiDateInput, UiInput, UiMoneyInput, UiSelect } from '@ideal10/stylebook';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
 import { formatDate } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
@@ -17,6 +14,8 @@ import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAg
 import type { PropertyTaxAgreementInstallment } from '@/office/types/treasury/PropertyTaxAgreementInstallment';
 import agreementPaymentsRoutes from '@/routes/office/treasury/properties/agreements/payments';
 import propertyAgreementsRoutes from '@/routes/office/treasury/properties/agreements';
+
+const page = usePage<{ errors: Record<string, string> }>();
 
 type BankAccount = { account: string; number: string | null; bank_name: string | null; type: string | null };
 
@@ -42,7 +41,6 @@ const bankAccountOptions = computed(() => {
     return options;
 });
 
-const page = usePage<{ errors: Record<string, string> }>();
 
 const selected = reactive<Record<string, { checked: boolean; amount: number | null }>>(
     Object.fromEntries(installments.map((i) => [i.id as string, { checked: false, amount: i.amount }])),
@@ -75,72 +73,44 @@ function submit() {
     <FormPage create-route="office.treasury.properties.agreements.payments.create" :create-href="agreementPaymentsRoutes.create({ property: property.id!, agreement: agreement.id! }).url" :back-href="propertyAgreementsRoutes.show({ property: property.id!, agreement: agreement.id! }).url" :layout="PropertyTax" title="Registrar Abono" :form="form" @submit="submit">
         <ErrorAlert v-if="page.props.errors?.error" :message="page.props.errors.error"></ErrorAlert>
 
-        <FormSection title="Cuotas pendientes">
-            <div v-for="installment in installments" :key="installment.id" class="col-12">
-                <div class="row g-2 align-items-center">
-                    <div class="col-auto">
-                        <input
-                            :id="`checked_${installment.id}`"
-                            v-model="selected[installment.id as string].checked"
-                            type="checkbox"
-                            class="form-check-input"
-                        >
-                    </div>
-                    <div class="col-md-3">
-                        <label :for="`checked_${installment.id}`">
-                            Cuota {{ installment.number }} — vence {{ formatDate(installment.due_date) }}
-                        </label>
-                    </div>
-                    <div class="col-md-4">
-                        <MoneyInput
-                            :id="`amount_${installment.id}`"
-                            v-model="selected[installment.id as string].amount"
-                            :disabled="!selected[installment.id as string].checked"
-                            :error="(form.errors as Record<string, string>)[`installments.${installments.indexOf(installment)}.amount`]"
-                        ></MoneyInput>
-                    </div>
-                </div>
+        <FormSection title="Cuotas pendientes" :cols="1">
+            <div v-for="(installment, index) in installments" :key="installment.id" class="flex items-center gap-gap">
+                <UiCheckbox
+                    v-model="selected[installment.id as string].checked"
+                    :label="`Cuota ${installment.number} — vence ${formatDate(installment.due_date)}`"
+                ></UiCheckbox>
+                <UiMoneyInput
+                    v-model="selected[installment.id as string].amount"
+                    :disabled="!selected[installment.id as string].checked"
+                    :error="(form.errors as Record<string, string>)[`installments.${index}.amount`]"
+                ></UiMoneyInput>
             </div>
 
-            <div class="col-12">
-                <div class="alert alert-info">
-                    Total a abonar: {{ formatCurrency(total) }}
-                </div>
-            </div>
+            <UiAlert tone="info" :message="`Total a abonar: ${formatCurrency(total)}`"></UiAlert>
         </FormSection>
 
         <FormSection title="Recaudo">
-            <div class="col-md-4">
-                <label class="field-label" for="payment_method">Medio de pago</label>
-                <SelectInput
-                    id="payment_method"
-                    v-model="form.payment_method"
-                    :options="[{ value: 'bank', label: 'Banco' }, { value: 'cash', label: 'Efectivo (caja)' }]"
-                    :error="form.errors.payment_method"
-                ></SelectInput>
-            </div>
-            <div v-if="form.payment_method === 'bank'" class="col-md-4">
-                <label class="field-label" for="bank_account">Cuenta bancaria</label>
-                <SelectInput
-                    id="bank_account"
-                    v-model="form.bank_account"
-                    :options="bankAccountOptions"
-                    :error="form.errors.bank_account"
-                ></SelectInput>
-            </div>
-            <div class="col-md-4">
-                <label class="field-label" for="paid_on">Fecha del pago</label>
-                <DateInput id="paid_on" v-model="form.paid_on" :error="form.errors.paid_on"></DateInput>
-            </div>
-            <div class="col-12">
-                <label class="field-label" for="concept">Concepto (opcional)</label>
-                <TextInput
-                    id="concept"
-                    v-model="form.concept"
-                    placeholder="Por defecto: Abono Nro. N del acuerdo de pago predial Nro. X"
-                    :error="form.errors.concept"
-                ></TextInput>
-            </div>
+            <UiSelect
+                v-model="form.payment_method"
+                label="Medio de pago"
+                :options="[{ value: 'bank', label: 'Banco' }, { value: 'cash', label: 'Efectivo (caja)' }]"
+                :error="form.errors.payment_method"
+            ></UiSelect>
+            <UiSelect
+                v-if="form.payment_method === 'bank'"
+                v-model="form.bank_account"
+                label="Cuenta bancaria"
+                :options="bankAccountOptions"
+                :error="form.errors.bank_account"
+            ></UiSelect>
+            <UiDateInput v-model="form.paid_on" label="Fecha del pago" :error="form.errors.paid_on"></UiDateInput>
+            <UiInput
+                v-model="form.concept"
+                class="ui-span-full"
+                label="Concepto (opcional)"
+                placeholder="Por defecto: Abono Nro. N del acuerdo de pago predial Nro. X"
+                :error="form.errors.concept"
+            ></UiInput>
         </FormSection>
     </FormPage>
 </template>
