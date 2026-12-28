@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
 
-const { type, dismissable } = defineProps<{
+const props = defineProps<{
     message: string,
     type: string,
     dismissable?: boolean,
@@ -10,10 +10,24 @@ const { type, dismissable } = defineProps<{
     action?: { label: string, href: string },
 }>();
 
+/**
+ * Dismissal is Vue's, not Bootstrap's `data-bs-dismiss`: that removes the node
+ * behind Vue's back, and the next re-render (a new flash message after a visit
+ * that returns to the same page) fails with "insertBefore / nextSibling of null".
+ */
+const isDismissed = ref(false);
+
+const page = usePage();
+
+/** A new message, or the same one again after another visit, shows again. */
+watch(() => [props.message, page.props], () => {
+    isDismissed.value = false;
+});
+
 const alertClass = computed(() => {
     let alertClass = 'alert my-2 ';
 
-    switch (type) {
+    switch (props.type) {
         case 'success':
             alertClass += 'alert-success ';
             break;
@@ -29,7 +43,7 @@ const alertClass = computed(() => {
             break;
     }
 
-    if (dismissable) {
+    if (props.dismissable) {
         alertClass += 'alert-dismissible ';
     }
 
@@ -38,10 +52,10 @@ const alertClass = computed(() => {
 </script>
 
 <template>
-    <div role="alert" :class="alertClass">
+    <div v-if="!isDismissed" role="alert" :class="alertClass">
         {{ message }}
         <Link v-if="action" :href="action.href" class="alert-link ms-1">{{ action.label }} <i class="bi bi-arrow-right" aria-hidden="true"></i></Link>
 
-        <button v-if="dismissable" type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        <button v-if="dismissable" type="button" class="btn-close" aria-label="Cerrar" @click="isDismissed = true"></button>
     </div>
 </template>
