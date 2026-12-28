@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { UiBadge, UiCheckbox, UiTable, type UiColumn } from '@ideal10/stylebook';
 import { formatCurrency } from '@/office/formatting';
 import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
 
@@ -22,58 +23,58 @@ const selectedTotal = computed(() => years
 function toggleAll(checked: boolean) {
     selected.value = checked ? selectableYears.value.map((year) => year.fiscal_year) : [];
 }
+
+const columns = computed<UiColumn[]>(() => [
+    { key: 'fiscal_year', label: 'Vigencia' },
+    { key: 'total_value', label: 'Impuesto y sobretasas', align: 'right' },
+    { key: 'total_interest', label: 'Intereses', align: 'right' },
+    { key: 'total', label: 'Total', align: 'right' },
+    ...(requirePrescription ? [{ key: 'prescribed', label: 'Art. 817' }] : []),
+]);
+
+const rows = computed(() => years.map((year) => ({ ...year, id: year.fiscal_year })));
+
+function toggleYear(year: number, checked: boolean) {
+    selected.value = checked ? [...selected.value, year] : selected.value.filter((value) => value !== year);
+}
 </script>
 
 <template>
-    <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0">
-            <thead>
-                <tr>
-                    <th class="text-center" style="width: 2.5rem">
-                        <input
-                            class="form-check-input"
-                            type="checkbox"
-                            aria-label="Seleccionar todas las vigencias"
-                            :checked="allSelected"
-                            @change="toggleAll(($event.target as HTMLInputElement).checked)"
-                        >
-                    </th>
-                    <th>Vigencia</th>
-                    <th class="text-end">Impuesto y sobretasas</th>
-                    <th class="text-end">Intereses</th>
-                    <th class="text-end">Total</th>
-                    <th v-if="requirePrescription">Art. 817</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="year in years" :key="year.fiscal_year">
-                    <td class="text-center">
-                        <input
-                            :id="`year-${year.fiscal_year}`"
-                            v-model="selected"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="year.fiscal_year"
-                            :disabled="requirePrescription && !year.prescribed"
-                        >
-                    </td>
-                    <td><label :for="`year-${year.fiscal_year}`">{{ year.fiscal_year }}</label></td>
-                    <td class="text-end">{{ formatCurrency(Number(year.total_value)) }}</td>
-                    <td class="text-end">{{ formatCurrency(Number(year.total_interest)) }}</td>
-                    <td class="text-end">{{ formatCurrency(Number(year.total)) }}</td>
-                    <td v-if="requirePrescription">
-                        <span v-if="year.prescribed" class="badge text-bg-success">Prescrita</span>
-                        <span v-else class="badge text-bg-secondary">Menos de 5 años</span>
-                    </td>
-                </tr>
-            </tbody>
-            <tfoot>
-                <tr class="fw-bold">
-                    <td colspan="4" class="text-end">Total seleccionado</td>
-                    <td class="text-end">{{ formatCurrency(selectedTotal) }}</td>
-                    <td v-if="requirePrescription"></td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
+    <UiTable :columns="columns" :rows="rows" row-key="fiscal_year" dense>
+        <template #head-fiscal-year>
+            <span class="inline-flex items-center gap-2">
+                <UiCheckbox
+                    aria-label="Seleccionar todas las vigencias"
+                    :model-value="allSelected"
+                    :disabled="selectableYears.length === 0"
+                    @update:model-value="toggleAll(Boolean($event))"
+                ></UiCheckbox>
+                Vigencia
+            </span>
+        </template>
+        <template #cell-fiscal-year="{ row }">
+            <UiCheckbox
+                :label="String(row.fiscal_year)"
+                :model-value="selected.includes(row.fiscal_year)"
+                :disabled="requirePrescription && !row.prescribed"
+                @update:model-value="toggleYear(row.fiscal_year, Boolean($event))"
+            ></UiCheckbox>
+        </template>
+        <template #cell-total-value="{ row }">{{ formatCurrency(Number(row.total_value)) }}</template>
+        <template #cell-total-interest="{ row }">{{ formatCurrency(Number(row.total_interest)) }}</template>
+        <template #cell-total="{ row }">{{ formatCurrency(Number(row.total)) }}</template>
+        <template #cell-prescribed="{ row }">
+            <UiBadge v-if="row.prescribed" tone="success" label="Prescrita"></UiBadge>
+            <UiBadge v-else tone="neutral" label="Menos de 5 años"></UiBadge>
+        </template>
+        <template #foot>
+            <tr>
+                <td class="ui-table__td font-semibold">Total seleccionado</td>
+                <td class="ui-table__td"></td>
+                <td class="ui-table__td"></td>
+                <td class="ui-table__td ui-table__cell--right font-semibold">{{ formatCurrency(selectedTotal) }}</td>
+                <td v-if="requirePrescription" class="ui-table__td"></td>
+            </tr>
+        </template>
+    </UiTable>
 </template>
