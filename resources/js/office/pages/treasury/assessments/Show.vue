@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
+import Table from '@/shared/components/Table.vue';
 import AssessmentDetailRow from '@/office/pages/treasury/properties/pieces/AssessmentDetailRow.vue';
 import { formatCurrency } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
@@ -10,6 +12,14 @@ const { assessment } = defineProps<{
     assessment: PropertyTaxAssessment;
     lookups: PropertyTaxModifierLookups;
 }>();
+
+const summary = [
+    { label: 'Vigencia', value: assessment.fiscal_year },
+    { label: 'Total intereses', value: formatCurrency(assessment.total_interest) },
+    { label: 'Dto. incentivo', value: formatCurrency(assessment.total_incentive_discount) },
+    { label: 'Dto. interés', value: formatCurrency(assessment.total_interest_discount) },
+    { label: 'Total', value: formatCurrency(assessment.total), accent: true },
+];
 </script>
 
 <template>
@@ -18,50 +28,29 @@ const { assessment } = defineProps<{
             <ActionButtons></ActionButtons>
         </template>
 
-        <div class="card">
-            <div class="card-header">Liquidación {{ assessment.fiscal_year }}</div>
-            <div class="card-body">
-                <dl class="row mb-0">
-                    <dt class="col-sm-4">Vigencia</dt>
-                    <dd class="col-sm-8">{{ assessment.fiscal_year }}</dd>
-                    <dt class="col-sm-4">Total intereses</dt>
-                    <dd class="col-sm-8">{{ formatCurrency(assessment.total_interest) }}</dd>
-                    <dt class="col-sm-4">Dto. incentivo</dt>
-                    <dd class="col-sm-8">{{ formatCurrency(assessment.total_incentive_discount) }}</dd>
-                    <dt class="col-sm-4">Dto. interés</dt>
-                    <dd class="col-sm-8">{{ formatCurrency(assessment.total_interest_discount) }}</dd>
-                    <dt class="col-sm-4">Total</dt>
-                    <dd class="col-sm-8 fw-bold">{{ formatCurrency(assessment.total) }}</dd>
-                </dl>
-            </div>
-        </div>
+        <UiPanel :title="`Liquidación ${assessment.fiscal_year}`">
+            <UiDetails :items="summary"></UiDetails>
+        </UiPanel>
 
-        <div v-if="assessment.details?.length" class="card mt-3">
-            <div class="card-header">Conceptos</div>
-            <div class="table-pub-wrapper">
-                <div class="table-responsive">
-                    <table class="table table-pub table-hover align-middle">
-                        <thead>
-                            <tr>
-                                <th>Concepto</th>
-                                <th class="text-end">Valor</th>
-                                <th class="text-end">Interés</th>
-                                <th class="text-end">Dto. interés</th>
-                                <th class="text-end">Dto. incentivo</th>
-                                <th class="text-end">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <AssessmentDetailRow
-                                v-for="d in assessment.details"
-                                :key="d.id"
-                                :detail="d"
-                                :lookups="lookups"
-                            ></AssessmentDetailRow>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        <UiPanel v-if="assessment.details?.length" title="Conceptos" flush>
+            <Table>
+                <template #headers>
+                    <th>Concepto</th>
+                    <th class="text-right">Valor</th>
+                    <th class="text-right">Interés</th>
+                    <th class="text-right">Dto. interés</th>
+                    <th class="text-right">Dto. incentivo</th>
+                    <th class="text-right">Total</th>
+                </template>
+                <template #rows>
+                    <AssessmentDetailRow
+                        v-for="d in assessment.details"
+                        :key="d.id"
+                        :detail="d"
+                        :lookups="lookups"
+                    ></AssessmentDetailRow>
+                </template>
+            </Table>
+        </UiPanel>
     </Layout>
 </template>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
 import { computed } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
@@ -13,8 +15,9 @@ import { formatDate, formatMainOwner, formatYears } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import { exportMethod as exportAgreements, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
+
+const subRoutePrefix = 'office.treasury.properties.agreements';
 
 defineProps<{
     agreements: LengthAwarePaginator<PropertyTaxAgreement>;
@@ -26,9 +29,46 @@ const exportUrl = computed(() => exportAgreements({
     query: { search: state.value.search, status: state.value.status, from: state.value.from, to: state.value.to },
 }).url);
 
-const subRoutePrefix = 'office.treasury.properties.agreements';
 
 const { can } = usePermissions();
+
+const statusOptions = [
+    { value: '', label: 'Todos' },
+    { value: 'active', label: 'Vigente' },
+    { value: 'paid', label: 'Pagado' },
+    { value: 'annulled', label: 'Anulado' },
+];
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#', fit: true },
+    { key: 'agreed_at', label: 'Fecha del Acuerdo', format: (value) => formatDate(value) },
+    { key: 'cadastral_code', label: 'Código Catastro', format: (_, row) => row.property?.cadastral_code ?? '—' },
+    { key: 'owner', label: 'Contribuyente', format: (_, row) => formatMainOwner(row.property?.latest_main_owner) },
+    { key: 'address', label: 'Dirección', format: (_, row) => row.property?.latest_record?.address ?? '—' },
+    { key: 'years', label: 'Vigencias', nowrap: true, format: (value) => formatYears(value) },
+    { key: 'total_amount', label: 'Valor total', align: 'right', format: (value) => formatCurrency(value) },
+    {
+        key: 'installments_count',
+        label: 'Cuotas pagadas',
+        align: 'right',
+        format: (_, row) => `${row.paid_installments_count ?? 0} / ${row.installments_count ?? 0}`,
+    },
+    { key: 'paid_amount', label: 'Abonado', align: 'right', format: (value) => formatCurrency(Number(value ?? 0)) },
+    {
+        key: 'balance',
+        label: 'Saldo',
+        align: 'right',
+        format: (_, row) => formatCurrency(Number(row.total_amount) - Number(row.paid_amount ?? 0)),
+    },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: '', fit: true },
+];
+
+function openAgreement(row: PropertyTaxAgreement): void {
+    if (row.property) {
+        router.get(show({ property: row.property, agreement: row }).url);
+    }
+}
 </script>
 
 <template>
@@ -48,68 +88,38 @@ const { can } = usePermissions();
                 type="search"
                 placeholder="Consecutivo, código catastral, contribuyente, documento o dirección"
             ></FilterField>
-            <div class="col-12 col-sm-auto">
-                <label class="field-label" for="filter-status">Estado</label>
-                <select id="filter-status" v-model="state.status" class="form-select form-select-sm">
-                    <option :value="undefined">Todos</option>
-                    <option value="active">Vigente</option>
-                    <option value="paid">Pagado</option>
-                    <option value="annulled">Anulado</option>
-                </select>
-            </div>
+            <UiSelect
+                id="filter-status"
+                label="Estado"
+                class="w-full sm:w-40"
+                :options="statusOptions"
+                :model-value="state.status ?? ''"
+                @update:model-value="state.status = $event === '' ? undefined : String($event)"
+            ></UiSelect>
             <FilterField id="filter-from" v-model="state.from" label="Desde" type="date"></FilterField>
             <FilterField id="filter-to" v-model="state.to" label="Hasta" type="date"></FilterField>
-            <div v-if="can('treasury.agreements.download')" class="col-12 col-sm-auto align-self-end">
-                <a :href="exportUrl" class="btn btn-sm btn-outline-primary">Exportar Excel</a>
-            </div>
+            <UiButton v-if="can('treasury.agreements.download')" as="a" :href="exportUrl" icon="excel" label="Exportar Excel"></UiButton>
         </ResourceFilters>
 
-        <ResourceTable
-            :paginator="agreements"
-            empty-title="Sin acuerdos de pago registrados."
+        <UiTable
+            fill
+            openable
+            :columns="columns"
+            :rows="agreements.data"
+            empty="Sin acuerdos de pago registrados."
+            @open="openAgreement"
         >
-            <template #headers>
-                <th>#</th>
-                <th>Fecha del Acuerdo</th>
-                <th>Código Catastro</th>
-                <th>Contribuyente</th>
-                <th>Dirección</th>
-                <th>Vigencias</th>
-                <th>Valor total</th>
-                <th>Cuotas pagadas</th>
-                <th>Abonado</th>
-                <th>Saldo</th>
-                <th>Estado</th>
-                <th></th>
+            <template #cell-status="{ row }">
+                <StatusBadge
+                    :label="row.annulled_at ? 'Anulado' : (row.paid_at ? 'Pagado' : 'Vigente')"
+                    :variant="row.annulled_at ? 'secondary' : (row.paid_at ? 'primary' : 'success')"
+                ></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="agreement in items" :key="agreement.id"
-                    :class="{ 'table-secondary': agreement.annulled_at }">
-                    <td>{{ agreement.consecutive }}</td>
-                    <td>{{ formatDate(agreement.agreed_at) }}</td>
-                    <td>{{ agreement.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ formatMainOwner(agreement.property?.latest_main_owner) }}</td>
-                    <td>{{ agreement.property?.latest_record?.address ?? '—' }}</td>
-                    <td class="small text-muted text-nowrap">{{ formatYears(agreement.years) }}</td>
-                    <td>{{ formatCurrency(agreement.total_amount) }}</td>
-                    <td>{{ agreement.paid_installments_count ?? 0 }} / {{ agreement.installments_count ?? 0 }}</td>
-                    <td>{{ formatCurrency(Number(agreement.paid_amount ?? 0)) }}</td>
-                    <td>{{ formatCurrency(Number(agreement.total_amount) - Number(agreement.paid_amount ?? 0)) }}</td>
-                    <td>
-                        <StatusBadge
-                            :label="agreement.annulled_at ? 'Anulado' : (agreement.paid_at ? 'Pagado' : 'Vigente')"
-                            :variant="agreement.annulled_at ? 'secondary' : (agreement.paid_at ? 'primary' : 'success')"
-                        ></StatusBadge>
-                    </td>
-                    <td class="text-end">
-                        <Link
-                            v-if="agreement.property"
-                            :href="show({ property: agreement.property!, agreement }).url"
-                            class="btn btn-sm btn-outline-secondary"
-                        >Ver</Link>
-                    </td>
-                </tr>
+            <template #cell-actions="{ row }">
+                <UiButton v-if="row.property" size="sm" label="Ver" @click="openAgreement(row)"></UiButton>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks :paginator="agreements"></PaginatorLinks>
     </Layout>
 </template>

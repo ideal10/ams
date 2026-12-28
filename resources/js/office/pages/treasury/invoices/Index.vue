@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
@@ -12,8 +14,9 @@ import { formatDate, formatCurrency, formatMainOwner } from '@/office/formatting
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
 import type { Property } from '@/office/types/treasury/Property';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+
+const subRoutePrefix = 'office.treasury.properties.invoices';
 
 type InvoiceWithProperty = PropertyTaxInvoice & { property?: Property };
 
@@ -23,9 +26,26 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'office.treasury.properties.invoices';
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#', fit: true },
+    { key: 'created_at', label: 'Fecha de Elaboración', format: (value) => formatDate(value) },
+    { key: 'cadastral_code', label: 'Código Catastro', format: (_, row) => row.property?.cadastral_code ?? '—' },
+    { key: 'owner', label: 'Contribuyente', format: (_, row) => formatMainOwner(row.property?.latest_main_owner) },
+    { key: 'address', label: 'Dirección', format: (_, row) => row.property?.latest_record?.address ?? '—' },
+    { key: 'amount', label: 'Total', align: 'right', format: (value) => formatCurrency(value) },
+    { key: 'due_date', label: 'Pague Hasta', format: (value) => formatDate(value) },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: 'Acción', fit: true },
+];
+
+function openInvoice(row: InvoiceWithProperty): void {
+    if (row.property) {
+        router.get(show({ property: row.property, invoice: row }).url);
+    }
+}
 </script>
 
 <template>
@@ -47,58 +67,27 @@ const { can } = usePermissions();
             ></FilterField>
         </ResourceFilters>
 
-        <ResourceTable
-            :paginator="invoices"
-            empty-title="No hay facturas registradas."
+        <UiTable
+            fill
+            openable
+            :columns="columns"
+            :rows="invoices.data"
+            empty="No hay facturas registradas."
+            @open="openInvoice"
         >
-            <template #headers>
-                <th>#</th>
-                <th>Fecha de Elaboración</th>
-                <th>Código Catastro</th>
-                <th>Contribuyente</th>
-                <th>Dirección</th>
-                <th>Total</th>
-                <th>Pague Hasta</th>
-                <th>Estado</th>
-                <th>Acción</th>
+            <template #cell-status="{ row }">
+                <StatusBadge v-if="row.paid_at" label="Pagada" variant="success"></StatusBadge>
+                <StatusBadge v-else-if="row.deleted_at" label="Anulada" variant="secondary"></StatusBadge>
+                <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="invoice in items" :key="invoice.id"
-                    :class="{ 'table-secondary': invoice.deleted_at }">
-                    <td>{{ invoice.consecutive }}</td>
-                    <td>{{ formatDate(invoice.created_at) }}</td>
-                    <td>{{ invoice.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ formatMainOwner(invoice.property?.latest_main_owner) }}</td>
-                    <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
-                    <td>{{ formatCurrency(invoice.amount) }}</td>
-                    <td>{{ formatDate(invoice.due_date) }}</td>
-                    <td>
-                        <StatusBadge
-                            v-if="invoice.paid_at"
-                            label="Pagada"
-                            variant="success"
-                        ></StatusBadge>
-                        <StatusBadge
-                            v-else-if="invoice.deleted_at"
-                            label="Anulada"
-                            variant="secondary"
-                        ></StatusBadge>
-                        <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <template v-if="invoice.property">
-                            <Link
-                                :href="show({ property: invoice.property!, invoice }).url"
-                                class="btn btn-sm btn-outline-secondary"
-                            >Ver</Link>
-                            <a
-                                :href="download({ property: invoice.property!, invoice }).url"
-                                class="btn btn-sm btn-outline-primary ms-1"
-                            >PDF</a>
-                        </template>
-                    </td>
-                </tr>
+            <template #cell-actions="{ row }">
+                <div v-if="row.property" class="flex justify-end gap-1">
+                    <UiButton size="sm" label="Ver" @click="openInvoice(row)"></UiButton>
+                    <UiButton size="sm" as="a" :href="download({ property: row.property, invoice: row }).url" label="PDF"></UiButton>
+                </div>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks :paginator="invoices"></PaginatorLinks>
     </Layout>
 </template>

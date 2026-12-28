@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
+import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
@@ -15,6 +16,8 @@ import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import type { Property } from '@/office/types/treasury/Property';
 
+const subRoutePrefix = 'office.treasury.properties.account_statements';
+
 type AccountStatementWithProperty = PropertyTaxAccountStatement & { property?: Property };
 
 defineProps<{
@@ -23,9 +26,25 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'office.treasury.properties.account_statements';
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#', fit: true },
+    { key: 'created_at', label: 'Fecha de Elaboración', format: (value) => formatDate(value) },
+    { key: 'cadastral_code', label: 'Código Catastro', format: (_, row) => row.property?.cadastral_code ?? '—' },
+    { key: 'owner', label: 'Contribuyente', format: (_, row) => formatMainOwner(row.property?.latest_main_owner) },
+    { key: 'address', label: 'Dirección', format: (_, row) => row.property?.latest_record?.address ?? '—' },
+    { key: 'total', label: 'Total', align: 'right', format: (value) => formatCurrency(value) },
+    { key: 'status', label: 'Estado' },
+    { key: 'actions', label: 'Acción', fit: true },
+];
+
+function openStatement(row: AccountStatementWithProperty): void {
+    if (row.property) {
+        router.get(show({ property: row.property, account_statement: row }).url);
+    }
+}
 </script>
 
 <template>
@@ -47,49 +66,28 @@ const { can } = usePermissions();
             ></FilterField>
         </ResourceFilters>
 
-        <ResourceTable
-            :paginator="account_statements"
-            empty-title="No hay estados de cuenta registrados."
+        <UiTable
+            fill
+            openable
+            :columns="columns"
+            :rows="account_statements.data"
+            empty="No hay estados de cuenta registrados."
+            @open="openStatement"
         >
-            <template #headers>
-                <th>#</th>
-                <th>Fecha de Elaboración</th>
-                <th>Código Catastro</th>
-                <th>Contribuyente</th>
-                <th>Dirección</th>
-                <th>Total</th>
-                <th>Estado</th>
-                <th>Acción</th>
+            <template #cell-status="{ row }">
+                <StatusBadge
+                    :label="row.deleted_at ? 'Anulado' : 'Activo'"
+                    :variant="row.deleted_at ? 'secondary' : 'primary'"
+                ></StatusBadge>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="account_statement in items" :key="account_statement.id"
-                    :class="{ 'table-secondary': account_statement.deleted_at }">
-                    <td>{{ account_statement.consecutive }}</td>
-                    <td>{{ formatDate(account_statement.created_at) }}</td>
-                    <td>{{ account_statement.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ formatMainOwner(account_statement.property?.latest_main_owner) }}</td>
-                    <td>{{ account_statement.property?.latest_record?.address ?? '—' }}</td>
-                    <td>{{ formatCurrency(account_statement.total) }}</td>
-                    <td>
-                        <StatusBadge
-                            :label="account_statement.deleted_at ? 'Anulado' : 'Activo'"
-                            :variant="account_statement.deleted_at ? 'secondary' : 'primary'"
-                        ></StatusBadge>
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <template v-if="account_statement.property">
-                            <button
-                                class="btn btn-sm btn-outline-secondary"
-                                @click="router.get(show({ property: account_statement.property!, account_statement }).url)"
-                            >Ver</button>
-                            <a
-                                :href="download({ property: account_statement.property!, account_statement }).url"
-                                class="btn btn-sm btn-outline-primary ms-1"
-                            >PDF</a>
-                        </template>
-                    </td>
-                </tr>
+            <template #cell-actions="{ row }">
+                <div v-if="row.property" class="flex justify-end gap-1">
+                    <UiButton size="sm" label="Ver" @click="openStatement(row)"></UiButton>
+                    <UiButton size="sm" as="a" :href="download({ property: row.property, account_statement: row }).url" label="PDF"></UiButton>
+                </div>
             </template>
-        </ResourceTable>
+        </UiTable>
+
+        <PaginatorLinks :paginator="account_statements"></PaginatorLinks>
     </Layout>
 </template>
