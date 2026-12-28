@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { UiFileInput } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
@@ -52,8 +53,6 @@ function submit() {
     form.post(update().url, {
         onSuccess: () => {
             form.reset('logo_file', 'signature_file');
-            (document.getElementById('logo_file') as HTMLInputElement).value = '';
-            (document.getElementById('signature_file') as HTMLInputElement).value = '';
         },
     });
 }
@@ -109,56 +108,44 @@ function submit() {
         </FormSection>
 
         <FormSection title="Imágenes de los documentos PDF">
-            <FormField
-                id="logo_file"
-                label="Logo del membrete"
-                :error="form.errors.logo_file"
-                hint="PNG o JPG. Déjelo vacío para conservar el actual."
-            >
-                <input
-                    id="logo_file"
-                    type="file"
-                    class="form-control form-control-sm"
-                    :class="{ 'is-invalid': form.errors.logo_file }"
+            <div class="flex flex-col gap-2">
+                <UiFileInput
+                    v-model="form.logo_file"
+                    label="Logo del membrete"
+                    hint="PNG o JPG. Déjelo vacío para conservar el actual."
                     accept="image/png,image/jpeg"
-                    @input="form.logo_file = ($event.target as HTMLInputElement).files?.[0] ?? null"
-                >
-                <div class="d-flex gap-3 mt-2">
-                    <figure v-if="logo" class="mb-0">
-                        <img class="img-thumbnail d-block" :src="logo" alt="Logo actual" width="160">
-                        <figcaption class="form-text">Actual</figcaption>
+                    :error="form.errors.logo_file"
+                ></UiFileInput>
+                <div class="flex gap-3">
+                    <figure v-if="logo" class="m-0">
+                        <img class="block rounded-control border border-line" :src="logo" alt="Logo actual" width="160">
+                        <figcaption class="text-note text-muted">Actual</figcaption>
                     </figure>
-                    <figure v-if="logoPreview" class="mb-0">
-                        <img class="img-thumbnail d-block" :src="logoPreview" alt="Logo nuevo" width="160">
-                        <figcaption class="form-text">Nuevo</figcaption>
+                    <figure v-if="logoPreview" class="m-0">
+                        <img class="block rounded-control border border-line" :src="logoPreview" alt="Logo nuevo" width="160">
+                        <figcaption class="text-note text-muted">Nuevo</figcaption>
                     </figure>
                 </div>
-            </FormField>
-            <FormField
-                id="signature_file"
-                label="Firma"
-                :error="form.errors.signature_file"
-                hint="PNG o JPG. Déjelo vacío para conservar la actual."
-            >
-                <input
-                    id="signature_file"
-                    type="file"
-                    class="form-control form-control-sm"
-                    :class="{ 'is-invalid': form.errors.signature_file }"
+            </div>
+            <div class="flex flex-col gap-2">
+                <UiFileInput
+                    v-model="form.signature_file"
+                    label="Firma"
+                    hint="PNG o JPG. Déjelo vacío para conservar la actual."
                     accept="image/png,image/jpeg"
-                    @input="form.signature_file = ($event.target as HTMLInputElement).files?.[0] ?? null"
-                >
-                <div class="d-flex gap-3 mt-2">
-                    <figure v-if="signature" class="mb-0">
-                        <img class="img-thumbnail d-block" :src="signature" alt="Firma actual" width="160">
-                        <figcaption class="form-text">Actual</figcaption>
+                    :error="form.errors.signature_file"
+                ></UiFileInput>
+                <div class="flex gap-3">
+                    <figure v-if="signature" class="m-0">
+                        <img class="block rounded-control border border-line" :src="signature" alt="Firma actual" width="160">
+                        <figcaption class="text-note text-muted">Actual</figcaption>
                     </figure>
-                    <figure v-if="signaturePreview" class="mb-0">
-                        <img class="img-thumbnail d-block" :src="signaturePreview" alt="Firma nueva" width="160">
-                        <figcaption class="form-text">Nueva</figcaption>
+                    <figure v-if="signaturePreview" class="m-0">
+                        <img class="block rounded-control border border-line" :src="signaturePreview" alt="Firma nueva" width="160">
+                        <figcaption class="text-note text-muted">Nueva</figcaption>
                     </figure>
                 </div>
-            </FormField>
+            </div>
         </FormSection>
     </FormPage>
 </template>

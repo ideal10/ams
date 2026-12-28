@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { UiButton, UiModuleCard } from '@ideal10/stylebook';
+import { stylebookIcon } from '@/shared/stylebookIcon';
 import Layout from '@/office/layouts/Default.vue';
 import InfoCard from '@/office/components/layout/InfoCard.vue';
 import EmptyState from '@/office/components/state/EmptyState.vue';
@@ -46,46 +47,44 @@ function formatDate(value: string | null): string {
         ></EmptyState>
 
         <template v-else>
-            <div class="mb-4" style="max-width: 36rem;">
+            <div class="max-w-xl">
                 <NavigationSearchBox></NavigationSearchBox>
             </div>
 
-            <div class="row g-3 mb-4">
-                <div v-for="module in modules" :key="module.key" class="col-12 col-sm-6 col-xl-4">
-                    <Link :href="module.href" class="text-decoration-none d-block h-100">
-                        <div class="card-pub card-pub-interactive h-100 d-flex gap-3 align-items-start">
-                            <i :class="`bi bi-${module.icon} fs-3 text-success`"></i>
-                            <div>
-                                <h5 class="heading-card mb-1">{{ module.label }}</h5>
-                                <p class="text-muted-priv small mb-0">{{ module.description }}</p>
-                            </div>
-                        </div>
-                    </Link>
-                </div>
+            <div class="grid grid-cols-1 gap-gap sm:grid-cols-2 xl:grid-cols-3">
+                <UiModuleCard
+                    v-for="module in modules"
+                    :key="module.key"
+                    row
+                    :name="module.label"
+                    :text="module.description"
+                    :href="module.href"
+                    :icon="stylebookIcon(module.icon)"
+                ></UiModuleCard>
             </div>
 
-            <div class="row g-3">
-                <div class="col-12 col-lg-5">
+            <div class="grid grid-cols-1 gap-gap lg:grid-cols-5">
+                <div class="lg:col-span-2">
                     <PendingWorkList :counters="pendingWork"></PendingWorkList>
                 </div>
 
-                <div class="col-12 col-lg-7">
+                <div class="lg:col-span-3">
                     <InfoCard title="Mi actividad reciente" icon="clock-history">
                         <template v-if="activityLogHref" #actions>
-                            <Link :href="activityLogHref" class="btn btn-sm btn-outline-secondary">Ver todo</Link>
+                            <UiButton size="sm" label="Ver todo" :href="activityLogHref"></UiButton>
                         </template>
 
                         <LoadingState v-if="recentActivity === undefined" :rows="3"></LoadingState>
 
-                        <p v-else-if="!recentActivity.length" class="text-muted-priv small mb-0 mt-2">Aún no hay actividad registrada.</p>
+                        <p v-else-if="!recentActivity.length" class="m-0 text-note text-muted">Aún no hay actividad registrada.</p>
 
-                        <ul v-else class="list-unstyled mb-0 mt-2">
-                            <li v-for="activity in recentActivity" :key="activity.id" class="d-flex justify-content-between gap-3 py-1 border-bottom small">
+                        <ul v-else class="m-0 list-none p-0">
+                            <li v-for="activity in recentActivity" :key="activity.id" class="flex justify-between gap-3 border-b border-line py-1 text-note">
                                 <span>
                                     {{ eventLabels[activity.event ?? ''] ?? activity.description }}
                                     <strong>{{ activity.subject_type }}</strong>
                                 </span>
-                                <span class="text-muted-priv text-nowrap">{{ formatDate(activity.created_at) }}</span>
+                                <span class="whitespace-nowrap text-muted">{{ formatDate(activity.created_at) }}</span>
                             </li>
                         </ul>
                     </InfoCard>

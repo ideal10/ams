@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { UiButton, UiCheckbox } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/Default.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
@@ -41,22 +42,19 @@ function save(user: StaffUserRow) {
                     <td>{{ user.name }}</td>
                     <td>{{ user.email }}</td>
                     <td>
-                        <div class="d-flex flex-wrap gap-3">
-                            <div v-for="role in roles" :key="role.name" class="form-check">
-                                <input
-                                    :id="`${user.id}-${role.name}`"
-                                    v-model="selection[user.id]"
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    :value="role.name"
-                                    :disabled="!can('authorization.users.assign_roles')"
-                                >
-                                <label class="form-check-label" :for="`${user.id}-${role.name}`">{{ role.label }}</label>
-                            </div>
+                        <div class="flex flex-wrap gap-3">
+                            <UiCheckbox
+                                v-for="role in roles"
+                                :key="role.name"
+                                v-model="selection[user.id]"
+                                :value="role.name"
+                                :label="role.label"
+                                :disabled="!can('authorization.users.assign_roles')"
+                            ></UiCheckbox>
                         </div>
                     </td>
                     <td v-if="can('authorization.users.assign_roles')" class="text-center">
-                        <button class="btn btn-sm btn-outline-secondary" @click="save(user)">Guardar</button>
+                        <UiButton size="sm" label="Guardar" @click="save(user)"></UiButton>
                     </td>
                 </tr>
             </template>

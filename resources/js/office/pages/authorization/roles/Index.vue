@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { UiBadge } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
@@ -34,8 +35,8 @@ const { can } = usePermissions();
                 <tr v-for="role in items" :key="role.id">
                     <td>
                         {{ role.label }}
-                        <span v-if="role.is_protected" class="badge text-bg-secondary ms-1">Acceso total</span>
-                        <span v-else-if="role.is_built_in" class="badge text-bg-light ms-1">Predeterminado</span>
+                        <UiBadge v-if="role.is_protected" class="ml-1" tone="primary" label="Acceso total"></UiBadge>
+                        <UiBadge v-else-if="role.is_built_in" class="ml-1" label="Predeterminado"></UiBadge>
                     </td>
                     <td class="text-center">{{ role.users_count }}</td>
                     <td class="text-center">{{ role.is_protected ? 'Todos' : role.permissions_count }}</td>
