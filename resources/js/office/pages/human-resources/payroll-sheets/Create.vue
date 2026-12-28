@@ -2,8 +2,7 @@
 import { useForm } from '@inertiajs/vue3';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
-import FormField from '@/office/components/forms/FormField.vue';
-import SelectInput from '@/office/components/forms/inputs/SelectInput.vue';
+import { UiAlert, UiFileInput, UiSelect } from '@ideal10/stylebook';
 import { store } from '@/actions/App/Office/Http/Controllers/HumanResources/PayrollSheetController';
 import { monthList } from '@/office/formatting';
 import payrollSheetsRoutes from '@/routes/office/payroll_sheets';
@@ -31,39 +30,43 @@ function submit() {
 
 <template>
     <FormPage create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
-        <div class="alert alert-info">
+        <UiAlert tone="info">
             <strong>Operador de planilla configurado: {{ format }}</strong>
-        </div>
+        </UiAlert>
 
         <FormSection>
-            <FormField id="fiscal_year" label="Vigencia (año de pensión)" :error="form.errors.fiscal_year" required>
-                <SelectInput
-                    id="fiscal_year"
-                    :model-value="form.fiscal_year"
-                    :options="fiscalYearOptions"
-                    :error="form.errors.fiscal_year"
-                    @update:model-value="(value) => (form.fiscal_year = value === null ? null : Number(value))"
-                ></SelectInput>
-            </FormField>
+            <UiSelect
+                id="fiscal_year"
+                label="Vigencia (año de pensión)"
+                :model-value="form.fiscal_year ?? ''"
+                :options="fiscalYearOptions"
+                :error="form.errors.fiscal_year"
+                required
+                @update:model-value="(value) => (form.fiscal_year = value === '' || value === null ? null : Number(value))"
+            ></UiSelect>
 
-            <FormField id="month" label="Mes de pensión" :error="form.errors.month" required>
-                <SelectInput
-                    id="month"
-                    :model-value="form.month"
-                    :options="monthOptions"
-                    :error="form.errors.month"
-                    @update:model-value="(value) => (form.month = value === null ? null : Number(value))"
-                ></SelectInput>
-            </FormField>
+            <UiSelect
+                id="month"
+                label="Mes de pensión"
+                :model-value="form.month ?? ''"
+                :options="monthOptions"
+                :error="form.errors.month"
+                required
+                @update:model-value="(value) => (form.month = value === '' || value === null ? null : Number(value))"
+            ></UiSelect>
 
-            <FormField id="file" label="Archivo Excel (.xls, .xlsx)" :error="form.errors.file" required>
-                <input id="file" type="file" class="form-control" :class="{ 'is-invalid': form.errors.file }"
-                    @input="form.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
-            </FormField>
+            <UiFileInput
+                id="file"
+                v-model="form.file"
+                label="Archivo Excel (.xls, .xlsx)"
+                accept=".xls,.xlsx"
+                :error="form.errors.file"
+                required
+            ></UiFileInput>
         </FormSection>
 
-        <div v-if="(form.errors as Record<string, string>).parse" class="alert alert-danger mt-3">
+        <UiAlert v-if="(form.errors as Record<string, string>).parse" tone="danger">
             {{ (form.errors as Record<string, string>).parse }}
-        </div>
+        </UiAlert>
     </FormPage>
 </template>

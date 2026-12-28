@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import { UiBadge, UiDetails, UiEmpty, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { index, destroy } from '@/actions/App/Office/Http/Controllers/HumanResources/PayrollSheetController';
 import { formatDatetime, formatMonth, formatFloat } from '@/office/formatting';
@@ -12,13 +12,39 @@ import payrollSheetsRoutes from '@/routes/office/payroll_sheets';
 const { payrollSheet } = defineProps<{
     payrollSheet: PayrollSheet;
 }>();
+
+const status = payrollSheet.approved
+    ? { label: 'Aprobada', tone: 'success' as const }
+    : payrollSheet.deleted_at ? { label: 'Anulada', tone: 'neutral' as const } : { label: 'Activa', tone: 'primary' as const };
+
+const details = [
+    { label: 'Archivo', value: payrollSheet.filename },
+    { label: 'Vigencia', value: payrollSheet.fiscal_year },
+    { label: 'Mes', value: formatMonth(payrollSheet.month) },
+    { label: 'Operador', value: payrollSheet.operator },
+    { label: 'Responsable', value: payrollSheet.user?.name ?? 'Sin usuario' },
+    { label: 'Cargada', value: formatDatetime(payrollSheet.created_at) },
+    { label: 'Estado', key: 'status' },
+];
+
+const yesNo = (value: boolean) => (value ? 'Sí' : 'No');
+
+const columns: UiColumn[] = [
+    { key: 'identification_number', label: 'Identificación' },
+    { key: 'days', label: 'Días', align: 'right' },
+    { key: 'is_vacation', label: 'Vacaciones', format: yesNo },
+    { key: 'is_sick_leave', label: 'Incapacidad', format: yesNo },
+    { key: 'ibc', label: 'IBC', align: 'right', format: (value: number) => formatFloat(value) },
+    { key: 'total_health', label: 'Salud total', align: 'right', format: (value: number) => formatFloat(value) },
+    { key: 'total_pension', label: 'Pensión total', align: 'right', format: (value: number) => formatFloat(value) },
+];
 </script>
 
 <template>
     <Layout title="Planilla de Nómina">
         <template #actions>
             <ActionButtons create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url">
-                <ConfirmAction bar icon="bi-slash-circle"
+                <ConfirmAction bar icon="ban"
                     permission="human_resources.payroll_sheets.delete"
                     v-if="!(payrollSheet.approved || payrollSheet.deleted_at)"
                     label="Anular"
@@ -28,61 +54,16 @@ const { payrollSheet } = defineProps<{
             </ActionButtons>
         </template>
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-header">Datos de la Planilla</div>
-                    <div class="card-body">
-                        <dl class="row mb-0">
-                            <dt class="col-sm-5">Archivo</dt>
-                            <dd class="col-sm-7">{{ payrollSheet.filename }}</dd>
-                            <dt class="col-sm-5">Vigencia</dt>
-                            <dd class="col-sm-7">{{ payrollSheet.fiscal_year }}</dd>
-                            <dt class="col-sm-5">Mes</dt>
-                            <dd class="col-sm-7">{{ formatMonth(payrollSheet.month) }}</dd>
-                            <dt class="col-sm-5">Operador</dt>
-                            <dd class="col-sm-7">{{ payrollSheet.operator }}</dd>
-                            <dt class="col-sm-5">Responsable</dt>
-                            <dd class="col-sm-7">{{ payrollSheet.user?.name ?? 'Sin usuario' }}</dd>
-                            <dt class="col-sm-5">Cargada</dt>
-                            <dd class="col-sm-7">{{ formatDatetime(payrollSheet.created_at) }}</dd>
-                            <dt class="col-sm-5">Estado</dt>
-                            <dd class="col-sm-7">
-                                <span v-if="payrollSheet.approved" class="badge bg-success">Aprobada</span>
-                                <span v-else-if="payrollSheet.deleted_at" class="badge bg-secondary">Anulada</span>
-                                <span v-else class="badge bg-primary">Activa</span>
-                            </dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <UiPanel title="Datos de la Planilla">
+            <UiDetails :items="details">
+                <template #status>
+                    <UiBadge :tone="status.tone" :label="status.label"></UiBadge>
+                </template>
+            </UiDetails>
+        </UiPanel>
 
-        <ResourceTable
-            :items="payrollSheet.entries ?? []"
-            empty-title="Sin registros"
-            empty-message="Esta planilla no tiene registros."
-        >
-            <template #headers>
-                <th>Identificación</th>
-                <th>Días</th>
-                <th>Vacaciones</th>
-                <th>Incapacidad</th>
-                <th>IBC</th>
-                <th>Salud total</th>
-                <th>Pensión total</th>
-            </template>
-            <template #rows="{ items }">
-                <tr v-for="entry in items" :key="entry.id">
-                    <td>{{ entry.identification_number }}</td>
-                    <td>{{ entry.days }}</td>
-                    <td>{{ entry.is_vacation ? 'Sí' : 'No' }}</td>
-                    <td>{{ entry.is_sick_leave ? 'Sí' : 'No' }}</td>
-                    <td>{{ formatFloat(entry.ibc) }}</td>
-                    <td>{{ formatFloat(entry.total_health) }}</td>
-                    <td>{{ formatFloat(entry.total_pension) }}</td>
-                </tr>
-            </template>
-        </ResourceTable>
+        <UiEmpty v-if="!payrollSheet.entries?.length" title="Sin registros" text="Esta planilla no tiene registros."></UiEmpty>
+
+        <UiTable v-else fill :columns="columns" :rows="payrollSheet.entries"></UiTable>
     </Layout>
 </template>
