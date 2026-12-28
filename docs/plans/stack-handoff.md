@@ -1,4 +1,4 @@
-# Stack handoff for the next session (updated 2026-12-26)
+# Stack handoff for the next session (updated 2026-12-30)
 
 Read this first. It indexes the per-branch handoffs instead of repeating them.
 It lives on `feature/ica-tax`. `feature/document-management` (written by Omar) is
@@ -6,21 +6,24 @@ the tip of the stack and is restacked with every other branch.
 
 ## 1. The stacks
 
-AMS (`ideal10/ams`), all based on AMS `main` `dc4912ce` (PHP 8.6, see below), each
-branch contains its parent (restacked 2026-12-26, evening):
+AMS (`ideal10/ams`), all based on AMS `main`, each branch contains its parent. The tips
+are the branches themselves (`git log -1 origin/<branch>`):
 
-| # | Branch | Tip | Handoff |
-|---|---|---|---|
-| 1 | feature/entity-portals | 7425de41 | [entity-portals-handoff.md](entity-portals-handoff.md) |
-| 2 | feature/treasury-transaction-interim-log | 82b844d9 | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
-| 3 | feature/tenant-settings | f8c71f0b | [tenant-settings-handoff.md](tenant-settings-handoff.md) |
-| 4 | feature/admin-command-runner | 9c695437 | (none; see env vars below) |
-| 5 | feature/pdf-document-restyle | 9574d92f | [pdf-document-restyle-handoff.md](pdf-document-restyle-handoff.md) |
-| 6 | feature/ideal10-site-merge | ab565c0c | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
-| 7 | feature/ideal10-oauth-sso | c87ae88a | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
-| 8 | feature/parties | c9d6bd6d | [parties-handoff.md](parties-handoff.md) |
-| 9 | feature/ica-tax | latest commit on the branch | [ica-tax-handoff.md](ica-tax-handoff.md) |
-| 10 | feature/document-management (Omar) | latest commit on the branch | its own handoff on that branch |
+| # | Branch | Handoff |
+|---|---|---|
+| 1 | feature/entity-portals | [entity-portals-handoff.md](entity-portals-handoff.md), [entity-portals-combined-handoff.md](entity-portals-combined-handoff.md) |
+| 2 | feature/treasury-transaction-interim-log | [treasury-transaction-interim-log.md](treasury-transaction-interim-log.md) |
+| 3 | feature/ideal10-site-merge | [ideal10-site-merge-handoff.md](ideal10-site-merge-handoff.md) |
+| 4 | feature/ideal10-oauth-sso | [ideal10-oauth-sso-handoff.md](ideal10-oauth-sso-handoff.md) |
+| 5 | feature/parties | [parties-handoff.md](parties-handoff.md) |
+| 6 | feature/ica-tax | [ica-tax-handoff.md](ica-tax-handoff.md) |
+| 7 | feature/document-management (Omar) | document-management-handoff.md and internal-audit-handoff.md, on that branch |
+
+**Four branches folded into entity-portals** (2026-12-29, the user's decision):
+tenant-settings, admin-command-runner, pdf-document-restyle and office-stylebook. The
+stylebook look of the screens that later branches add is in the commits that create
+those screens (2026-12-30), so no branch converts anything from Bootstrap. The numbers
+in older entries below are those of the ten-branch stack.
 
 **Branches 1 and 2 swapped** (2026-12-26, the user's decision). Financiero's `main`
 calls AMS under `/office`, which only `feature/entity-portals` serves, so that branch
@@ -36,31 +39,30 @@ changed inside:
   `TreasuryLedgerMigrationsTest` covers both orders.
 - Only the branch tips were tested, not each commit in between. In the ledger branch,
   `TreasuryLedgerMigrationsTest` names tables that a few later commits create.
-- The per-branch handoffs and `ideal10-ecosystem.md` still describe the old order.
+- The roadmap and the per-branch handoffs describe the new order since 2026-12-28.
 
 AMS `main` and `feature/entity-portals` pin Financiero `main` (`b8d88dd53`). The rest
 of the stack pins the Financiero
-companion `feature/ica-tax` (`152bffce5`) through one pin commit at the tip of
-`feature/treasury-transaction-interim-log`; the branches above it are rebased on
+companion `feature/ica-tax` (`152bffce5`) through the last commit of
+`feature/treasury-transaction-interim-log` (its four older pin commits are superseded
+and point at rewritten commits); the branches above it are rebased on
 top with `git rebase --update-refs` and carry no pin commits of their own.
 
 **Restack set** (user's decision, 2026-12-26: `feature/document-management` is part
-of it). Every restack covers all ten branches, from the tip down:
+of it). Every restack covers all seven branches, from the tip down:
 
 1. `git fetch origin`; if a remote branch has commits we don't have, stop and ask.
-2. The feature branches are checked out in worktrees, where `--update-refs` cannot
-   move them. Restack the local `restack/<branch>` copies instead: point each one
-   at its feature branch, then rebase `restack/document-management` with
-   `--update-refs` in a temporary worktree.
-3. Check and push as in section 8, bottom-up. Pushing
+2. Work on the main checkout, the only one since 2026-12-30: rebase
+   `feature/document-management` with `git rebase --update-refs`, which moves the others.
+3. Run `just test-all` on each changed branch and push as in section 8, bottom-up. Pushing
    `feature/document-management` deploys AMS staging, and Omar must reset to it.
 
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
 (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
 
 Financiero (`ideal10/financiero`), companion stack directly on `main` `b8d88dd53`
-(`origin/main` has since moved to `3d7f97009`, one commit by richardlo1305; the
-companions and the AMS pins are not rebased on it yet):
+(`origin/main` has since moved to `667aa0211`, 20 commits; the companions and the
+AMS pins are not rebased on it yet):
 
 | Branch | Tip |
 |---|---|
@@ -73,6 +75,27 @@ companions and the AMS pins are not rebased on it yet):
 There is no staging squash commit any more (dropped 2026-12-25 at the user's
 request: both stacks are to be tested locally instead). Code that companions
 need and that belongs on `main` itself goes on `main` as standalone commits.
+
+### 2026-12-28: commits moved to the branch they belong to, one source for the order
+
+- **To entity-portals**, general fixes to code that is already on `main`: the `is_active`
+  cast, the job failed on a fatal memory error and its test fixture, the audit of a central
+  model first read inside a tenant (its test now reads `AdminUser`, which that branch has),
+  and the Counter sign-in and sign-up limits (with Omar's correction of their test).
+- **To the ledger branch**, Office treasury work that was in site-merge: the property
+  picker, the flashed non-field errors, the link to the interest rates page, and the
+  flashed posting retry and resolve errors. Its Tailwind look stays in site-merge.
+- **document-management** now contains the Counter ICA rewrite plan, which it lacked.
+- The code at the tip is the same as before, except one unused import that is gone and the
+  model that audit test reads.
+- **One source for each fact:** the order is in `ideal10-ecosystem.md`, "Landing order"
+  (edited only on the ledger branch), and tips, pins, backups and test results are here.
+  The other plans and handoffs point to both. Three branches had edited their own copy of
+  the roadmap; every branch from the ledger up now carries the same one.
+- The tips this replaces: entity-portals `7425de41`, interim-log `82b844d9`, tenant-settings
+  `f8c71f0b`, admin-command-runner `9c695437`, pdf-document-restyle `9574d92f`, site-merge
+  `ab565c0c`, oauth-sso `c87ae88a`, parties `c9d6bd6d`, ica-tax `922ab8a2`,
+  document-management `a0312f2f`.
 
 ### 2026-12-26 (evening): PHP 8.6, help and publications
 
@@ -92,7 +115,7 @@ need and that belongs on `main` itself goes on `main` as standalone commits.
   rebased on it, and the AMS pin follows.
 - **Order when releasing it:** AMS before Financiero, unlike the rest. The other
   way around, the help does not load until AMS has the routes.
-- The tips in both tables are the rewritten ones. When pushing: Financiero first (the
+- When pushing a rewrite of both repositories: Financiero first (the
   AMS pin needs its commits), then AMS `main`, then the AMS branches bottom-up.
   Everyone must reset their local copies of these branches in both repositories.
   The tips they replace: entity-portals `449f1d82`, interim-log `f1f486c7`,
@@ -163,29 +186,22 @@ the per-branch handoffs.
 
 ## 2. Local setup
 
-- Worktrees: AMS `/home/jhdg/ideal10/ams/.claude/worktrees/<branch-name>`
-  (`ica-tax` is detached at the branch tip; the main checkout is on
-  `feature/ica-tax`; `restack` holds the `restack/*` copies). Financiero `/home/jhdg/ideal10/financiero-worktrees/{main,
-  interim-log,oauth-sso,parties,ica-tax}`. The leftovers of the 2026-12-26 work
-  (`companions`, `dedupe-*`, `squash`, `stack`, AMS `restack`) were removed that
-  day (`restack` was created again for the swap); their local branches (`restack/*` in AMS; `dedupe/*`, `squashed/*`,
-  `rebuild/*`, `rebase/*`, `main-*` in Financiero) still exist.
-- Leftover noise kept on purpose: untracked `.main-tests-check/` in the AMS
-  interim-log worktree. `property-data-health` is unrelated.
-- **Docker**: before 2026-12-26 the running kernel had no modules installed, so
-  veth failed with "operation not supported" and no container could start. The
-  machine now runs `7.3.9-1-cachyos-eac` with its modules and Docker 29.10.2
-  answers. The AMS app, test database, Valkey and DNS containers start and run the
-  test suite (without `ams-dns-1`, `npm ci` cannot resolve the registry). The full
-  stack has not been tried yet. Next: start it with the dev wizard
-  (`docker/dev/bin/dev`, `just setup|tenant|bridge|sso|financiero`, see
-  `docs/local-development.md`), open `ams.localtest.me`,
-  `<tenant>.ams.localtest.me` and `<tenant>.financiero.localtest.me`, run
-  `docker/dev/bin/dev bridge check <tenant>`, then test both stacks.
+One checkout, one environment (2026-12-30): `/home/jhdg/ideal10/ams`, with Financiero as its
+submodule, is where the whole stack is developed, tested and reviewed. There are no
+worktrees for the stack.
+
+- `just dev` starts AMS and Financiero. The dev server can stay up while tests run.
+- `just test`, `just test-all` and `just test-build` hold a lock, so runs queue
+  (`docs/testing-and-verification.md`, "Running Tests in One Checkout").
+- After switching branches run `composer install` and `npm ci` when the lock files differ,
+  then the migrations.
+- The dev Financiero databases of test1 to test3 have no schema yet, so its own pages answer 500.
 
 ## 3. Backups and remote cleanup
 
-On 2026-12-26, at the user's request, every `backup/*` branch was deleted in both
+On AMS's remote there are ten `backup/<branch>-2026-12-26` branches, and on Financiero's
+three (oauth-sso, parties, ica-tax): the tips before Omar's rebase of that evening. Earlier
+that day, at the user's request, every older `backup/*` branch was deleted in both
 repositories, on the remotes and locally. Mentions of `backup/*` branches in the
 other handoffs are history: those branches no longer exist.
 
@@ -248,6 +264,13 @@ saves third parties there, or they get "No tiene permiso para esta acción."
 
 ## 6. Tests
 
+**2026-12-28, after moving the commits between branches:** the full suite passes and the
+frontend builds on entity-portals (1,339 tests), the ledger branch (1,487), tenant-settings
+(1,553), pdf-document-restyle (1,620), site-merge (2,202) and document-management (2,599).
+admin-command-runner, oauth-sso, parties and ica-tax were not run on their own; the tip contains
+them. These runs used PHP 8.5, because the local development image is not rebuilt for 8.6
+yet, and GitHub had not run the stack on 8.6 either (its runs did not start, for billing).
+
 Financiero: full ParaTest suite passes on the
 companion `feature/ica-tax` (6628 tests, on `main` `b8d88dd53`), but **every database test is skipped** locally while
 no MariaDB was running (about 3400). GitHub's "Tests" workflow runs them, with a
@@ -260,9 +283,6 @@ push.
 `php -d memory_limit=-1 vendor/bin/paratest -p 12 --no-progress --passthru-php="'-d' 'memory_limit=-1'"`
 (without the passthru the workers run out of memory). Nothing of the dedupe
 work has been tried in a browser.
-
-The new `feature/entity-portals` passes its full suite locally (1333 tests) and its
-frontend builds.
 
 AMS on GitHub after the swap (2026-12-26): branches 1 to 5, ica-tax and the staging
 deploy of document-management passed. Branches 6 to 8 got past the frontend build for
@@ -285,18 +305,9 @@ later changes were not logged. Fixed on site-merge.
 is always cancelled, because Deploy calls the same workflow in the same
 concurrency group.
 
-AMS: start with the full suite on `feature/document-management`, which contains
-every lower branch (or on `feature/ica-tax`, the highest one with a worktree):
-
-```
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan migrate:fresh --seed'
-docker exec -u sail -e DB_HOST=mariadb-testing -e DB_DATABASE=testing_<wt_underscored> ams-laravel.test-1 bash -lc 'cd /app/.claude/worktrees/<wt> && php artisan test --parallel --processes=$(nproc) --compact'
-```
-
-For `ica-tax`, `<wt>` = `ica-tax`, `<wt_underscored>` = `ica_tax`; for other
-worktrees use their directory name with `-` replaced by `_`. Walk down the stack
-only if the tip fails. Also deferred: `npm run build` and `vue-tsc` per worktree,
-the visual suite, and the per-branch lists in the other handoffs. Financiero CI's
+AMS: `just test-all --processes=20` on `feature/document-management`, which contains
+every lower branch. Walk down the stack only if the tip fails. The visual suite and the
+per-branch lists in the other handoffs are still deferred. Financiero CI's
 `tests/Unit/EnvTest` forbids mentioning `App\Env` or defining `env()`; inside
 the companion oauth-sso it fails on a few intermediate commits (the tip passes)
 until the `App\Env` fix is squashed into the `IDENTITY_MODE` commit.
@@ -331,8 +342,8 @@ AMS and both:
   of the `ContabilizacionIca` posting rules; Financiero cash desk does not read AMS
   ICA slips; Financiero ICA screens not retired; no paz y salvo certificates;
   Counter has no official-form view or e-mail verification; Office ICA preview
-  sends an empty CSRF token; Counter sign-in limit commit belongs lower in the
-  stack.
+  sends an empty CSRF token. The Counter declaration page is to be rewritten
+  ([ica-counter-declaration-rewrite.md](ica-counter-declaration-rewrite.md), planned).
 - AMS `feature/document-management` replaces Financiero's deleted document
   management and is not in production yet.
 

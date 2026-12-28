@@ -1,6 +1,6 @@
 # ICA tax: full migration into AMS, with public filing
 
-Status: approved 2026-12-17; implementation starting.
+Status: approved 2026-12-17 and implemented; what was built and what is left is in [ica-tax-handoff.md](ica-tax-handoff.md). The plan is kept as approved: its branch numbers are those of that date, and the current order is in `docs/plans/ideal10-ecosystem.md`.
 
 ## Context
 
