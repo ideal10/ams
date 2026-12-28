@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { router } from '@inertiajs/vue3';
+import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
@@ -16,15 +17,31 @@ const { property, persuasiveInvoice } = defineProps<{
     property: Property;
     persuasiveInvoice: PersuasiveInvoice;
 }>();
+
+const invoiceDetails = [
+    { label: 'Consecutivo', value: persuasiveInvoice.consecutive },
+    { label: 'Vigencias', value: persuasiveInvoice.years.join(', ') },
+    { label: 'Total', value: formatCurrency(persuasiveInvoice.amount), accent: true },
+    { label: 'Fecha de vencimiento', value: formatDate(persuasiveInvoice.due_date) },
+    { label: 'Generada', value: formatDate(persuasiveInvoice.created_at) },
+    { label: 'Estado', key: 'status' },
+];
+
+const priorYearsDetails = [
+    ...(persuasiveInvoice.prior_years_from && persuasiveInvoice.prior_years_to
+        ? [{ label: 'Vigencias', value: `${persuasiveInvoice.prior_years_from} – ${persuasiveInvoice.prior_years_to}` }]
+        : []),
+    { label: 'Total', value: formatCurrency(persuasiveInvoice.prior_years_amount), accent: true },
+];
 </script>
 
 <template>
     <Layout title="Factura Persuasiva">
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.persuasive_invoices.create" :create-href="propertyPersuasiveInvoicesRoutes.create(property.id!).url" :back-href="propertyPersuasiveInvoicesRoutes.index(property.id!).url" :search-href="persuasiveInvoicesRoutes.index().url">
-                <ActionBarLink external :href="download({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
-                <ActionBarLink external :href="word({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar Word" icon="bi-file-earmark-word"></ActionBarLink>
-                <ConfirmAction bar :icon="'bi-slash-circle'"
+                <ActionBarLink external :href="download({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
+                <ActionBarLink external :href="word({ property, persuasive_invoice: persuasiveInvoice }).url" label="Descargar Word" icon="attach"></ActionBarLink>
+                <ConfirmAction bar icon="ban"
                     permission="treasury.persuasive_invoices.delete"
                     :label="persuasiveInvoice.deleted_at ? 'Restaurar' : 'Anular'"
                     :variant="persuasiveInvoice.deleted_at ? 'primary' : 'danger'"
@@ -34,49 +51,21 @@ const { property, persuasiveInvoice } = defineProps<{
             </ActionButtons>
         </template>
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-header">Datos de la Factura Persuasiva</div>
-                    <div class="card-body">
-                        <dl class="row mb-0">
-                            <dt class="col-sm-5">Consecutivo</dt>
-                            <dd class="col-sm-7">{{ persuasiveInvoice.consecutive }}</dd>
-                            <dt class="col-sm-5">Vigencias</dt>
-                            <dd class="col-sm-7">{{ persuasiveInvoice.years.join(', ') }}</dd>
-                            <dt class="col-sm-5">Total</dt>
-                            <dd class="col-sm-7 fw-bold">{{ formatCurrency(persuasiveInvoice.amount) }}</dd>
-                            <dt class="col-sm-5">Fecha de vencimiento</dt>
-                            <dd class="col-sm-7">{{ formatDate(persuasiveInvoice.due_date) }}</dd>
-                            <dt class="col-sm-5">Generada</dt>
-                            <dd class="col-sm-7">{{ formatDate(persuasiveInvoice.created_at) }}</dd>
-                            <dt class="col-sm-5">Estado</dt>
-                            <dd class="col-sm-7">
-                                <StatusBadge
-                                    :label="persuasiveInvoice.deleted_at ? 'Anulada' : 'Activa'"
-                                    :variant="persuasiveInvoice.deleted_at ? 'secondary' : 'primary'"
-                                ></StatusBadge>
-                            </dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
+        <div class="grid grid-cols-1 gap-gap md:grid-cols-2">
+            <UiPanel title="Datos de la Factura Persuasiva">
+                <UiDetails :items="invoiceDetails">
+                    <template #status>
+                        <StatusBadge
+                            :label="persuasiveInvoice.deleted_at ? 'Anulada' : 'Activa'"
+                            :variant="persuasiveInvoice.deleted_at ? 'secondary' : 'primary'"
+                        ></StatusBadge>
+                    </template>
+                </UiDetails>
+            </UiPanel>
 
-            <div v-if="persuasiveInvoice.prior_years_amount" class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-header">Años Anteriores</div>
-                    <div class="card-body">
-                        <dl class="row mb-0">
-                            <template v-if="persuasiveInvoice.prior_years_from && persuasiveInvoice.prior_years_to">
-                                <dt class="col-sm-5">Vigencias</dt>
-                                <dd class="col-sm-7">{{ persuasiveInvoice.prior_years_from }} – {{ persuasiveInvoice.prior_years_to }}</dd>
-                            </template>
-                            <dt class="col-sm-5">Total</dt>
-                            <dd class="col-sm-7 fw-bold">{{ formatCurrency(persuasiveInvoice.prior_years_amount) }}</dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
+            <UiPanel v-if="persuasiveInvoice.prior_years_amount" title="Años Anteriores">
+                <UiDetails :items="priorYearsDetails"></UiDetails>
+            </UiPanel>
         </div>
     </Layout>
 </template>
