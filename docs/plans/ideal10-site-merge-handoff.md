@@ -1,6 +1,10 @@
 # Handoff: ideal-10.com merge (as of 2026-12-26: help and publications ported from ideal-10.com)
 
-Read `docs/plans/ideal10-ecosystem.md` (roadmap; its stack order predates the 2026-12-21 order below) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The 2026-12-21 section is the current state; the older sections are history.
+Read `docs/plans/ideal10-ecosystem.md` (roadmap) and then `docs/plans/ideal10-site-merge.md` (status table at the top). This note is what a new session needs to continue. The 2026-12-26, 2026-12-22 and 2026-12-21 sections are the current state; the older sections are history.
+
+The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order"; the current tips, pins and backups are in `docs/plans/stack-handoff.md` (on `feature/ica-tax`). Tips, base commits, push states and `backup/*` names below are history: those hashes were rewritten by later restacks and the backups named here were deleted on 2026-12-26.
+
+On 2026-12-28 these commits left this branch because they belong lower. To `feature/treasury-transaction-interim-log`: "pick the property for new documents from a modal", "flash non-field errors for the layout toast", "link the missing interest rate error to the interest rates page" and "flash the Financiero posting retry and resolve errors". To `feature/entity-portals`: the job failed on a fatal memory error and its test fixture, and the audit of a central model first read inside a tenant. The sections below still describe them.
 
 ## 2026-12-26: Financiero's help and general publications
 
@@ -16,7 +20,7 @@ Ported from ideal-10.com `58968e1` (14 commits after `e5b6208`, the previous sou
 
 ## 2026-12-22: operator tools (tenants, features, script editor)
 
-Asked after enabling features through the command runner was too clumsy. Local commits on this branch only (not pushed); the branch below (`feature/admin-command-runner`) already has the `script` kind and the editor props (`help`, `tenants`, `entities`, `features`).
+Asked after enabling features through the command runner was too clumsy. The branch below (`feature/admin-command-runner`) already has the `script` kind and the editor props (`help`, `tenants`, `entities`, `features`).
 - `TenantFeatureSwitcher` (`app/Services`) is the one way to switch a feature: copy-settings before `tenant-settings`, refusal of `FEATURES_FORCE_OFF` features (the command passes `evenIfForcedOff`, keeping its old behaviour), an activity on the tenant per real change. `tenants:feature` uses it.
 - `TenantFeature::requires()` / `recommends()` (both empty for the features of this branch) and `options()` / `activeByTenant()` for the screens. `feature/ica-tax` fills `requires()`. The bridge has no features of its own since 2026-12-31: AMS asks each Financiero what it can do (`docs/financiero-bridge.md`).
 - Entidades → Tenants (`/admin/tenants`, `tenants/Index.vue`, permission `entities.*`: the item shares the directory's matrix row, so `AdminPermissions::sections()` skips repeated keys). The directory's pattern no longer claims `admin.tenants.*`. `POST /admin/tenants` now answers 405 instead of redirecting.
@@ -27,9 +31,9 @@ Asked after enabling features through the command runner was too clumsy. Local c
 ## 2026-12-21: restack onto pdf-document-restyle and land dark
 
 ### Where things are
-- Stack (bottom to top): `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> `feature/admin-command-runner` -> `feature/pdf-document-restyle` -> **`feature/ideal10-site-merge`** -> `feature/ideal10-oauth-sso` -> `feature/parties` -> `feature/ica-tax`.
+- This branch sits on `feature/pdf-document-restyle` and below `feature/ideal10-oauth-sso`.
 - Worktree `.claude/worktrees/ideal10-site-merge` (own `vendor`, `node_modules`, `.env`; never symlink vendor). Pushed with `--force-with-lease`; no PR.
-- Backup: `backup/ideal10-site-merge-pre-restack-2026-12-21` (pushed) = the pre-restack tip `f374dd86`, based on the old tenant-settings tip `b5d39f8e`. Do not delete it without asking.
+- Backup: `backup/ideal10-site-merge-pre-restack-2026-12-21` (pushed) = the pre-restack tip `f374dd86`, based on the old tenant-settings tip `b5d39f8e` (deleted since).
 
 ### What the restack did
 - `git rebase --onto c9e5d00c b5d39f8e` (the old base is the old `feature/tenant-settings` tip). 90 commits replayed; "fix(admin): return to central when a tenant's settings cannot be read" dropped out because the dark tenant-settings keeps payment settings central again (the controller no longer runs inside tenants).
@@ -73,7 +77,7 @@ With `APP_ADMIN_DOMAINS`, `APP_SITE_DOMAINS` unset and `counter-restyle` off for
 3. Office to Tailwind (Phase 6 continues), then Phase 7 (SSR process, CI, cutover: set `APP_ADMIN_DOMAINS` and `APP_SITE_DOMAINS`, import, DNS).
 4. After the cutover: delete the welcome page bundle; after every tenant has `counter-restyle` on: delete the Bootstrap Counter set and the flag.
 
-## State of the stack (2026-12-12)
+## State of the stack (2026-12-12, history)
 | Branch | State | Remote |
 |---|---|---|
 | `feature/entity-portals` | Implemented (pushed 2026-12-11), rebased onto `main` (`27cd374`) on 2026-12-10: Office/Counter rename, `app/Admin` flattened into `app/`, central `entities`/`entity_levels`, morph aliases, Pennant office modules, `migrate:dfu` retired. Owns `docs/plans/ideal10-ecosystem.md` | rewritten locally, not pushed |
@@ -170,7 +174,7 @@ Visual: `tests/Visual/admin.spec.ts` compares the Admin with the `ideal10-*` bas
 0. Refresh the stale Office baselines listed in "Stale Office baselines" once the user approves.
 1. Phase 6 (Office + Counter from Bootstrap to Tailwind), guarded by the visual suite. Delete the dead `pages_`/`components_` folders with approval.
 2. Optional: visual baselines for the wizard steps and the payment-setting edit page; a nav link to `/entidades` if the user wants one (it changes every Site baseline).
-3. Roadmap edits belong on `feature/entity-portals` only (`docs/plans/ideal10-ecosystem.md`): its landing-order row for site-merge still says "5-7 planned" and does not mention the R2 restack.
+3. Roadmap edits belong on `feature/treasury-transaction-interim-log` only (`docs/plans/ideal10-ecosystem.md`).
 
 Design mockup of the re-homed Admin: https://claude.ai/artifact/JL7PP6TsQg14hNrtzBfp1H (private to the user's current account; it predates the 2026-12-10 decisions on links and colour pickers).
 
