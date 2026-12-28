@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { UiInput, UiTabs } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import PropertyComponent from '@/office/pages/treasury/properties/pieces/PropertyComponent.vue';
@@ -33,31 +34,30 @@ const tab = ref<string>('assessment');
             <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-href="propertyAccountStatementsRoutes.create(property.id!).url" :back-href="propertyAccountStatementsRoutes.index(property.id!).url" enable-submit @submit="router.post(store(property))"></ActionButtons>
         </template>
 
-        <ul class="nav nav-tabs-priv">
-            <li class="nav-item">
-                <button class="nav-link" :class="{ active: tab === 'assessment' }" @click="tab = 'assessment'">
-                    Liquidación
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link" :class="{ active: tab === 'property' }" @click="tab = 'property'">
-                    Información Predio
-                </button>
-            </li>
-        </ul>
+        <UiTabs
+            v-model="tab"
+            :tabs="[{ key: 'assessment', label: 'Liquidación' }, { key: 'property', label: 'Información Predio' }]"
+        >
+            <template #panel-assessment>
+                <div class="flex flex-col gap-gap pt-2">
+                    <UiInput
+                        id="assessment_date"
+                        class="max-w-xs"
+                        label="Fecha"
+                        disabled
+                        readonly
+                        :model-value="formatDate(assessment_date)"
+                    ></UiInput>
 
-        <template v-if="tab === 'assessment'">
-            <div class="card-pub my-3">
-                <label class="field-label" for="assessment_date">Fecha</label>
-                <input class="form-control" type="text" id="assessment_date" disabled readonly
-                    :value="formatDate(assessment_date)">
-            </div>
+                    <AssessmentLiquidationTable :assessments :lookups></AssessmentLiquidationTable>
+                </div>
+            </template>
 
-            <AssessmentLiquidationTable :assessments :lookups></AssessmentLiquidationTable>
-        </template>
-
-        <template v-if="tab === 'property'">
-            <PropertyComponent :property :records :owners></PropertyComponent>
-        </template>
+            <template #panel-property>
+                <div class="pt-2">
+                    <PropertyComponent :property :records :owners></PropertyComponent>
+                </div>
+            </template>
+        </UiTabs>
     </Layout>
 </template>

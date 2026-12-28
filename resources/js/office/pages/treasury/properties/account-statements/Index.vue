@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
@@ -40,7 +41,7 @@ const { can } = usePermissions();
             </template>
             <template #rows="{ items }">
                 <tr v-for="account_statement in items" :key="account_statement.id"
-                    :class="{ 'table-secondary': account_statement.deleted_at }">
+                    :class="{ 'opacity-60': account_statement.deleted_at }">
                     <td>{{ account_statement.consecutive }}</td>
                     <td>{{ formatDate(account_statement.created_at) }}</td>
                     <td>{{ formatCurrency(account_statement.total) }}</td>
@@ -50,13 +51,11 @@ const { can } = usePermissions();
                             :variant="account_statement.deleted_at ? 'secondary' : 'primary'"
                         ></StatusBadge>
                     </td>
-                    <td class="text-end">
-                        <Link :href="show({ property, account_statement }).url" class="btn btn-sm btn-outline-secondary me-1">
-                            Ver
-                        </Link>
-                        <a :href="download({ property, account_statement }).url" class="btn btn-sm btn-outline-primary">
-                            PDF
-                        </a>
+                    <td class="ui-table__td">
+                        <div class="flex justify-end gap-1">
+                            <UiButton size="sm" label="Ver" :href="show({ property, account_statement }).url"></UiButton>
+                            <UiButton size="sm" variant="primary" as="a" label="PDF" :href="download({ property, account_statement }).url"></UiButton>
+                        </div>
                     </td>
                 </tr>
             </template>

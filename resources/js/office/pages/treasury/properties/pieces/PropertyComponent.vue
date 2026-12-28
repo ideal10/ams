@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
+import { UiButton, UiEmpty, UiFormGrid, UiTabs } from '@ideal10/stylebook';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
@@ -31,6 +32,13 @@ const { property } = defineProps<{
 }>();
 
 const tab = ref<'general' | 'records' | 'owners' | 'invoices'>('general');
+
+const tabs = [
+    { key: 'general', label: 'General' },
+    { key: 'records', label: 'Histórico Predial' },
+    { key: 'owners', label: 'Histórico de Propietarios' },
+    { key: 'invoices', label: 'Facturas' },
+];
 
 /** Regular and authorized invoices are listed together; each opens its own page. */
 function invoiceUrl(invoice: PropertyTaxInvoice): string {
@@ -65,93 +73,70 @@ function reloadOwners() {
 </script>
 
 <template>
-    <ul class="nav nav-tabs-priv mb-4">
-        <li class="nav-item">
-            <button class="nav-link" :class="{ active: tab === 'general' }" @click="tab = 'general'">
-                General
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" :class="{ active: tab === 'records' }" @click="tab = 'records'">
-                Histórico Predial
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" :class="{ active: tab === 'owners' }" @click="tab = 'owners'">
-                Histórico de Propietarios
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link" :class="{ active: tab === 'invoices' }" @click="tab = 'invoices'">
-                Facturas
-            </button>
-        </li>
-    </ul>
+    <UiTabs v-model="tab" :tabs="tabs">
+        <template #panel-general>
+            <div class="grid grid-cols-1 gap-gap pt-2 lg:grid-cols-12">
+                <div class="lg:col-span-7">
+                    <InfoCard v-if="property.latest_record" title="Información vigente" icon="house-door">
+                        <UiFormGrid :columns="4">
+                        <div class="ui-span-2">
+                            <div class="text-caption text-muted">Cédula Catastral</div>
+                            <div class="font-medium">{{ property.cadastral_code }}</div>
+                        </div>
+                        <div class="ui-span-2">
+                            <div class="text-caption text-muted">Avalúo</div>
+                            <div class="font-medium">{{ formatCurrency(property.latest_record.appraisal_value) }}</div>
+                        </div>
+                        <div class="ui-span-full">
+                            <div class="text-caption text-muted">Dirección</div>
+                            <div class="font-medium">{{ property.latest_record.address }}</div>
+                        </div>
+                        <div class="ui-span-2">
+                            <div class="text-caption text-muted">Tipo de predio</div>
+                            <div class="font-medium">{{ property.latest_record.property_type?.name ?? '—' }}</div>
+                        </div>
+                        <div class="ui-span-2">
+                            <div class="text-caption text-muted">Destino económico</div>
+                            <div class="font-medium">{{ formatRecordEconomicDestination(property.latest_record) }}</div>
+                        </div>
+                        <div>
+                            <div class="text-caption text-muted">Área del terreno</div>
+                            <div class="font-medium">{{ formatRecordArea(property.latest_record) }}</div>
+                        </div>
+                        <div>
+                            <div class="text-caption text-muted">Área construida</div>
+                            <div class="font-medium">{{ property.latest_record.built_area ? `${formatFloat(property.latest_record.built_area)} m²` : 'N/A' }}</div>
+                        </div>
+                        </UiFormGrid>
+                    </InfoCard>
+                    <UiEmpty v-else title="No hay información disponible."></UiEmpty>
+                </div>
 
-    <template v-if="tab === 'general'">
-        <div class="row">
-            <div class="col-lg-7">
-                <InfoCard v-if="property.latest_record" title="Información vigente" icon="house-door">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="field-label mb-1">Cédula Catastral</label>
-                            <div class="fw-medium">{{ property.cadastral_code }}</div>
+                <div class="lg:col-span-5">
+                    <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="person-vcard">
+                        <UiFormGrid :columns="4">
+                        <div class="ui-span-full">
+                            <div class="text-caption text-muted">Nombre completo</div>
+                            <div class="font-medium">{{ property.latest_main_owner.name }}</div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="field-label mb-1">Avalúo</label>
-                            <div class="fw-medium"><span class="text-accent-priv">{{ formatCurrency(property.latest_record.appraisal_value) }}</span></div>
+                        <div class="ui-span-3">
+                            <div class="text-caption text-muted">Documento</div>
+                            <div class="font-medium">{{ property.latest_main_owner.identification_type }}
+                                {{ property.latest_main_owner.identification_number }}</div>
                         </div>
-                        <div class="col-md-12">
-                            <label class="field-label mb-1">Dirección</label>
-                            <div class="fw-medium">{{ property.latest_record.address }}</div>
+                        <div>
+                            <div class="text-caption text-muted">Orden</div>
+                            <div class="font-medium">{{ property.latest_main_owner.order }}</div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="field-label mb-1">Tipo de predio</label>
-                            <div class="fw-medium">{{ property.latest_record.property_type?.name ?? '—' }}</div>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="field-label mb-1">Destino económico</label>
-                            <div class="fw-medium">{{ formatRecordEconomicDestination(property.latest_record) }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="field-label mb-1">Área del terreno</label>
-                            <div class="fw-medium">{{ formatRecordArea(property.latest_record) }}</div>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="field-label mb-1">Área construida</label>
-                            <div class="fw-medium">{{ property.latest_record.built_area ? `${formatFloat(property.latest_record.built_area)} m²` : 'N/A' }}</div>
-                        </div>
-                    </div>
-                </InfoCard>
-                <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
+                        </UiFormGrid>
+                    </InfoCard>
+                    <UiEmpty v-else title="No hay información disponible."></UiEmpty>
+                </div>
             </div>
+        </template>
 
-            <div class="col-lg-5">
-                <InfoCard v-if="property.latest_main_owner" title="Propietario principal vigente" icon="person-vcard">
-                    <div class="row g-3">
-                        <div class="col-md-12">
-                            <label class="field-label mb-1">Nombre completo</label>
-                            <div class="fw-medium">{{ property.latest_main_owner.name }}</div>
-                        </div>
-                        <div class="col-md-8">
-                            <label class="field-label mb-1">Documento</label>
-                            <div class="fw-medium">
-                                {{ property.latest_main_owner.identification_type }}
-                                {{ property.latest_main_owner.identification_number }}
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="field-label mb-1">Orden</label>
-                            <div class="fw-medium">{{ property.latest_main_owner.order }}</div>
-                        </div>
-                    </div>
-                </InfoCard>
-                <div v-else class="card-pub text-muted-priv">No hay información disponible.</div>
-            </div>
-        </div>
-    </template>
-
-    <template v-if="tab === 'records'">
+        <template #panel-records>
+            <div class="flex flex-col gap-gap pt-2">
         <ResourceFilters>
             <FilterField id="filter-record-year" v-model="recordYear" label="Vigencia" type="number" @change="reloadRecords"></FilterField>
         </ResourceFilters>
@@ -160,27 +145,29 @@ function reloadOwners() {
             <template #headers>
                 <th>Vigencia</th>
                 <th>Dirección</th>
-                <th class="text-end">Avalúo</th>
+                <th class="text-right">Avalúo</th>
                 <th>Tipo de predio</th>
                 <th>Destino económico</th>
-                <th class="text-end">Área del terreno</th>
-                <th class="text-end">Área construida</th>
+                <th class="text-right">Área del terreno</th>
+                <th class="text-right">Área construida</th>
             </template>
             <template #rows="{ items }">
                 <tr v-for="record in items" :key="record.id">
                     <td class="text-center">{{ record.fiscal_year }}</td>
                     <td>{{ record.address }}</td>
-                    <td class="text-end">{{ formatCurrency(record.appraisal_value) }}</td>
+                    <td class="text-right">{{ formatCurrency(record.appraisal_value) }}</td>
                     <td class="text-center">{{ record.property_type?.name }}</td>
                     <td class="text-center">{{ formatRecordEconomicDestination(record) }}</td>
-                    <td class="text-end">{{ formatRecordArea(record) }}</td>
-                    <td class="text-end">{{ record.built_area ? `${formatFloat(record.built_area)} m²` : 'N/A' }}</td>
+                    <td class="text-right">{{ formatRecordArea(record) }}</td>
+                    <td class="text-right">{{ record.built_area ? `${formatFloat(record.built_area)} m²` : 'N/A' }}</td>
                 </tr>
             </template>
         </ResourceTable>
-    </template>
+            </div>
+        </template>
 
-    <template v-if="tab === 'owners'">
+        <template #panel-owners>
+            <div class="flex flex-col gap-gap pt-2">
         <ResourceFilters>
             <FilterField id="filter-owner-year" v-model="ownerYear" label="Vigencia" type="number" @change="reloadOwners"></FilterField>
             <FilterField id="filter-owner-order" v-model="ownerOrder" label="Orden" type="number" @change="reloadOwners"></FilterField>
@@ -210,26 +197,28 @@ function reloadOwners() {
                 </tr>
             </template>
         </ResourceTable>
-    </template>
+            </div>
+        </template>
 
-    <template v-if="tab === 'invoices'">
+        <template #panel-invoices>
+            <div class="flex flex-col gap-gap pt-2">
         <ResourceTable :paginator="invoices" empty-title="No hay facturas generadas.">
             <template #headers>
                 <th>#</th>
                 <th>Vigencias</th>
-                <th class="text-end">Valor</th>
+                <th class="text-right">Valor</th>
                 <th>Vencimiento</th>
                 <th>Estado</th>
                 <th></th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
+                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'opacity-60': invoice.deleted_at }">
                     <td class="text-center">
                         {{ invoice.consecutive }}
-                        <StatusBadge v-if="invoice.kind === 'authorized_invoice'" label="Autorizada" variant="info" class="ms-1"></StatusBadge>
+                        <StatusBadge v-if="invoice.kind === 'authorized_invoice'" label="Autorizada" variant="info" class="ml-1"></StatusBadge>
                     </td>
                     <td class="text-center">{{ invoice.years?.join(', ') }}</td>
-                    <td class="text-end">{{ formatCurrency(invoice.amount) }}</td>
+                    <td class="text-right">{{ formatCurrency(invoice.amount) }}</td>
                     <td class="text-center">{{ formatDate(invoice.due_date) }}</td>
                     <td class="text-center">
                         <StatusBadge
@@ -237,13 +226,13 @@ function reloadOwners() {
                             :variant="invoice.deleted_at ? 'secondary' : (invoice.paid_at ? 'primary' : 'success')"
                         ></StatusBadge>
                     </td>
-                    <td class="text-end">
-                        <Link :href="invoiceUrl(invoice)" class="btn btn-sm btn-outline-secondary">
-                            Ver
-                        </Link>
+                    <td class="ui-table__td text-right">
+                        <UiButton size="sm" label="Ver" :href="invoiceUrl(invoice)"></UiButton>
                     </td>
                 </tr>
             </template>
         </ResourceTable>
-    </template>
+            </div>
+        </template>
+    </UiTabs>
 </template>

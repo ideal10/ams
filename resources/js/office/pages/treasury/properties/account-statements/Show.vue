@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiPanel } from '@ideal10/stylebook';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
@@ -22,31 +23,24 @@ const { property, account_statement, lookups } = defineProps<{
     <Layout title="Estado de Cuenta Predial">
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.account_statements.create" :create-href="propertyAccountStatementsRoutes.create(property.id!).url" :back-href="propertyAccountStatementsRoutes.index(property.id!).url" :search-href="accountStatementsRoutes.index().url">
-                <ActionBarLink external :href="download({ property, account_statement }).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external :href="download({ property, account_statement }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
             </ActionButtons>
         </template>
 
-        <div class="row g-3 mb-4">
-            <div class="col-md-6">
-                <div class="card h-100">
-                    <div class="card-header">Datos del Estado de Cuenta</div>
-                    <div class="card-body">
-                        <dl class="row mb-0">
-                            <dt class="col-sm-5">Consecutivo</dt>
-                            <dd class="col-sm-7">{{ account_statement.consecutive }}</dd>
-                            <dt class="col-sm-5">Vigencias</dt>
-                            <dd class="col-sm-7">{{ account_statement.years?.join(', ') }}</dd>
-                            <dt class="col-sm-5">Cargo administrativo</dt>
-                            <dd class="col-sm-7">{{ formatCurrency(account_statement.administrative_charge) }}</dd>
-                            <dt class="col-sm-5">Válido hasta</dt>
-                            <dd class="col-sm-7">{{ formatDate(account_statement.valid_before) }}</dd>
-                            <dt class="col-sm-5">Generado</dt>
-                            <dd class="col-sm-7">{{ formatDate(account_statement.created_at) }}</dd>
-                        </dl>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <UiPanel title="Datos del Estado de Cuenta" class="md:w-1/2">
+            <dl class="m-0 grid grid-cols-[1fr_1.4fr] gap-x-gap gap-y-1">
+                <dt class="text-muted">Consecutivo</dt>
+                <dd class="m-0">{{ account_statement.consecutive }}</dd>
+                <dt class="text-muted">Vigencias</dt>
+                <dd class="m-0">{{ account_statement.years?.join(', ') }}</dd>
+                <dt class="text-muted">Cargo administrativo</dt>
+                <dd class="m-0">{{ formatCurrency(account_statement.administrative_charge) }}</dd>
+                <dt class="text-muted">Válido hasta</dt>
+                <dd class="m-0">{{ formatDate(account_statement.valid_before) }}</dd>
+                <dt class="text-muted">Generado</dt>
+                <dd class="m-0">{{ formatDate(account_statement.created_at) }}</dd>
+            </dl>
+        </UiPanel>
 
         <AssessmentLiquidationTable
             v-if="account_statement.assessments?.length"

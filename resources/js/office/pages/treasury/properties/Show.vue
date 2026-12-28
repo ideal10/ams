@@ -23,7 +23,7 @@ const { property } = defineProps<{
     <Layout :title="`Ver Predio (ID: ${property.id})`">
         <template #actions>
             <ActionButtons :search-href="propertiesRoutes.index().url">
-                <ActionBarLink external :href="download(property).url" label="Descargar PDF" icon="bi-file-earmark-pdf"></ActionBarLink>
+                <ActionBarLink external :href="download(property).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
             </ActionButtons>
         </template>
 

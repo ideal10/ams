@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiPanel } from '@ideal10/stylebook';
 import { formatCurrency } from '@/office/formatting';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
@@ -9,33 +10,32 @@ defineProps<{
 </script>
 
 <template>
-    <div v-if="assessments.length > 0" class="card">
-        <div class="card-header">Liquidación de las vigencias</div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0">
-                <thead>
+    <UiPanel v-if="assessments.length > 0" title="Liquidación de las vigencias" flush>
+        <div class="ui-table-wrap">
+            <table class="ui-table ui-table--raw">
+                <thead class="ui-table__head">
                     <tr>
                         <th>Vigencia</th>
-                        <th class="text-end">Impuesto y sobretasas</th>
-                        <th class="text-end">Intereses</th>
-                        <th class="text-end">Total</th>
+                        <th class="text-right">Impuesto y sobretasas</th>
+                        <th class="text-right">Intereses</th>
+                        <th class="text-right">Total</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="assessment in assessments" :key="assessment.id">
-                        <td>{{ assessment.fiscal_year }}</td>
-                        <td class="text-end">{{ formatCurrency(assessment.total_value) }}</td>
-                        <td class="text-end">{{ formatCurrency(assessment.total_interest) }}</td>
-                        <td class="text-end">{{ formatCurrency(assessment.total) }}</td>
+                        <td class="ui-table__td">{{ assessment.fiscal_year }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_value) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_interest) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total) }}</td>
                     </tr>
                 </tbody>
-                <tfoot>
-                    <tr class="fw-bold">
-                        <td colspan="3" class="text-end">Total</td>
-                        <td class="text-end">{{ formatCurrency(amount) }}</td>
+                <tfoot class="ui-table__foot">
+                    <tr class="font-bold">
+                        <td colspan="3" class="ui-table__td text-right">Total</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(amount) }}</td>
                     </tr>
                 </tfoot>
             </table>
         </div>
-    </div>
+    </UiPanel>
 </template>

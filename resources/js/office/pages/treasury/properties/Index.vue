@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { UiAlert, UiEmpty, UiInput } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
@@ -8,7 +9,6 @@ import { useTableState } from '@/office/composables/useTableState';
 import { show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { Property } from '@/office/types/treasury/Property';
-import Alert from '@/shared/components/Alert.vue';
 
 const { to_route } = defineProps<{
     properties: LengthAwarePaginator<Property>;
@@ -34,39 +34,27 @@ function open(property: Property) {
             <ActionButtons :back-href="back_href ?? undefined"></ActionButtons>
         </template>
 
-        <Alert v-if="errors?.error" :message="errors.error" type="danger" dismissable></Alert>
+        <UiAlert v-if="errors?.error" tone="danger" :message="errors.error" dismissible></UiAlert>
 
-        <div class="card-pub mb-3">
-            <label class="field-label" for="filter-search">Buscar predio</label>
-            <div class="priv-search-wrap">
-                <i class="bi bi-search priv-search-icon"></i>
-                <input
-                    id="filter-search"
-                    v-model="state.search"
-                    type="search"
-                    class="form-control"
-                    placeholder="Matrícula, cédula catastral, propietario o dirección"
-                >
-            </div>
-            <div class="form-text small">
-                Busca por matrícula inmobiliaria, cédula catastral, nombre del propietario o dirección.
-            </div>
-        </div>
+        <UiInput
+            id="filter-search"
+            v-model="state.search"
+            type="search"
+            icon="search"
+            label="Buscar predio"
+            placeholder="Matrícula, cédula catastral, propietario o dirección"
+            hint="Busca por matrícula inmobiliaria, cédula catastral, nombre del propietario o dirección."
+        ></UiInput>
 
-        <div v-if="properties.data.length > 0" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-            <div v-for="property in properties.data" :key="property.id" class="col" @click="open(property)">
+        <div v-if="properties.data.length > 0" class="grid grid-cols-1 gap-gap md:grid-cols-2 lg:grid-cols-3">
+            <div v-for="property in properties.data" :key="property.id" class="cursor-pointer" @click="open(property)">
                 <PropertyResultCard :property></PropertyResultCard>
             </div>
         </div>
 
-        <div v-else class="text-center py-5 text-muted-priv">
-            <i class="bi bi-inbox fs-3 d-block mb-2"></i>
-            <p class="mb-0">No hay predios para la búsqueda actual.</p>
-        </div>
+        <UiEmpty v-else title="No hay predios para la búsqueda actual."></UiEmpty>
 
-        <div class="pagination-priv mt-3">
-            <LengthAwarePaginatorLinks :paginator="properties"></LengthAwarePaginatorLinks>
-        </div>
+        <LengthAwarePaginatorLinks :paginator="properties"></LengthAwarePaginatorLinks>
 
     </Layout>
 </template>
