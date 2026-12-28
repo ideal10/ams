@@ -1,6 +1,6 @@
 # Plan: parties, one table for the entity's people and organizations
 
-Branch #7 of the stack (`docs/plans/ideal10-ecosystem.md`), workflow C of `ica-tax.md` section 7. This file holds the plan (from `ica-tax.md` section 2 and its decisions), what was built on 2026-12-21, and what is left. Status and commands are in `parties-handoff.md`.
+This branch sits on `feature/ideal10-oauth-sso` and below `feature/ica-tax` (`docs/plans/ideal10-ecosystem.md`). It is workflow C of `ica-tax.md` section 7. This file holds the plan (from `ica-tax.md` section 2 and its decisions), what was built on 2026-12-21, and what is left. Status and commands are in `parties-handoff.md`.
 
 ## Why
 

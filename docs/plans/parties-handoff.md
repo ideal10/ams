@@ -1,10 +1,10 @@
-# Handoff: parties (as of 2026-12-21: created, core implemented dark, pushed, no PR, tests not run)
+# Handoff: parties (as of 2026-12-28: core implemented dark, no PR yet)
 
 Read `docs/plans/parties.md` first (decisions, design, what was built and what is left), then this note. The roadmap is `docs/plans/ideal10-ecosystem.md`.
 
 ## Where things are
 
-- Stack (bottom to top): `feature/treasury-transaction-interim-log` -> `feature/entity-portals` -> `feature/tenant-settings` -> `feature/admin-command-runner` -> `feature/pdf-document-restyle` -> `feature/ideal10-site-merge` -> `feature/ideal10-oauth-sso` -> **`feature/parties`** -> `feature/ica-tax`.
+- This branch sits on `feature/ideal10-oauth-sso` and below `feature/ica-tax`. The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order"; the current tips, pins and backups are in `docs/plans/stack-handoff.md` (on `feature/ica-tax`). Tips, base commits, push states and `backup/*` names below are history: those hashes were rewritten by later restacks and the backups named here were deleted on 2026-12-26.
 - AMS `feature/parties` was created on oauth-sso `53c9a925` and pushed with `-u` (new branch, no backup needed). Worktree `.claude/worktrees/parties` (own `vendor`, `node_modules`, `.env`, copied with `cp -a`).
 - Financiero companion `feature/parties`: created on the oauth-sso companion `6ecb4490c` (on `main` `df4ab5f05`), tip `86adfa6b1`, pushed with `-u`. Worktree `/home/jhdg/ideal10/financiero-worktrees/parties`. The AMS `financiero` submodule pointer was not moved (same rule as oauth-sso).
 
@@ -47,9 +47,9 @@ On Financiero, the three endpoints are new files; `TerceroRecorder::update()` ke
 - **Names:** "close" means equal after accents and punctuation, one name's words all in the other, or 75% `similar_text`. Thresholds are a first guess; the review list is the safety net.
 - **Scope cut:** the property tax readers (about 80 files), importer and mutation linking, the review screen and Office party screens were not done (see `parties.md`, "Not done yet"). They change property tax behaviour and need test runs, which were deferred in this session.
 
-## Tests (not run; the user deferred all test runs)
+## Tests
 
-Only `php -l`, Pint and commitlint were run.
+The full AMS suite of this branch passed on 2026-12-26 (2,240 tests).
 
 AMS, focused (after a server restart, first `php artisan migrate:fresh --seed --no-interaction --force --env=testing` with the same environment):
 
@@ -71,7 +71,6 @@ vendor/bin/phpunit tests/Unit/Modules/Tesoreria/Tercero
 
 ## Next
 
-1. Run the tests above and fix what fails.
-2. Move the property tax readers onto parties (search, contact data, account lookup), link parties in cadastral imports and property mutations, and prove invoices, PDFs and bridge responses are identical before and after the backfill.
-3. Build the Office review screen for `party_link_issue`.
-4. Rebuild `feature/ica-tax` on top; ICA uses `PartyWriter::save()` / `ensureInFinanciero()` for its taxpayers.
+1. Move the property tax readers onto parties (search, contact data, account lookup), link parties in cadastral imports and property mutations, and prove invoices, PDFs and bridge responses are identical before and after the backfill.
+2. Build the Office review screen for `party_link_issue`.
+3. Done: `feature/ica-tax` is built on top; ICA uses `PartyWriter::save()` / `ensureInFinanciero()` for its taxpayers.
