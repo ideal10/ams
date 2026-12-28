@@ -1,5 +1,5 @@
 export type AgreementInstallmentDraft = {
-    due_date: string | null;
+    due_date: string;
     amount: number | null;
 };
 

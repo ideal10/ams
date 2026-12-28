@@ -49,9 +49,9 @@ const selected = reactive<Record<string, { checked: boolean; amount: number | nu
 const form = useForm({
     installments: [] as Array<{ id: string; amount: number | null }>,
     payment_method: 'bank' as 'bank' | 'cash',
-    bank_account: defaultBankAccount as string | null,
-    paid_on: new Date().toLocaleDateString('en-CA') as string | null,
-    concept: null as string | null,
+    bank_account: defaultBankAccount ?? '',
+    paid_on: new Date().toLocaleDateString('en-CA'),
+    concept: '',
 });
 
 const total = computed(() => {

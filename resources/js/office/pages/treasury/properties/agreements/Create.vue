@@ -9,7 +9,7 @@ import { UiAlert, UiButton, UiCheckbox, UiDateInput, UiInput, UiMoneyInput, UiTa
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementController';
 import { formatDate } from '@/office/formatting';
-import { installmentsMatchTotal, splitInstallments } from '@/office/formatting/agreementInstallments';
+import { installmentsMatchTotal, splitInstallments, type AgreementInstallmentDraft } from '@/office/formatting/agreementInstallments';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
@@ -35,7 +35,7 @@ const selectedStatement = ref<PropertyTaxAccountStatement | null>(null);
 const form = useForm({
     account_statement_id: null as string | null,
     assessment_ids: [] as Array<string>,
-    installments: [] as Array<{ due_date: string | null; amount: number | null }>,
+    installments: [] as Array<AgreementInstallmentDraft>,
 });
 
 const installmentCount = ref(1);
@@ -55,12 +55,12 @@ function selectStatement(statement: PropertyTaxAccountStatement) {
     form.account_statement_id = statement.id ?? null;
     form.assessment_ids = (statement.assessments ?? []).map((a) => String(a.id));
     installmentCount.value = 1;
-    form.installments = [{ due_date: null, amount: null }];
+    form.installments = [{ due_date: '', amount: null }];
     generateInstallments();
 }
 
 function addInstallment() {
-    form.installments.push({ due_date: null, amount: null });
+    form.installments.push({ due_date: '', amount: null });
 }
 
 function removeInstallment(index: number) {

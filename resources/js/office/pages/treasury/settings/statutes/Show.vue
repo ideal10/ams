@@ -100,11 +100,11 @@ const debugLoading = ref(false);
 const debugResult = ref<DebugResult | null>(null);
 const debugForm = reactive({
     year: new Date().getFullYear(),
-    stratum: null as number | null,
-    property_type_id: null as number | null,
-    economic_destination_id: null as number | null,
+    stratum: '' as number | '',
+    property_type_id: '' as number | '',
+    economic_destination_id: '' as number | '',
     economic_destination_code: '' as string,
-    appraisal: null as number | null,
+    appraisal: '' as number | '',
 });
 
 async function runDebug() {
