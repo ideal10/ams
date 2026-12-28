@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { UiCheckbox } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -30,11 +31,6 @@ const form = useForm({
     filter_ids: [] as number[],
 });
 
-function toggleFilter(id: number) {
-    const idx = form.filter_ids.indexOf(id);
-    idx === -1 ? form.filter_ids.push(id) : form.filter_ids.splice(idx, 1);
-}
-
 function filterDetail(rf: PropertyTaxConceptRateFilter): string {
     return buildFilterDetail(rf, {
         propertyTypes: props.propertyTypes,
@@ -56,37 +52,26 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
         </FormSection>
 
         <FormSection v-if="conceptRateFilters.length > 0" title="Filtros">
-            <p class="text-muted small">
-                Elige a qué predios aplica esta tarifa. Es la forma principal de tener
-                varias tarifas para el mismo concepto — por ejemplo, una tarifa para
-                predios residenciales y otra para comerciales, ambas vigentes al
-                mismo tiempo.
+            <p class="ui-span-full text-note text-muted">
+                Elige a qué predios aplica esta tarifa. Es la forma principal de tener varias tarifas para el mismo concepto — por ejemplo, una tarifa para predios residenciales y otra para comerciales, ambas vigentes al mismo tiempo.
             </p>
-            <FormField id="filter-ids" label="Filtros aplicables">
-                <div class="d-flex flex-column gap-1">
-                    <div v-for="rf in conceptRateFilters" :key="rf.id" class="form-check">
-                        <input
-                            :id="`filter-${rf.id}`"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="rf.id"
-                            :checked="form.filter_ids.includes(rf.id!)"
-                            @change="toggleFilter(rf.id!)"
-                        >
-                        <label :for="`filter-${rf.id}`" class="form-check-label">
-                            <span class="fw-medium">{{ filterTypeLabels[rf.type] ?? rf.type }}</span>
-                            <span class="text-muted small ms-1">{{ filterDetail(rf) }}</span>
-                        </label>
-                    </div>
+            <FormField id="filter-ids" label="Filtros aplicables" :span="3">
+                <div class="flex flex-col gap-1">
+                    <UiCheckbox
+                        v-for="rf in conceptRateFilters"
+                        :key="rf.id"
+                        v-model="form.filter_ids"
+                        :value="rf.id"
+                        :label="filterTypeLabels[rf.type] ?? rf.type"
+                        :description="filterDetail(rf)"
+                    ></UiCheckbox>
                 </div>
             </FormField>
         </FormSection>
 
         <FormSection title="Vigencia (opcional)">
-            <p class="text-muted small">
-                Deja estos campos vacíos para que la tarifa aplique en cualquier
-                momento. Solo úsalos en el caso excepcional de que el valor deba
-                cambiar a mitad de un período fiscal.
+            <p class="ui-span-full text-note text-muted">
+                Deja estos campos vacíos para que la tarifa aplique en cualquier momento. Solo úsalos en el caso excepcional de que el valor deba cambiar a mitad de un período fiscal.
             </p>
             <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year">
                 <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>

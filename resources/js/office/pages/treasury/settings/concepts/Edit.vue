@@ -2,6 +2,8 @@
 import { usePermissions } from '@/office/composables/usePermissions';
 import { ref, computed } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import { UiBadge, UiButton, UiCheckbox, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
+import ActionButton from '@/office/components/actions/ActionButton.vue';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -59,11 +61,6 @@ const parentConceptOptions = computed(() => props.concepts
     .filter((c) => c.statute_id === form.statute_id)
     .map((c) => ({ value: c.id, label: `${rateSettingTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
-function toggleCap(id: number) {
-    const idx = form.cap_ids.indexOf(id);
-    idx === -1 ? form.cap_ids.push(id) : form.cap_ids.splice(idx, 1);
-}
-
 // Hover popover for each rate's filter badges
 const hoveredModifier = ref<{ label: string; detail: string } | null>(null);
 const popoverPos = ref({ x: 0, y: 0 });
@@ -82,6 +79,21 @@ function filterDetail(f: PropertyTaxConceptRateFilter): string {
 }
 
 const { can } = usePermissions();
+
+const rateColumns: UiColumn[] = [
+    { key: 'value', label: 'Valor', align: 'right', format: (value) => formatFloat(value) },
+    { key: 'divisor', label: 'Divisor', align: 'right', format: (value) => String(value ?? '—') },
+    { key: 'effective_rate', label: 'Tasa efectiva', align: 'right' },
+    { key: 'filters', label: 'Filtros' },
+    { key: 'period', label: 'Vigencia (opcional)', format: (_, row) => buildRatePeriodDetail(row) },
+    { key: 'actions', label: 'Acciones', fit: true },
+];
+
+function openRate(rate: PropertyTaxConceptRate): void {
+    if (can('treasury.concepts.manage')) {
+        router.get(editRate(rate));
+    }
+}
 </script>
 
 <template>
@@ -99,24 +111,14 @@ const { can } = usePermissions();
         </FormSection>
 
         <FormSection title="Opciones">
-            <FormField id="has-incentive-discount" label="">
-                <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
-            </FormField>
-            <FormField id="has-interest" label="">
-                <BooleanInput id="has-interest" label="Aplica interés" v-model="form.has_interest"></BooleanInput>
-            </FormField>
-            <FormField id="has-interest-discount" label="">
-                <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
-            </FormField>
+            <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
+            <BooleanInput id="has-interest" label="Aplica interés" v-model="form.has_interest"></BooleanInput>
+            <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
         </FormSection>
 
         <FormSection title="Concepto padre (opcional)">
-            <p class="text-muted small">
-                Úsalo cuando este concepto es un recargo calculado sobre el
-                resultado de otro (por ejemplo, bomberil o ambiental sobre el
-                predial). Si eliges un concepto específico, tiene prioridad
-                sobre el tipo; el tipo es principalmente para datos migrados
-                donde no se enlazó un concepto concreto.
+            <p class="ui-span-full text-note text-muted">
+                Úsalo cuando este concepto es un recargo calculado sobre el resultado de otro (por ejemplo, bomberil o ambiental sobre el predial). Si eliges un concepto específico, tiene prioridad sobre el tipo; el tipo es principalmente para datos migrados donde no se enlazó un concepto concreto.
             </p>
             <FormField id="parent-concept-id" label="Concepto padre" :error="form.errors.parent_concept_id">
                 <SelectInput id="parent-concept-id" v-model="form.parent_concept_id" :options="parentConceptOptions" placeholder="— Ninguno —"></SelectInput>
@@ -127,108 +129,84 @@ const { can } = usePermissions();
         </FormSection>
 
         <FormSection v-if="conceptCaps.length > 0" title="Topes">
-            <FormField id="cap-ids" label="Topes aplicables">
-                <div class="d-flex flex-column gap-1">
-                    <div v-for="cap in conceptCaps" :key="cap.id" class="form-check">
-                        <input
-                            :id="`cap-${cap.id}`"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="cap.id"
-                            :checked="form.cap_ids.includes(cap.id!)"
-                            @change="toggleCap(cap.id!)"
-                        >
-                        <label :for="`cap-${cap.id}`" class="form-check-label">
-                            <span class="fw-medium">{{ capTypeLabels[cap.type] ?? cap.type }}</span>
-                            <span class="text-muted small ms-1">{{ buildCapDetail(cap) }} — Prioridad: {{ cap.priority }}</span>
-                        </label>
-                    </div>
+            <FormField id="cap-ids" label="Topes aplicables" :span="3">
+                <div class="flex flex-col gap-1">
+                    <UiCheckbox
+                        v-for="cap in conceptCaps"
+                        :key="cap.id"
+                        v-model="form.cap_ids"
+                        :value="cap.id"
+                        :label="capTypeLabels[cap.type] ?? cap.type"
+                        :description="`${buildCapDetail(cap)} — Prioridad: ${cap.priority}`"
+                    ></UiCheckbox>
                 </div>
             </FormField>
         </FormSection>
 
-        <div class="card mt-2">
-            <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <h6 class="mb-0 fw-semibold">Tarifas ({{ concept.rates?.length ?? 0 }})</h6>
-                <button
-                    v-if="can('treasury.concepts.manage')"
-                    type="button"
-                    class="btn btn-sm btn-primary"
-                    @click="router.get(createRate(concept))"
-                >
-                    + Agregar tarifa
-                </button>
-            </div>
-            <p class="text-muted small mb-3">
-                Un concepto puede tener varias tarifas que aplican al mismo tiempo a
-                distintos predios según sus filtros (por ejemplo, una tarifa para
-                predios residenciales y otra para comerciales). La vigencia es
-                opcional y solo se usa en el caso excepcional de que el valor
-                cambie a mitad de un período.
-            </p>
+        <UiPanel :title="`Tarifas (${concept.rates?.length ?? 0})`">
+            <template v-if="can('treasury.concepts.manage')" #actions>
+                <UiButton variant="primary" size="sm" icon="add" label="Agregar tarifa" @click="router.get(createRate(concept))"></UiButton>
+            </template>
 
-            <table v-if="concept.rates?.length" class="table table-sm align-middle">
-                <thead>
-                    <tr>
-                        <th class="text-end">Valor</th>
-                        <th class="text-end">Divisor</th>
-                        <th class="text-end">Tasa efectiva</th>
-                        <th>Filtros</th>
-                        <th>Vigencia (opcional)</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="rate in concept.rates" :key="rate.id">
-                        <td class="text-end">{{ formatFloat(rate.value) }}</td>
-                        <td class="text-end">{{ rate.divisor ?? '—' }}</td>
-                        <td class="text-end text-muted small">
-                            <template v-if="rate.divisor">{{ formatFloat((rate.value / rate.divisor) * 100) }}%</template>
-                            <template v-else>—</template>
-                        </td>
-                        <td>
+            <div class="flex flex-col gap-3">
+                <p class="text-note text-muted">
+                    Un concepto puede tener varias tarifas que aplican al mismo tiempo a
+                    distintos predios según sus filtros (por ejemplo, una tarifa para
+                    predios residenciales y otra para comerciales). La vigencia es
+                    opcional y solo se usa en el caso excepcional de que el valor
+                    cambie a mitad de un período.
+                </p>
+
+                <UiTable
+                    v-if="concept.rates?.length"
+                    openable
+                    :columns="rateColumns"
+                    :rows="concept.rates"
+                    @open="openRate"
+                >
+                    <template #cell-effective_rate="{ row }">
+                        <span class="text-muted">{{ row.divisor ? `${formatFloat((row.value / row.divisor) * 100)}%` : '—' }}</span>
+                    </template>
+                    <template #cell-filters="{ row }">
+                        <span class="inline-flex flex-wrap gap-1">
                             <span
-                                v-for="f in rate.filters"
+                                v-for="f in row.filters"
                                 :key="f.id"
-                                class="badge bg-info text-dark me-1 badge-xs"
-                                style="cursor: default;"
+                                class="cursor-default"
                                 @mouseenter="(e) => showPopover(e as MouseEvent, filterTypeShortLabels[f.type] ?? f.type, filterDetail(f))"
                                 @mouseleave="hoveredModifier = null"
-                            >{{ filterTypeShortLabels[f.type] ?? f.type }}</span>
-                            <span v-if="!rate.filters?.length" class="text-muted small">—</span>
-                        </td>
-                        <td class="small text-muted">{{ buildRatePeriodDetail(rate) }}</td>
-                        <td>
-                            <div class="d-flex align-items-center gap-1">
-                                <button v-if="can('treasury.concepts.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(editRate(rate))">
-                                    Editar
-                                </button>
-                                <ConfirmAction
-                                    permission="treasury.concepts.manage"
-                                    label="Eliminar"
-                                    message="¿Eliminar esta tarifa?"
-                                    @confirm="router.delete(destroyRate(rate))"
-                                ></ConfirmAction>
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <p v-else class="text-muted small mb-0">Este concepto no tiene tarifas. Agrega una para que pueda aplicarse en los cálculos.</p>
+                            >
+                                <UiBadge tone="info" :label="filterTypeShortLabels[f.type] ?? f.type"></UiBadge>
+                            </span>
+                            <span v-if="!row.filters?.length" class="text-muted">—</span>
+                        </span>
+                    </template>
+                    <template #cell-actions="{ row }">
+                        <div class="flex items-center gap-1">
+                            <ActionButton v-if="can('treasury.concepts.manage')" label="Editar" @click="router.get(editRate(row))"></ActionButton>
+                            <ConfirmAction
+                                permission="treasury.concepts.manage"
+                                label="Eliminar"
+                                message="¿Eliminar esta tarifa?"
+                                @confirm="router.delete(destroyRate(row))"
+                            ></ConfirmAction>
+                        </div>
+                    </template>
+                </UiTable>
+                <p v-else class="text-note text-muted">Este concepto no tiene tarifas. Agrega una para que pueda aplicarse en los cálculos.</p>
             </div>
-        </div>
+        </UiPanel>
     </FormPage>
 
     <!-- Hover popover (teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
         <div
             v-if="hoveredModifier"
-            class="priv-cap-tooltip"
+            class="pointer-events-none fixed z-50 max-w-xs rounded-panel border border-line bg-surface px-2 py-1 text-note shadow-card"
             :style="{ top: popoverPos.y + 'px', left: popoverPos.x + 'px' }"
         >
-            <div class="fw-semibold mb-1">{{ hoveredModifier.label }}</div>
-            <div class="text-muted-priv">{{ hoveredModifier.detail }}</div>
+            <div class="mb-1 font-semibold">{{ hoveredModifier.label }}</div>
+            <div class="text-muted">{{ hoveredModifier.detail }}</div>
         </div>
     </Teleport>
 </template>

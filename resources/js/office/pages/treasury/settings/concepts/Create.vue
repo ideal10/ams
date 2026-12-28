@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { UiCheckbox } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -58,16 +59,6 @@ const parentConceptOptions = computed(() => props.concepts
     .filter((c) => c.statute_id === form.statute_id)
     .map((c) => ({ value: c.id, label: `${rateSettingTypeLabels[c.type] ?? c.type} (#${c.id})` })));
 
-function toggleFilter(id: number) {
-    const idx = form.filter_ids.indexOf(id);
-    idx === -1 ? form.filter_ids.push(id) : form.filter_ids.splice(idx, 1);
-}
-
-function toggleCap(id: number) {
-    const idx = form.cap_ids.indexOf(id);
-    idx === -1 ? form.cap_ids.push(id) : form.cap_ids.splice(idx, 1);
-}
-
 function filterDetail(rf: PropertyTaxConceptRateFilter): string {
     return buildFilterDetail(rf, {
         propertyTypes: props.propertyTypes,
@@ -101,24 +92,14 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
         </FormSection>
 
         <FormSection title="Opciones">
-            <FormField id="has-incentive-discount" label="">
-                <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
-            </FormField>
-            <FormField id="has-interest" label="">
-                <BooleanInput id="has-interest" label="Aplica interés" v-model="form.has_interest"></BooleanInput>
-            </FormField>
-            <FormField id="has-interest-discount" label="">
-                <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
-            </FormField>
+            <BooleanInput id="has-incentive-discount" label="Descuento incentivo" v-model="form.has_incentive_discount"></BooleanInput>
+            <BooleanInput id="has-interest" label="Aplica interés" v-model="form.has_interest"></BooleanInput>
+            <BooleanInput id="has-interest-discount" label="Descuento de interés" v-model="form.has_interest_discount"></BooleanInput>
         </FormSection>
 
         <FormSection title="Concepto padre (opcional)">
-            <p class="text-muted small">
-                Úsalo cuando este concepto es un recargo calculado sobre el
-                resultado de otro (por ejemplo, bomberil o ambiental sobre el
-                predial). Si eliges un concepto específico, tiene prioridad
-                sobre el tipo; el tipo es principalmente para datos migrados
-                donde no se enlazó un concepto concreto.
+            <p class="ui-span-full text-note text-muted">
+                Úsalo cuando este concepto es un recargo calculado sobre el resultado de otro (por ejemplo, bomberil o ambiental sobre el predial). Si eliges un concepto específico, tiene prioridad sobre el tipo; el tipo es principalmente para datos migrados donde no se enlazó un concepto concreto.
             </p>
             <FormField id="parent-concept-id" label="Concepto padre" :error="form.errors.parent_concept_id">
                 <SelectInput id="parent-concept-id" v-model="form.parent_concept_id" :options="parentConceptOptions" placeholder="— Ninguno —"></SelectInput>
@@ -129,58 +110,41 @@ function filterDetail(rf: PropertyTaxConceptRateFilter): string {
         </FormSection>
 
         <FormSection v-if="conceptRateFilters.length > 0" title="Filtros">
-            <p class="text-muted small">
-                Elige a qué predios aplica esta tarifa inicial. Si luego necesitas
-                una tarifa distinta para otro segmento de predios (por ejemplo,
-                comercial en vez de residencial), agrégala como una tarifa adicional
-                desde la edición del concepto — ambas aplicarán al mismo tiempo.
+            <p class="ui-span-full text-note text-muted">
+                Elige a qué predios aplica esta tarifa inicial. Si luego necesitas una tarifa distinta para otro segmento de predios (por ejemplo, comercial en vez de residencial), agrégala como una tarifa adicional desde la edición del concepto — ambas aplicarán al mismo tiempo.
             </p>
-            <FormField id="filter-ids" label="Filtros aplicables">
-                <div class="d-flex flex-column gap-1">
-                    <div v-for="rf in conceptRateFilters" :key="rf.id" class="form-check">
-                        <input
-                            :id="`filter-${rf.id}`"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="rf.id"
-                            :checked="form.filter_ids.includes(rf.id!)"
-                            @change="toggleFilter(rf.id!)"
-                        >
-                        <label :for="`filter-${rf.id}`" class="form-check-label">
-                            <span class="fw-medium">{{ filterTypeLabels[rf.type] ?? rf.type }}</span>
-                            <span class="text-muted small ms-1">{{ filterDetail(rf) }}</span>
-                        </label>
-                    </div>
+            <FormField id="filter-ids" label="Filtros aplicables" :span="3">
+                <div class="flex flex-col gap-1">
+                    <UiCheckbox
+                        v-for="rf in conceptRateFilters"
+                        :key="rf.id"
+                        v-model="form.filter_ids"
+                        :value="rf.id"
+                        :label="filterTypeLabels[rf.type] ?? rf.type"
+                        :description="filterDetail(rf)"
+                    ></UiCheckbox>
                 </div>
             </FormField>
         </FormSection>
 
         <FormSection v-if="conceptCaps.length > 0" title="Topes">
-            <FormField id="cap-ids" label="Topes aplicables">
-                <div class="d-flex flex-column gap-1">
-                    <div v-for="cap in conceptCaps" :key="cap.id" class="form-check">
-                        <input
-                            :id="`cap-${cap.id}`"
-                            class="form-check-input"
-                            type="checkbox"
-                            :value="cap.id"
-                            :checked="form.cap_ids.includes(cap.id!)"
-                            @change="toggleCap(cap.id!)"
-                        >
-                        <label :for="`cap-${cap.id}`" class="form-check-label">
-                            <span class="fw-medium">{{ capTypeLabels[cap.type] ?? cap.type }}</span>
-                            <span class="text-muted small ms-1">{{ buildCapDetail(cap) }} — Prioridad: {{ cap.priority }}</span>
-                        </label>
-                    </div>
+            <FormField id="cap-ids" label="Topes aplicables" :span="3">
+                <div class="flex flex-col gap-1">
+                    <UiCheckbox
+                        v-for="cap in conceptCaps"
+                        :key="cap.id"
+                        v-model="form.cap_ids"
+                        :value="cap.id"
+                        :label="capTypeLabels[cap.type] ?? cap.type"
+                        :description="`${buildCapDetail(cap)} — Prioridad: ${cap.priority}`"
+                    ></UiCheckbox>
                 </div>
             </FormField>
         </FormSection>
 
         <FormSection title="Vigencia (opcional)">
-            <p class="text-muted small">
-                Deja estos campos vacíos para que la tarifa aplique en cualquier
-                momento. Solo úsalos en el caso excepcional de que el valor deba
-                cambiar a mitad de un período fiscal.
+            <p class="ui-span-full text-note text-muted">
+                Deja estos campos vacíos para que la tarifa aplique en cualquier momento. Solo úsalos en el caso excepcional de que el valor deba cambiar a mitad de un período fiscal.
             </p>
             <FormField id="applies-from-year" label="Año inicial" :error="form.errors.applies_from_year">
                 <NumberInput id="applies-from-year" v-model="form.applies_from_year" :min="2000" :max="2100"></NumberInput>

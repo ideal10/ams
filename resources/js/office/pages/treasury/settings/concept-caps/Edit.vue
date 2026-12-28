@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { UiAlert, UiButton, UiCheckbox, UiFormGrid, UiPanel, UiSelect } from '@ideal10/stylebook';
 import FormPage from '@/office/components/forms/FormPage.vue';
 import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
@@ -26,6 +27,12 @@ const form = useForm({
 });
 
 // Debug panel
+const destinationCodeOptions = [
+    { value: '', label: '— Otro —' },
+    { value: 'R', label: 'R — Residencial' },
+    { value: 'S', label: 'S — VIS' },
+];
+
 type DebugCondition = { key: string; label: string; passed: boolean };
 type DebugResult = { applied: boolean; original: number; capped: number; reduction: number; conditions: DebugCondition[] };
 
@@ -72,101 +79,68 @@ async function runDebug() {
             <FormField id="percentage" label="Porcentaje (%)" :error="form.errors.percentage" required>
                 <NumberInput id="percentage" v-model="form.percentage" :min="0" :step="0.01"></NumberInput>
             </FormField>
-            <FormField id="priority" label="Prioridad" :error="form.errors.priority" required>
+            <FormField id="priority" label="Prioridad" :error="form.errors.priority" hint="Número menor = mayor prioridad. Los topes se aplican de menor a mayor prioridad." required>
                 <NumberInput id="priority" v-model="form.priority" :min="1"></NumberInput>
-                <p class="small text-muted mt-1 mb-0">Número menor = mayor prioridad. Los topes se aplican de menor a mayor prioridad.</p>
             </FormField>
         </FormSection>
 
         <!-- Debug panel (outside form submission) -->
-        <div class="card mt-2">
-            <div
-                class="card-header card-header-toggle d-flex justify-content-between align-items-center"
-                @click="debugVisible = !debugVisible"
-            >
-                <span class="fw-semibold small">Probar tope</span>
-                <span class="text-muted small">{{ debugVisible ? '▲ Ocultar' : '▼ Mostrar' }}</span>
-            </div>
-            <div v-show="debugVisible" class="card-body">
-                <p class="text-muted small mb-3">
+        <UiPanel title="Probar tope">
+            <template #actions>
+                <UiButton variant="link" size="sm" :label="debugVisible ? '▲ Ocultar' : '▼ Mostrar'" @click="debugVisible = !debugVisible"></UiButton>
+            </template>
+
+            <div v-show="debugVisible" class="flex flex-col gap-3">
+                <p class="text-note text-muted">
                     Ingresa los montos para simular si este tope (en su estado <em>guardado</em>) se aplicaría y cuál sería el valor ajustado.
                 </p>
-                <div class="row g-2 mb-3">
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Monto base actual</label>
-                        <input v-model.number="debugInput.base_amount" type="number" class="form-control form-control-sm" :min="0" step="0.01">
-                        <p class="small text-muted mt-1 mb-0">Impuesto calculado antes del tope.</p>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Monto año anterior</label>
-                        <input v-model.number="debugInput.previous_amount" type="number" class="form-control form-control-sm" :min="0" step="0.01">
-                        <p class="small text-muted mt-1 mb-0">Total del mismo tipo en el avalúo anterior.</p>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Código destino</label>
-                        <select v-model="debugInput.economic_destination_code" class="form-select form-select-sm">
-                            <option value="">— Otro —</option>
-                            <option value="R">R — Residencial</option>
-                            <option value="S">S — VIS</option>
-                        </select>
-                        <p class="small text-muted mt-1 mb-0">Relevante para Ley 1995.</p>
-                    </div>
-                    <div class="col-md-3 d-flex align-items-end pb-1">
-                        <div class="form-check">
-                            <input id="is-new-construction" v-model="debugInput.is_new_construction" class="form-check-input" type="checkbox">
-                            <label for="is-new-construction" class="form-check-label small">Nueva construcción</label>
-                        </div>
-                    </div>
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-md-4">
-                        <div class="form-check">
-                            <input id="is-large-rural-property" v-model="debugInput.is_large_rural_property" class="form-check-input" type="checkbox">
-                            <label for="is-large-rural-property" class="form-check-label small">Predio rural ≥100 ha (Ley 1995)</label>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-check">
-                            <input id="previous-year-bound-law44" v-model="debugInput.previous_year_bound_law44" class="form-check-input" type="checkbox">
-                            <label for="previous-year-bound-law44" class="form-check-label small">Ley 44 aplicó el año anterior</label>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-check">
-                            <input id="applies-backlog" v-model="debugInput.applies_backlog" class="form-check-input" type="checkbox">
-                            <label for="applies-backlog" class="form-check-label small">Simular "Aplica Rezago" del estatuto</label>
-                        </div>
-                    </div>
+
+                <UiFormGrid :columns="4">
+                    <FormField id="debug-base-amount" label="Monto base actual" hint="Impuesto calculado antes del tope.">
+                        <NumberInput id="debug-base-amount" v-model="debugInput.base_amount" :min="0" :step="0.01"></NumberInput>
+                    </FormField>
+                    <FormField id="debug-previous-amount" label="Monto año anterior" hint="Total del mismo tipo en el avalúo anterior.">
+                        <NumberInput id="debug-previous-amount" v-model="debugInput.previous_amount" :min="0" :step="0.01"></NumberInput>
+                    </FormField>
+                    <UiSelect
+                        id="debug-destination-code"
+                        v-model="debugInput.economic_destination_code"
+                        label="Código destino"
+                        hint="Relevante para Ley 1995."
+                        :options="destinationCodeOptions"
+                    ></UiSelect>
+                </UiFormGrid>
+
+                <div class="flex flex-wrap gap-x-6 gap-y-2">
+                    <UiCheckbox v-model="debugInput.is_new_construction" label="Nueva construcción"></UiCheckbox>
+                    <UiCheckbox v-model="debugInput.is_large_rural_property" label="Predio rural ≥100 ha (Ley 1995)"></UiCheckbox>
+                    <UiCheckbox v-model="debugInput.previous_year_bound_law44" label="Ley 44 aplicó el año anterior"></UiCheckbox>
+                    <UiCheckbox v-model="debugInput.applies_backlog" label="Simular &quot;Aplica Rezago&quot; del estatuto"></UiCheckbox>
                 </div>
 
-                <button
-                    type="button"
-                    class="btn btn-sm btn-outline-secondary"
-                    :disabled="debugLoading"
-                    @click="runDebug"
-                >
-                    {{ debugLoading ? 'Calculando…' : 'Simular tope' }}
-                </button>
+                <div>
+                    <UiButton size="sm" :disabled="debugLoading" :label="debugLoading ? 'Calculando…' : 'Simular tope'" @click="runDebug"></UiButton>
+                </div>
 
-                <div v-if="debugResult !== null" class="mt-3">
-                    <p class="small fw-semibold mb-1">Condiciones evaluadas</p>
-                    <ul class="list-unstyled small mb-3">
-                        <li v-for="condition in debugResult.conditions" :key="condition.key" :class="condition.passed ? 'text-success' : 'text-danger'">
+                <div v-if="debugResult !== null" class="flex flex-col gap-2">
+                    <p class="font-semibold">Condiciones evaluadas</p>
+                    <ul class="flex flex-col gap-0.5">
+                        <li v-for="condition in debugResult.conditions" :key="condition.key" :class="condition.passed ? 'text-success-text' : 'text-danger-text'">
                             {{ condition.passed ? '✓' : '✗' }} {{ condition.label }}
                         </li>
                     </ul>
 
-                    <div v-if="debugResult.applied" class="alert alert-success py-2 small mb-0">
+                    <UiAlert v-if="debugResult.applied" tone="success">
                         <strong>Tope aplicado.</strong> El valor fue reducido de
                         <strong>{{ formatFloat(debugResult.original) }}</strong> a
                         <strong>{{ formatFloat(debugResult.capped) }}</strong>
                         (reducción: {{ formatFloat(debugResult.reduction) }}).
-                    </div>
-                    <div v-else class="alert alert-info py-2 small mb-0">
+                    </UiAlert>
+                    <UiAlert v-else tone="info">
                         <strong>Tope no aplicado.</strong> El monto base (<strong>{{ formatFloat(debugResult.original) }}</strong>) no fue limitado — revisa las condiciones anteriores. Sin cambios.
-                    </div>
+                    </UiAlert>
                 </div>
             </div>
-        </div>
+        </UiPanel>
     </FormPage>
 </template>

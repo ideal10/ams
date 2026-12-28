@@ -31,9 +31,8 @@ const form = useForm({
             <FormField id="percentage" label="Porcentaje (%)" :error="form.errors.percentage" required>
                 <NumberInput id="percentage" v-model="form.percentage" :min="0" :step="0.01"></NumberInput>
             </FormField>
-            <FormField id="priority" label="Prioridad" :error="form.errors.priority" required>
+            <FormField id="priority" label="Prioridad" :error="form.errors.priority" hint="Número menor = mayor prioridad. Los topes se aplican de menor a mayor prioridad." required>
                 <NumberInput id="priority" v-model="form.priority" :min="1"></NumberInput>
-                <p class="small text-muted mt-1 mb-0">Número menor = mayor prioridad. Los topes se aplican de menor a mayor prioridad.</p>
             </FormField>
         </FormSection>
     </FormPage>

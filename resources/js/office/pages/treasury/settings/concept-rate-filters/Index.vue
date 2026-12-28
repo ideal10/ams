@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
 import { router } from '@inertiajs/vue3';
+import { UiBadge, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
-import RowActions from '@/office/components/tables/RowActions.vue';
+import ActionButton from '@/office/components/actions/ActionButton.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { create, edit, destroy } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ConceptRateFilterController';
 import { PropertyTaxConceptRateFilterType } from '@/office/types/treasury/settings/PropertyTaxConceptRateFilterType';
@@ -28,6 +28,20 @@ function valuesSummary(filter: PropertyTaxConceptRateFilter): string {
 }
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'id', label: 'Id', align: 'center', fit: true },
+    { key: 'type', label: 'Tipo', format: (value) => props.typeLabels[value] ?? value },
+    { key: 'values', label: 'Valores' },
+    { key: 'concept_rates_count', label: 'Tarifas', align: 'center' },
+    { key: 'actions', label: 'Acciones', fit: true },
+];
+
+function openFilter(filter: ConceptRateFilterWithCount): void {
+    if (can('treasury.concept_rate_filters.manage')) {
+        router.get(edit(filter));
+    }
+}
 </script>
 
 <template>
@@ -36,41 +50,31 @@ const { can } = usePermissions();
             <ActionButtons :enable-create="can('treasury.concept_rate_filters.manage')" @create="router.get(create())"></ActionButtons>
         </template>
 
-        <ResourceTable
-            :items="conceptRateFilters"
-            empty-title="No hay filtros de tarifa."
-            empty-message="Crea un filtro para condicionar la aplicación de tarifas."
+        <UiTable
+            fill
+            openable
+            :columns="columns"
+            :rows="conceptRateFilters"
+            empty="No hay filtros de tarifa. Crea un filtro para condicionar la aplicación de tarifas."
+            @open="openFilter"
         >
-            <template #headers>
-                <th>Id</th>
-                <th>Tipo</th>
-                <th>Valores</th>
-                <th class="text-center">Tarifas</th>
-                <th>Acciones</th>
+            <template #cell-values="{ row }">
+                <span class="text-note text-muted">{{ valuesSummary(row) }}</span>
             </template>
-            <template #rows="{ items }">
-                <tr v-for="filter in items" :key="filter.id">
-                    <td class="text-center">{{ filter.id }}</td>
-                    <td>{{ typeLabels[filter.type] ?? filter.type }}</td>
-                    <td class="text-muted small">{{ valuesSummary(filter) }}</td>
-                    <td class="text-center">
-                        <span class="badge bg-secondary">{{ filter.concept_rates_count }}</span>
-                    </td>
-                    <td>
-                        <div class="d-flex align-items-center gap-1">
-                            <button v-if="can('treasury.concept_rate_filters.manage')" type="button" class="btn btn-sm btn-outline-secondary" @click="router.get(edit(filter))">
-                                Editar
-                            </button>
-                            <ConfirmAction
-                                permission="treasury.concept_rate_filters.manage"
-                                label="Eliminar"
-                                message="¿Eliminar este filtro?"
-                                @confirm="router.delete(destroy(filter))"
-                            ></ConfirmAction>
-                        </div>
-                    </td>
-                </tr>
+            <template #cell-concept_rates_count="{ value }">
+                <UiBadge :label="value"></UiBadge>
             </template>
-        </ResourceTable>
+            <template #cell-actions="{ row }">
+                <div class="flex items-center gap-1">
+                    <ActionButton v-if="can('treasury.concept_rate_filters.manage')" label="Editar" @click="router.get(edit(row))"></ActionButton>
+                    <ConfirmAction
+                        permission="treasury.concept_rate_filters.manage"
+                        label="Eliminar"
+                        message="¿Eliminar este filtro?"
+                        @confirm="router.delete(destroy(row))"
+                    ></ConfirmAction>
+                </div>
+            </template>
+        </UiTable>
     </Layout>
 </template>
