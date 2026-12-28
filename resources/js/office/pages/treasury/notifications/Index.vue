@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { UiButton, UiEmpty, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
@@ -30,6 +31,19 @@ defineProps<{
 }>();
 
 const { state } = useTableState();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: 'Resolución' },
+    { key: 'cadastral_code', label: 'Código Catastral' },
+    { key: 'owner', label: 'Propietario' },
+    { key: 'identification', label: 'Documento' },
+    { key: 'address', label: 'Dirección' },
+    { key: 'years', label: 'Vigencias' },
+    { key: 'amount', label: 'Total', format: (value: number) => formatCurrency(value) },
+    { key: 'created_at', label: 'Fecha', format: (value: string) => formatDate(value) },
+    { key: 'origin', label: 'Origen' },
+    { key: 'actions', label: '', align: 'right', fit: true },
+];
 </script>
 
 <template>
@@ -44,46 +58,35 @@ const { state } = useTableState();
             ></FilterField>
         </ResourceFilters>
 
-        <ResourceTable :paginator="invoices" empty-title="No hay facturas para los filtros actuales.">
-            <template #headers>
-                <th>Resolución</th>
-                <th>Código Catastral</th>
-                <th>Propietario</th>
-                <th>Documento</th>
-                <th>Dirección</th>
-                <th>Vigencias</th>
-                <th>Total</th>
-                <th>Fecha</th>
-                <th>Origen</th>
-                <th></th>
-            </template>
-            <template #rows="{ items }">
-                <tr v-for="invoice in items" :key="invoice.id">
-                    <td>{{ invoice.consecutive }}</td>
-                    <td>{{ invoice.property?.cadastral_code }}</td>
-                    <td>{{ invoice.property?.latest_main_owner?.name ?? '—' }}</td>
-                    <td>{{ invoice.property?.latest_main_owner?.identification_number ?? '—' }}</td>
-                    <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
-                    <td>{{ invoice.years.join(', ') }}</td>
-                    <td>{{ formatCurrency(invoice.amount) }}</td>
-                    <td>{{ formatDate(invoice.created_at) }}</td>
-                    <td>
-                        <StatusBadge
-                            v-if="invoice.persuasive_invoice_generation_id === null"
-                            label="Individual"
-                            variant="secondary"
-                        ></StatusBadge>
-                        <span v-else>{{ invoice.generation?.name ?? invoice.generation?.id ?? '—' }}</span>
-                    </td>
-                    <td class="text-end">
-                        <a
-                            v-if="invoice.property"
-                            class="btn btn-sm btn-outline-secondary"
-                            :href="download({ property: invoice.property, persuasive_invoice: invoice }).url"
-                        >PDF</a>
-                    </td>
-                </tr>
-            </template>
-        </ResourceTable>
+        <UiEmpty v-if="invoices.data.length === 0" title="No hay facturas para los filtros actuales." text="Ajusta los filtros."></UiEmpty>
+
+        <template v-else>
+            <UiTable :columns="columns" :rows="invoices.data">
+                <template #cell-cadastral_code="{ row }">{{ row.property?.cadastral_code }}</template>
+                <template #cell-owner="{ row }">{{ row.property?.latest_main_owner?.name ?? '—' }}</template>
+                <template #cell-identification="{ row }">{{ row.property?.latest_main_owner?.identification_number ?? '—' }}</template>
+                <template #cell-address="{ row }">{{ row.property?.latest_record?.address ?? '—' }}</template>
+                <template #cell-years="{ row }">{{ row.years.join(', ') }}</template>
+                <template #cell-origin="{ row }">
+                    <StatusBadge
+                        v-if="row.persuasive_invoice_generation_id === null"
+                        label="Individual"
+                        variant="secondary"
+                    ></StatusBadge>
+                    <span v-else>{{ row.generation?.name ?? row.generation?.id ?? '—' }}</span>
+                </template>
+                <template #cell-actions="{ row }">
+                    <UiButton
+                        v-if="row.property"
+                        size="sm"
+                        as="a"
+                        label="PDF"
+                        :href="download({ property: row.property, persuasive_invoice: row }).url"
+                    ></UiButton>
+                </template>
+            </UiTable>
+
+            <PaginatorLinks :paginator="invoices"></PaginatorLinks>
+        </template>
     </Layout>
 </template>

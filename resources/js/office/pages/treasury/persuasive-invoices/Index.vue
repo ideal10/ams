@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
-import { Link, router } from '@inertiajs/vue3';
+import { UiButton, UiEmpty, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
+import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
 import { useTableState } from '@/office/composables/useTableState';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
-import { formatCurrency, formatDate, formatMainOwner, formatYears } from '@/office/formatting';
+import { formatDate, formatCurrency, formatMainOwner, formatYears } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/office/types/treasury/PersuasiveInvoice';
-import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import { show, download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+
+const subRoutePrefix = 'office.treasury.properties.persuasive_invoices';
 
 defineProps<{
     persuasiveInvoices: LengthAwarePaginator<PersuasiveInvoice>;
@@ -22,9 +24,20 @@ defineProps<{
 
 const { state } = useTableState();
 
-const subRoutePrefix = 'office.treasury.properties.persuasive_invoices';
 
 const { can } = usePermissions();
+
+const columns: UiColumn[] = [
+    { key: 'consecutive', label: '#' },
+    { key: 'created_at', label: 'Fecha de Elaboración', format: (value: string) => formatDate(value) },
+    { key: 'cadastral_code', label: 'Código Catastro' },
+    { key: 'owner', label: 'Contribuyente' },
+    { key: 'address', label: 'Dirección' },
+    { key: 'years', label: 'Vigencias', nowrap: true },
+    { key: 'amount', label: 'Valor', format: (value: number) => formatCurrency(value) },
+    { key: 'state', label: 'Estado' },
+    { key: 'actions', label: '', align: 'right', fit: true },
+];
 </script>
 
 <template>
@@ -46,48 +59,29 @@ const { can } = usePermissions();
             ></FilterField>
         </ResourceFilters>
 
-        <ResourceTable
-            :paginator="persuasiveInvoices"
-            empty-title="Sin facturas persuasivas registradas."
-        >
-            <template #headers>
-                <th>#</th>
-                <th>Fecha de Elaboración</th>
-                <th>Código Catastro</th>
-                <th>Contribuyente</th>
-                <th>Dirección</th>
-                <th>Vigencias</th>
-                <th>Valor</th>
-                <th>Estado</th>
-                <th></th>
-            </template>
-            <template #rows="{ items }">
-                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'table-secondary': invoice.deleted_at }">
-                    <td>{{ invoice.consecutive }}</td>
-                    <td>{{ formatDate(invoice.created_at) }}</td>
-                    <td>{{ invoice.property?.cadastral_code ?? '—' }}</td>
-                    <td>{{ formatMainOwner(invoice.property?.latest_main_owner) }}</td>
-                    <td>{{ invoice.property?.latest_record?.address ?? '—' }}</td>
-                    <td class="small text-muted text-nowrap">{{ formatYears(invoice.years) }}</td>
-                    <td>{{ formatCurrency(invoice.amount) }}</td>
-                    <td>
-                        <StatusBadge
-                            :label="invoice.deleted_at ? 'Anulada' : 'Activa'"
-                            :variant="invoice.deleted_at ? 'secondary' : 'primary'"
-                        ></StatusBadge>
-                    </td>
-                    <td class="text-end text-nowrap">
-                        <template v-if="invoice.property">
-                            <Link :href="show({ property: invoice.property!, persuasive_invoice: invoice }).url" class="btn btn-sm btn-outline-secondary">
-                                Ver
-                            </Link>
-                            <a :href="download({ property: invoice.property!, persuasive_invoice: invoice }).url" class="btn btn-sm btn-outline-primary ms-1">
-                                PDF
-                            </a>
-                        </template>
-                    </td>
-                </tr>
-            </template>
-        </ResourceTable>
+        <UiEmpty v-if="persuasiveInvoices.data.length === 0" title="Sin facturas persuasivas registradas." text="Ajusta los filtros o crea un nuevo registro."></UiEmpty>
+
+        <template v-else>
+            <UiTable :columns="columns" :rows="persuasiveInvoices.data">
+                <template #cell-cadastral_code="{ row }">{{ row.property?.cadastral_code ?? '—' }}</template>
+                <template #cell-owner="{ row }">{{ formatMainOwner(row.property?.latest_main_owner) }}</template>
+                <template #cell-address="{ row }">{{ row.property?.latest_record?.address ?? '—' }}</template>
+                <template #cell-years="{ row }"><span class="text-note text-muted">{{ formatYears(row.years) }}</span></template>
+                <template #cell-state="{ row }">
+                    <StatusBadge
+                        :label="row.deleted_at ? 'Anulada' : 'Activa'"
+                        :variant="row.deleted_at ? 'secondary' : 'primary'"
+                    ></StatusBadge>
+                </template>
+                <template #cell-actions="{ row }">
+                    <div v-if="row.property" class="flex justify-end gap-1">
+                        <UiButton size="sm" label="Ver" :href="show({ property: row.property, persuasive_invoice: row }).url"></UiButton>
+                        <UiButton size="sm" variant="primary" as="a" label="PDF" :href="download({ property: row.property, persuasive_invoice: row }).url"></UiButton>
+                    </div>
+                </template>
+            </UiTable>
+
+            <PaginatorLinks :paginator="persuasiveInvoices"></PaginatorLinks>
+        </template>
     </Layout>
 </template>
