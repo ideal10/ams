@@ -6,6 +6,10 @@ The order of the stack is in `docs/plans/ideal10-ecosystem.md`, "Landing order";
 
 On 2026-12-28 these commits left this branch because they belong lower. To `feature/treasury-transaction-interim-log`: "pick the property for new documents from a modal", "flash non-field errors for the layout toast", "link the missing interest rate error to the interest rates page" and "flash the Financiero posting retry and resolve errors". To `feature/entity-portals`: the job failed on a fatal memory error and its test fixture, and the audit of a central model first read inside a tenant. The sections below still describe them.
 
+## 2026-12-29: ideal-10.com `1487b29`
+
+ideal-10.com is ported up to `1487b29` (tag 2026.12.19), checked commit by commit from `e49be02`. The only change after `58968e1` was the entities create-form fix: the `entities` redirect answers GET only, so cached routes still reach `EntityController@store` (test in `EntityControllerTest`). The limit on wrong tokens stays unported: the bridge's `auth:financiero_service` runs before `throttle:financiero-api` on every bridge route, an existing design that is not specific to the Site.
+
 ## 2026-12-26: Financiero's help and general publications
 
 Ported from ideal-10.com `58968e1` (14 commits after `e5b6208`, the previous source commit), in its final state:
