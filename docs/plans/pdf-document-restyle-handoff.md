@@ -1,4 +1,4 @@
-# Handoff: PDF document restyle (as of 2026-12-28: implemented, dark behind `pdf-document-restyle`, no PR yet)
+# Handoff: PDF document restyle (as of 2026-12-28: implemented; in the combined `entity-portals` feature it is always on, with no flag and no classic views)
 
 Read `docs/plans/ideal10-ecosystem.md` for the stack and the approvals, and `docs/treasury-property-tax.md` ("PDF Templates (Document Kit)") for how the kit works. This note tells a new session where things are and what to do next.
 
