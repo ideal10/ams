@@ -65,7 +65,8 @@ class EmbedTokenControllerTest extends TenantTestCase
 
     public function test_financiero_api_routes_are_rate_limited(): void
     {
-        Sanctum::actingAs($this->principal, ['embed-login:write'], 'financiero_service');
+        // A real token, as the attempts limiter ahead of auth does not count valid ones.
+        $token = $this->principal->createToken('financiero', ['embed-login:write'])->plainTextToken;
 
         OfficeUser::create([
             'name' => 'Existing User',
@@ -75,11 +76,11 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $payload = ['username' => 'existing', 'name' => 'Existing User'];
 
-        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
+        $this->withToken($token)->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
         RateLimiter::increment(md5('financiero-api'.$this->principal->id), amount: 598);
-        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
+        $this->withToken($token)->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
 
-        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
+        $this->withToken($token)->postJson('/office/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
     }
 
     public function test_requires_username_and_name(): void

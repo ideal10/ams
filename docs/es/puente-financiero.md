@@ -51,7 +51,7 @@ durante la migración.
 ### Rutas y controladores
 
 - Todas las rutas viven en `routes/office/financiero.php`, bajo
-  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])`
+  `Route::name('financiero.')->prefix('financiero')->middleware([LimitFinancieroTokenAttempts::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])`
   (nombres de ruta `office.api.financiero.*`).
 - Los controladores viven bajo
   `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
@@ -68,8 +68,11 @@ durante la migración.
      la convención aquí — seguir los controladores existentes en lugar de
      introducir clases `JsonResource` para esta superficie salvo que se
      solicite).
-- Rate limiting: `throttle:financiero-api` en todo el grupo de rutas: 60
-  peticiones por minuto por entidad, y 600 aparte para `content`.
+- Rate limiting, en todo el grupo de rutas: `LimitFinancieroTokenAttempts`
+  corre antes de revisar el token y permite 30 peticiones por minuto por IP a un
+  token ausente o errado (los tokens válidos no cuentan); luego
+  `throttle:financiero-api` permite 600 peticiones por minuto por entidad, y otras 600
+  aparte para `content`.
 
 ### Agregar una ruta para Financiero
 

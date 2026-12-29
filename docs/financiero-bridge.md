@@ -48,7 +48,7 @@ iframe so staff don't need two separate UIs during the migration.
 ### Routes and controllers
 
 - All routes live in `routes/office/financiero.php`, under
-  `Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', 'throttle:financiero-api'])`.
+  `Route::name('financiero.')->prefix('financiero')->middleware([LimitFinancieroTokenAttempts::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])`.
 - Controllers live under
   `app/Office/Http/Controllers/Api/Financiero/{Content,PropertyTax,HumanResources}/`,
   one class per resource (`PropertySearchController`,
@@ -62,8 +62,10 @@ iframe so staff don't need two separate UIs during the migration.
   4. `response()->json(...)` (plain arrays/collections, not API Resources, is
      the convention here — follow the existing controllers rather than
      introducing `JsonResource` classes for this surface unless asked).
-- Rate limiting: `throttle:financiero-api` on the whole route group: 60 requests
-  a minute per entity, and a separate 600 for `content`.
+- Rate limiting, on the whole route group: `LimitFinancieroTokenAttempts`
+  runs before the token is checked and allows a missing or wrong token 30
+  requests a minute per IP (valid tokens are not counted); `throttle:financiero-api`
+  then allows 600 requests a minute per entity, and a separate 600 for `content`.
 
 ### Adding a route for Financiero
 

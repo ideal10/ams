@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureFinancieroPrincipalBelongsToTenant;
+use App\Http\Middleware\LimitFinancieroTokenAttempts;
 use App\Office\Http\Controllers\Api\Financiero\Content\HelpController;
 use App\Office\Http\Controllers\Api\Financiero\Content\PublicationController;
 use App\Office\Http\Controllers\Api\Financiero\EmbedTokenController;
@@ -36,7 +37,7 @@ use Illuminate\Support\Facades\Route;
 | still call the pre-rename URLs.
 */
 
-Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrelationId::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
+Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrelationId::class, LimitFinancieroTokenAttempts::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
     Route::get('health', [HealthController::class, 'show'])->name('health.show');
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 

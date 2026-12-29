@@ -7,6 +7,7 @@ use App\Http\Controllers\WelcomeController;
 use App\Http\Middleware\EnsurePortalIsEnabled;
 use App\Http\Middleware\HandleInertiaRequests as AdminHandleInertiaRequests;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
+use App\Http\Middleware\LimitFinancieroTokenAttempts;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\RequirePasswordChange;
@@ -18,6 +19,7 @@ use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
 use App\Site\Http\Middleware\HandleInertiaRequests as SiteHandleInertiaRequests;
 use App\Site\Support\SiteDomains;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -109,6 +111,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Office
+
+        // Laravel sorts Authenticate first; the wrong-token limit has to run before it.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: LimitFinancieroTokenAttempts::class);
 
         $middleware->appendToGroup('office.api', [
             'api',
