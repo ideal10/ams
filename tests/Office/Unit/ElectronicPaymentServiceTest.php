@@ -4,9 +4,9 @@ namespace Tests\Office\Unit;
 
 use App\Enums\TenantFeature;
 use App\Models\ElectronicPaymentSetting;
-use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Models\Treasury\InterestRate;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;

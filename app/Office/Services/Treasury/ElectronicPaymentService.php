@@ -4,6 +4,7 @@ namespace App\Office\Services\Treasury;
 
 use App\Enums\TenantFeature;
 use App\Models\ElectronicPaymentSetting;
+use App\Models\Tenant;
 use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -39,7 +40,7 @@ class ElectronicPaymentService
     }
 
     /**
-     * @return Builder<EntityElectronicPaymentSetting>|HasMany<ElectronicPaymentSetting, \App\Models\Tenant>
+     * @return Builder<EntityElectronicPaymentSetting>|HasMany<ElectronicPaymentSetting, Tenant>
      */
     private function settings(): Builder|HasMany
     {

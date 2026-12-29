@@ -2,7 +2,6 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Models\EntitySetting;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Tests\TenantTestCase;
 

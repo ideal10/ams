@@ -2,7 +2,6 @@
 
 namespace Tests\Counter\Feature;
 
-use App\Office\Models\EntitySetting;
 use Tests\TenantTestCase;
 
 class SharedEntitySettingsTest extends TenantTestCase

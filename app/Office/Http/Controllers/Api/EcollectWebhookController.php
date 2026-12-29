@@ -4,8 +4,8 @@ namespace App\Office\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\EcollectElectronicPaymentService;
+use App\Office\Services\Treasury\ElectronicPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
