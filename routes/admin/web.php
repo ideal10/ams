@@ -15,8 +15,8 @@ use App\Http\Controllers\HelpModuleController;
 use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\ProductModuleController;
-use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SupportPhoneController;
@@ -115,7 +115,9 @@ Route::prefix('admin')->group(function () use ($guard) {
         // their entity, so only the tenant update remains and the old tenant
         // pages lead to the entity.
         Route::get('directorio-entidades', [EntityDirectoryController::class, 'index'])->name('entity-directory.index')->middleware('permission:entities.view,admin');
-        Route::redirect('entities', '/admin/directorio-entidades');
+        // Only GET: Route::redirect() takes every method, and with cached routes
+        // (production) it would win over the POST that creates an entity.
+        Route::get('entities', fn () => redirect('/admin/directorio-entidades'));
         $guard(Route::resource('entities', EntityController::class)->except(['index', 'show']), 'entities');
 
         Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index')->middleware('permission:entities.view,admin');

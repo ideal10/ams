@@ -12,7 +12,9 @@ use App\Models\Tenant;
 use App\Site\Models\Client;
 use App\Site\Models\EntityLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\CompiledRouteCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -78,6 +80,23 @@ class EntityControllerTest extends TestCase
     public function test_the_old_entity_index_leads_to_the_directory(): void
     {
         $this->get('/admin/entities')->assertRedirect('/admin/directorio-entidades');
+    }
+
+    /**
+     * Cached routes (production) match in order of registration, unlike
+     * uncached ones: an earlier route for the same address would win.
+     */
+    public function test_creating_an_entity_reaches_the_controller_with_cached_routes(): void
+    {
+        ['compiled' => $compiled, 'attributes' => $attributes] = app('router')->getRoutes()->compile();
+
+        $routes = (new CompiledRouteCollection($compiled, $attributes))
+            ->setRouter(app('router'))
+            ->setContainer(app());
+
+        $route = $routes->match(Request::create('/admin/entities', 'POST'));
+
+        $this->assertSame('admin.entities.store', $route->getName());
     }
 
     public function test_the_directory_lists_every_entity_with_its_accesses_links_and_search_text(): void
