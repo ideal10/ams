@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePermissions } from '@/office/composables/usePermissions';
+import { router } from '@inertiajs/vue3';
 import { UiButton, UiEmpty, UiTable, type UiColumn } from '@ideal10/stylebook';
 import { index as propertiesIndex } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyController';
 import Layout from '@/office/layouts/PropertyTax.vue';

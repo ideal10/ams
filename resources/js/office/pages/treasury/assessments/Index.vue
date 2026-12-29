@@ -46,7 +46,7 @@ function sortBy(next: { key: string; direction: 'asc' | 'desc' }): void {
 
 function openAssessment(row: PropertyTaxAssessment): void {
     if (row.id) {
-        router.get(show({ assessment: row.id }).url);
+        router.get(show({ assessment: String(row.id) }).url);
     }
 }
 </script>
