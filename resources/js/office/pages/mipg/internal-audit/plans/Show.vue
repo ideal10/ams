@@ -229,7 +229,7 @@ async function saveStep() {
 <template>
     <DocumentManagement
         title="Plan anual de auditoría" :search-href="plans.index().url" :back-href="plans.index().url" :enable-submit="isEditable && tab !== 'activities'" enable-pdf-export enable-excel-export
-        @submit="save" @pdf-export="openUrl(plans.pdf(year).url, '_blank')" @excel-export="downloadFile(plans.excel(year).url)"
+        @submit="save" @pdf-export="openUrl(plans.pdf(year).url, '_blank')" @excel-export="downloadFile(plans.excel(year).url, messages.alert)"
     >
         <UiAlert v-for="warning in plan.warnings" :key="warning" tone="warning" :message="warning"></UiAlert>
         <IaRecordHeader :items="headerItems">

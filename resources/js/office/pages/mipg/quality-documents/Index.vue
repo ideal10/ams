@@ -90,7 +90,7 @@ async function created(answer: Written) {
 </script>
 
 <template>
-    <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="downloadFile(excel({ query: { ...filters } }).url)">
+    <DocumentManagement title="Documentos de Calidad" :enable-create="canManage && documents.length > 0" enable-excel-export :back-href="moduleIndex().url" @create="isCreating = true" @excel-export="downloadFile(excel({ query: { ...filters } }).url, messages.alert)">
         <UiAlert v-if="withoutProcess && canManage" tone="warning">
             <span>{{ withoutProcess === documents.length ? 'Ningún documento tiene proceso' : `Documentos sin proceso: ${withoutProcess}` }}. Ábralos y use «Corregir» para asignarlo.</span>
             <template #actions>

@@ -7,6 +7,7 @@ import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import IaPlanHeaderDialog from '@/office/components/internal-audit/IaPlanHeaderDialog.vue';
 import IaPlans from '@/office/components/internal-audit/IaPlans.vue';
 import { useArchiveRequest } from '@/office/composables/useArchiveRequest';
+import { useMessages } from '@/office/composables/useMessages';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { recordOptions } from '@/office/formatting/internalAudit';
 import { index as moduleIndex } from '@/routes/office/mipg';
@@ -25,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const { can } = usePermissions();
+const messages = useMessages();
 const { busy, send } = useArchiveRequest();
 const form = reactive({ ...props.filters });
 const isOpen = ref(false);
@@ -60,7 +62,7 @@ async function create(data: Record<string, unknown>) {
 </script>
 
 <template>
-    <DocumentManagement title="Planes de mejoramiento" :enable-create="can('mipg.internal_audit.audit')" enable-excel-export :back-href="moduleIndex().url" @create="isOpen = true" @excel-export="downloadFile(excel({ query: query() }).url)">
+    <DocumentManagement title="Planes de mejoramiento" :enable-create="can('mipg.internal_audit.audit')" enable-excel-export :back-href="moduleIndex().url" @create="isOpen = true" @excel-export="downloadFile(excel({ query: query() }).url, messages.alert)">
         <UiFilters @search="search()" @clear="clear">
             <UiInput v-model="form.search" label="Buscar" maxlength="100" placeholder="Número, informe, unidad o responsable" class="ui-span-2"></UiInput>
             <UiSelect :model-value="form.source" label="Fuente" :options="sourceOptions" @update:model-value="pick('source', $event)"></UiSelect>

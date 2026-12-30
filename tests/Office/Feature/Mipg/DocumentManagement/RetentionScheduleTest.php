@@ -192,6 +192,19 @@ class RetentionScheduleTest extends TenantTestCase
         unlink($path);
     }
 
+    public function test_the_template_downloads_or_says_why_it_does_not(): void
+    {
+        $url = route('office.mipg.document_management.retention_schedules.template');
+
+        $this->getJson($url)->assertOk()->assertDownload('plantilla_trd.xlsx');
+
+        $this->financieroGoesDown();
+        $this->getJson($url)->assertUnprocessable()->assertJsonPath('error_key', 'exceptions.office.document_management.organization_unavailable');
+
+        auth('office')->logout();
+        $this->getJson($url)->assertUnauthorized();
+    }
+
     public function test_the_schedule_and_its_chart_print(): void
     {
         $schedule = $this->draftSchedule();

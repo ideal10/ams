@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3';
+import { fetchFile } from '@/shared/http/fetchFile';
 
 /**
  * Bridge between an AMS page running inside financiero's iframe and the
@@ -177,15 +178,30 @@ export function openUrl(url: string, target?: string): void {
 
 /**
  * Downloads a file of AMS without leaving the page. Not `openUrl`: embedded, it
- * would open a page of financiero for a file that never shows in it.
+ * would open a page of financiero for a file that never shows in it. Not a link
+ * to the URL either: embedded, the browser asks for it without the session
+ * cookie, and saves the login page as the file.
+ *
+ * `onFailure` gets the message for the person when there is no file.
  */
-export function downloadFile(url: string): void {
+export async function downloadFile(url: string, onFailure: (message: string) => void): Promise<void> {
+    let file: Awaited<ReturnType<typeof fetchFile>>;
+
+    try {
+        file = await fetchFile(url);
+    } catch (error) {
+        onFailure((error as Error).message);
+        return;
+    }
+
     const link = document.createElement('a');
-    link.href = url;
-    link.download = '';
+    link.href = URL.createObjectURL(file.blob);
+    link.download = file.name;
     document.body.append(link);
     link.click();
     link.remove();
+    // The browser may still be reading it right after the click.
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 /** Opens the module's landing page in a new window (`moduleUrl` is used outside financiero). */

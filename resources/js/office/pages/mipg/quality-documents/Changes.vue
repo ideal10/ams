@@ -4,6 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { downloadFile } from '@/shared/embed/bridge';
 import DocumentManagement from '@/office/layouts/DocumentManagement.vue';
 import { UiBadge, UiEmpty, UiFormRow, UiInput, UiPanel, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { useMessages } from '@/office/composables/useMessages';
 import { plain, shortDate } from '@/office/formatting/archive';
 import { index as moduleIndex } from '@/routes/office/mipg';
 import { changes, changes_excel, show } from '@/routes/office/mipg/quality_documents';
@@ -11,6 +12,7 @@ import { QUALITY_BADGES, type QualityChange } from '@/office/types/qualityDocume
 
 /** The versions approved in a year, by month. */
 const props = defineProps<{ year: number; years: number[]; versions: QualityChange[] }>();
+const messages = useMessages();
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const filters = reactive({ search: '', month: 0, kind: '' as '' | 'changes' | 'published' });
@@ -45,7 +47,7 @@ const columns: UiColumn[] = [
 </script>
 
 <template>
-    <DocumentManagement title="Historial de Cambios" enable-excel-export :back-href="moduleIndex().url" @excel-export="downloadFile(changes_excel({ query: { year } }).url)">
+    <DocumentManagement title="Historial de Cambios" enable-excel-export :back-href="moduleIndex().url" @excel-export="downloadFile(changes_excel({ query: { year } }).url, messages.alert)">
         <p class="text-note text-muted">Las versiones de los documentos de calidad por su fecha de aprobación. El Excel lleva todo el año.</p>
         <UiFormRow>
             <UiSelect

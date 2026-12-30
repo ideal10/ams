@@ -94,7 +94,7 @@ function print(route: typeof pdf | typeof excel) {
     const url = route({ query: chosen(props.filters) }).url;
 
     if (route === excel) {
-        downloadFile(url);
+        downloadFile(url, messages.alert);
     } else {
         window.open(url, '_blank', 'noopener');
     }

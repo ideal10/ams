@@ -87,7 +87,7 @@ const saveKind = async (data: Record<string, unknown>) => finish(await send(kind
 </script>
 
 <template>
-    <DocumentManagement title="Informes de ley" enable-excel-export :back-href="moduleIndex().url" @excel-export="downloadFile(excel({ query: { year } }).url)">
+    <DocumentManagement title="Informes de ley" enable-excel-export :back-href="moduleIndex().url" @excel-export="downloadFile(excel({ query: { year } }).url, messages.alert)">
         <UiAlert v-if="overdue" tone="danger" :message="`Informes vencidos: ${overdue}.`"></UiAlert>
         <UiAlert v-else tone="info" message="Los informes que vencen en el año, con la prueba de que se presentaron. Abra uno con doble clic."></UiAlert>
         <div class="flex flex-wrap items-end gap-gap">

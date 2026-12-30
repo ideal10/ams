@@ -823,6 +823,9 @@ carry `channel: "ams-embed"`.
   (401/419 responses).
 - financiero → AMS: `visit {url}` for browser back/forward.
 - `?embedded` is kept on every Inertia visit by the bridge.
+- Files are downloaded with `downloadFile()` of the bridge, which fetches them
+  from the page. A plain `<a download>` in the iframe is requested without the
+  partitioned session cookie, so the browser saves the login page instead.
 
 The action bar's "Nueva ventana" and "Duplicar ventana" buttons use these
 messages; "Atrás" and "Buscar" are plain links to the parent page and the

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { ref } from 'vue';
 import { useMessages } from '@/office/composables/useMessages';
+import { failureMessage, REQUEST_FAILED, SERVER_UNREACHABLE } from '@/shared/http/failureMessage';
 
 /** How many requests are under way, for the "IDEAL 10" loading of the layout. */
 export const pendingRequests = ref(0);
@@ -46,20 +47,16 @@ function failure(error: unknown): RequestFailure {
     const errors = data?.errors ? (Object.values(data.errors) as string[][]).flat() : [];
 
     if (axios.isAxiosError(error) && error.response) {
-        if (error.response.status === 419 || error.response.status === 401) {
-            return { message: 'La sesión terminó. Vuelva a ingresar.', errors: [] };
-        }
-        if (error.response.status === 413) {
-            return { message: 'Los archivos pesan más de lo que recibe el servidor.', errors: [] };
-        }
-        if (error.response.status === 403) {
-            return { message: 'No tiene permiso para hacerlo.', errors: [] };
+        const known = failureMessage(error.response.status);
+
+        if (known) {
+            return { message: known, errors: [] };
         }
 
-        return { message: data?.error ?? errors[0] ?? 'No se pudo completar. Intente de nuevo.', errors: data?.lines ?? [] };
+        return { message: data?.error ?? errors[0] ?? REQUEST_FAILED, errors: data?.lines ?? [] };
     }
 
-    return { message: 'No se pudo comunicar con el servidor.', errors: [] };
+    return { message: SERVER_UNREACHABLE, errors: [] };
 }
 
 /**
