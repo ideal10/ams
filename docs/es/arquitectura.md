@@ -48,10 +48,10 @@ Responsabilidades actuales:
 Ejecuta comandos artisan y scripts PHP en el servidor desde el navegador, sin
 entrar al VPS ni usar `docker exec`.
 
-- Apagado salvo `ADMIN_COMMAND_RUNNER_ENABLED=true`; apagado, sus rutas
-  responden 404 y el menú lo oculta. `ADMIN_COMMAND_RUNNER_USERS` (usuarios
-  separados por comas) lo limita a algunos administradores. La configuración
-  está en `config/admin.php`.
+- Siempre activo para los administradores. `ADMIN_COMMAND_RUNNER_USERS`
+  (usuarios separados por comas) lo limita a algunos; para los demás sus
+  rutas responden 404 y el menú lo oculta. La configuración está en
+  `config/admin.php`.
 - Cada ejecución pide la contraseña del usuario y queda guardada, con quién la
   hizo, qué ejecutó, su código de salida y su salida (cortada en 1 MB), en la
   tabla central `admin_command_runs`, que es su registro de auditoría.

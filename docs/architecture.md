@@ -52,10 +52,9 @@ Current responsibilities:
 Runs artisan commands, artisan scripts and PHP scripts on the server from the
 browser, so maintenance does not need a shell on the VPS or `docker exec`.
 
-- Off unless `ADMIN_COMMAND_RUNNER_ENABLED=true`; while off, its routes
-  answer 404 and the menu hides it. `ADMIN_COMMAND_RUNNER_USERS`
-  (comma-separated usernames) limits it to some Admin users. Settings live in
-  `config/admin.php`.
+- Always on for Admin users. `ADMIN_COMMAND_RUNNER_USERS` (comma-separated
+  usernames) limits it to some of them; for everyone else its routes answer
+  404 and the menu hides it. Settings live in `config/admin.php`.
 - Every run asks for the user's password and is kept, with who ran it, what,
   its exit code and its output (cut at 1 MB), in the central
   `admin_command_runs` table (`AdminCommandRun`). The table is the audit log.

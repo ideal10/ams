@@ -29,5 +29,5 @@ What stays changed with the flag off: the citizen clearance certificate download
 
 ## 4. The Admin command runner (`feature/admin-command-runner`)
 Asked for on 2026-12-21: run artisan commands and PHP scripts from Admin without a shell on the VPS. The user picked "artisan + PHP, no raw shell" and the place after `tenant-settings`.
-- Off unless `ADMIN_COMMAND_RUNNER_ENABLED=true`; `ADMIN_COMMAND_RUNNER_USERS` limits it to some Admin usernames. Every run asks for the password, goes through the queue (a worker must be running) and is kept in `admin_command_runs`. Described in `docs/architecture.md` ("Command runner").
+- Always on for Admin users; `ADMIN_COMMAND_RUNNER_USERS` limits it to some Admin usernames. Every run asks for the password, goes through the queue (a worker must be running) and is kept in `admin_command_runs`. Described in `docs/architecture.md` ("Command runner").
 - Built in today's Bootstrap Admin; site-merge has its Tailwind version.

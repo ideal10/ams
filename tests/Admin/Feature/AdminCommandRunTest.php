@@ -29,18 +29,15 @@ class AdminCommandRunTest extends TestCase
     {
         parent::setUp();
 
-        config(['admin.command_runner.enabled' => true, 'admin.command_runner.users' => []]);
+        config(['admin.command_runner.users' => []]);
         $this->admin = AdminUser::factory()->create(['username' => 'operator']);
         $this->actingAs($this->admin, 'admin');
     }
 
-    public function test_the_runner_does_not_exist_unless_enabled(): void
+    public function test_the_runner_is_on_by_default_for_every_admin_user(): void
     {
-        config(['admin.command_runner.enabled' => false]);
-
-        $this->get(route('admin.command-runs.index'))->assertNotFound();
-        $this->post(route('admin.command-runs.store'), ['kind' => 'artisan', 'command' => 'about', 'password' => 'password'])->assertNotFound();
-        $this->get(route('admin.entities.index'))->assertInertia(fn ($page) => $page->where('commandRunnerAvailable', false));
+        $this->get(route('admin.command-runs.index'))->assertOk();
+        $this->get(route('admin.entities.index'))->assertInertia(fn ($page) => $page->where('commandRunnerAvailable', true));
     }
 
     public function test_the_runner_is_limited_to_the_listed_users(): void

@@ -24,7 +24,7 @@ Route::prefix('admin')->group(function () {
         Route::resource('tenants', TenantController::class);
         Route::resource('electronic-payment-settings', ElectronicPaymentSettingController::class)->except('show');
 
-        // Off unless ADMIN_COMMAND_RUNNER_ENABLED; see config/admin.php.
+        // Limited to the users in ADMIN_COMMAND_RUNNER_USERS when set; see config/admin.php.
         Route::middleware(EnsureCommandRunnerIsAvailable::class)->group(function () {
             Route::resource('command-runs', AdminCommandRunController::class)->only(['index', 'store', 'show']);
         });

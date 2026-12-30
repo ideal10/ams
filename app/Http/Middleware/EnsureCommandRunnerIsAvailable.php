@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Answers 404 for the command runner unless it is enabled and the Admin
- * user is allowed to use it.
+ * Answers 404 for the command runner unless the Admin user is allowed to
+ * use it (any Admin user, unless `admin.command_runner.users` lists some).
  */
 class EnsureCommandRunnerIsAvailable
 {
@@ -25,7 +25,7 @@ class EnsureCommandRunnerIsAvailable
 
     public static function allows(?AdminUser $user): bool
     {
-        if ($user === null || ! config('admin.command_runner.enabled')) {
+        if ($user === null) {
             return false;
         }
 
