@@ -80,7 +80,7 @@ RUN apk add --no-cache \
     qpdf \
     ca-certificates
 
-COPY package.json package-lock.json ./
+COPY .npmrc package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
 COPY . .
