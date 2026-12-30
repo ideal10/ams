@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Schema;
  * The entity's own business data, a single row: the legal name printed on
  * documents, tax identification, contact details, the debit bank account and
  * the payroll operator and persuasive invoice layout the entity uses. These
- * columns used to live on the central `tenants` row (see
- * `tenants:copy-settings`).
+ * columns used to live on the central `tenants` row (the
+ * `copy_central_settings_into_the_tenant_database` migration copies them).
  */
 return new class extends Migration
 {

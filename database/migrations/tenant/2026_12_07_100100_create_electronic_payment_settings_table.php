@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
  * The entity's electronic payment gateway settings (eCollect, Wompi). They
  * used to live in the central `electronic_payment_settings` table, keyed by
  * `tenant_id`; the tenant database already belongs to one entity, so the key
- * is gone. Rows keep their central ids (see `tenants:copy-settings`).
+ * is gone. Rows keep their central ids (see the `copy_central_settings_into_the_tenant_database` migration).
  */
 return new class extends Migration
 {
