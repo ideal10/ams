@@ -364,7 +364,7 @@ per-tenant feature `tenant-settings` chooses which copy is read
 (`EntitySetting::current()`, `ElectronicPaymentService`) and where the
 business data is edited: Admin's tenant form while it is off, Office once it
 is on. Pages get a whitelisted `entity.settings` prop instead of the `tenant`
-prop, PDFs read `$entitySettings`, and `tenants:copy-settings` fills the
+prop, PDFs read `$entitySettings`, and a tenant migration fills the
 tenant copies with the values written before this release. The destructive
 cleanup of the central columns and table is a separate, later release. See
 `docs/data-tenancy-legacy.md`.

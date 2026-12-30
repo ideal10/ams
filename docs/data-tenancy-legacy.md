@@ -106,12 +106,13 @@ flag can be turned on and back off at any time.
   `ElectronicPaymentService` reads the central rows while the flag is off and
   the tenant copy once it is on.
 
-`tenants:copy-settings` fills the tenant copies from the central values
-(every tenant, inactive included, unless `--tenant` narrows it; idempotent,
-`--force` to overwrite, non-zero exit if any tenant fails; payment settings
-keep their ids). It is needed for data written before this release, and
-`tenants:feature tenant-settings --on` runs it for the tenant before turning
-the flag on. Dropping the central columns and table is a later release, once
+The tenant migration `copy_central_settings_into_the_tenant_database` fills
+the tenant copies from the central values when `tenants:migrate` runs (every
+tenant, inactive included). It is idempotent and never overwrites a value the
+tenant already has, tolerates a tenant with no central row, and payment
+settings keep their ids, timestamps and soft deletes. Later central edits
+reach the tenant copy through the dual write, so turning the flag on needs no
+extra step. Dropping the central columns and table is a later release, once
 every tenant has the flag on.
 
 Tenant databases also hold the authorization tables (`roles`, `permissions`,

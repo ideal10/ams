@@ -73,7 +73,7 @@ Re-run these greps after every rebase: `tenant()->col`, `tenant('col')`, `$tenan
 ### Production rollout
 Starts only after the entity-portals rollout is complete and smoke-tested.
 1. Back up the central and all tenant databases.
-2. Put the app in maintenance mode, deploy, then `tenants:migrate` → `tenants:copy-settings` (run twice; the second run must change nothing, and every tenant must report success) → `optimize:clear` + `optimize` → `up`. Readers do not fall back to the central columns, and an empty `entity_settings` silently prints blank headers and falls back to the default bank account in `PropertyTaxBarcodeService`, so the window between deploy and copy must not serve traffic.
+2. Put the app in maintenance mode, deploy, then `tenants:migrate` → the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) (run twice; the second run must change nothing, and every tenant must report success) → `optimize:clear` + `optimize` → `up`. Readers do not fall back to the central columns, and an empty `entity_settings` silently prints blank headers and falls back to the default bank account in `PropertyTaxBarcodeService`, so the window between deploy and copy must not serve traffic.
 3. Smoke test: an Office persuasive invoice and paz y salvo PDF, Office entity settings edit, a Counter property-tax lookup and payment start, a Wompi/eCollect test notification, Admin payment settings list, the Financiero payroll operator endpoint, and the central directory.
 4. Run the central cleanup migration (step 9) as a later release once a few days of use confirm the new readers. Until then rolling back to the previous release is safe (the central data is untouched), except for settings edited in Office in the meantime; after the cleanup there is no way back without the backups.
 
@@ -89,7 +89,7 @@ No session, URL, webhook or `.env` changes: those all happened in entity-portals
 - Credentials stay in JSON `settings` with the existing audit redaction. An `encrypted` cast is out of scope.
 
 ### Verification
-- `vendor/bin/sail artisan migrate` and `tenants:migrate` on fresh and pre-populated DBs; run `tenants:copy-settings` twice (idempotent).
+- `vendor/bin/sail artisan migrate` and `tenants:migrate` on fresh and pre-populated DBs; run the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) twice (idempotent).
 - `vendor/bin/sail artisan test --compact --filter=` for EntitySetting, CopyTenantSettings, ElectronicPayment, PayrollOperator, PersuasiveInvoice, Ecollect, Wompi and the central directory; then ask whether to run the full suite.
 - `vendor/bin/sail bin pint --format agent`, `vendor/bin/sail npm run build`; render a persuasive-invoice PDF and paz y salvo for a migrated tenant.
 
@@ -117,7 +117,7 @@ Answered by the user on 2026-12-10. Questions 1, 2 and 5 follow the recommendati
 - **Q3** changed: the logo and signature uploads move to the Office entity settings page; the Admin tenant form no longer accepts them.
 - **Q4** changed: the payroll operator is editable in Office; the Financiero API still writes it with the same contract.
 - **Q5** accepted: the step 9 cleanup ships as a separate later release.
-- **Q6** changed: `tenants:copy-settings` copies every tenant, inactive included, and `--all` is gone.
+- **Q6** changed: the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) copies every tenant, inactive included, and `--all` is gone.
 
 The original questions:
 1. **Maintenance window vs. dual-read.** Should the rollout use a short maintenance window for migrate + copy (recommended; simplest, no fallback code), or should readers fall back to the central columns until the cleanup release (no downtime, but two code paths and a temporary tenant/central precedence rule)?

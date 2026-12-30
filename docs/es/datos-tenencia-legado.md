@@ -119,11 +119,13 @@ que la función se puede encender y volver a apagar en cualquier momento.
   `ElectronicPaymentService` lee las filas centrales con la función apagada y
   la copia del tenant con la función encendida.
 
-`tenants:copy-settings` llena las copias del tenant con los valores centrales
-(todos los tenants, incluidos los inactivos, salvo que `--tenant` los limite;
-idempotente; `--force` sobrescribe). Hace falta para los datos escritos antes
-de este release, y `tenants:feature tenant-settings --on` lo ejecuta para el
-tenant antes de encender la función. Eliminar las columnas y la tabla
+La migración de tenant `copy_central_settings_into_the_tenant_database` llena
+las copias del tenant con los valores centrales cuando corre `tenants:migrate`
+(todos los tenants, incluidos los inactivos). Es idempotente, nunca
+sobrescribe un valor que el tenant ya tiene, tolera un tenant sin fila central,
+y las configuraciones de pago conservan sus ids, fechas y borrado lógico. Las
+ediciones centrales posteriores llegan a la copia del tenant por la escritura
+doble, así que encender la función no requiere otro paso. Eliminar las columnas y la tabla
 centrales es un release posterior, cuando todos los tenants la tengan
 encendida.
 

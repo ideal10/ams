@@ -39,7 +39,7 @@ Landing dark behind the `tenant-settings` tenant feature (2026-12-21, replaces t
 - `feat(settings): show the Office entity settings editor only with tenant-settings` (adds `TenantFeature::TenantSettings`; the Office page answers 404 and leaves the menu while off)
 - `feat(settings): read the central entity settings until tenant-settings is on` (`EntitySetting::current()` reads the central row while off; `EntitySetting::write()` and `stored()`; both copies are written, by `EntitySetting`'s `saved` hook and `Tenant`'s `updated` hook; `SeedEntitySettings` starts from the central columns)
 - `feat(admin): keep the business data and images on the tenant form until tenant-settings` (main's form, validation, list columns, search and uploads come back for tenants with the flag off)
-- `feat(settings): keep payment settings central until tenant-settings is on` (reverts the move: Admin edits the central rows with main's routes and pages; each write is copied to the tenant table under the same id; `ElectronicPaymentService` reads the tenant copy, `EntityElectronicPaymentSetting`, only with the flag on; `tenants:feature tenant-settings --on` runs `tenants:copy-settings` first)
+- `feat(settings): keep payment settings central until tenant-settings is on` (reverts the move: Admin edits the central rows with main's routes and pages; each write is copied to the tenant table under the same id; `ElectronicPaymentService` reads the tenant copy, `EntityElectronicPaymentSetting`, only with the flag on; `tenants:feature tenant-settings --on` runs the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) first)
 - `fix(settings): copy central edits of a tenant created in the same process`
 - `docs: describe the tenant-settings flag and the two settings copies`
 
@@ -61,10 +61,10 @@ Full wording is in the plan's "Review (2026-12-07)" > "Decisions that need the u
 | 3 | Logo/signature uploads: Admin form or Office | Move to the Office entity settings page | Implemented with the flag on; Admin keeps them while it is off |
 | 4 | Payroll operator: Financiero API only, or Office too | Editable in Office, API keeps writing it | Implemented |
 | 5 | Cleanup migration in a separate later release | Yes | Step 9 not written, by design |
-| 6 | Inactive tenants in `tenants:copy-settings` | Copy every tenant by default | Implemented (`--all` removed) |
+| 6 | Inactive tenants in the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) | Copy every tenant by default | Implemented (`--all` removed) |
 
 ## 5. Rollout notes
-Deploying needs no maintenance window: with every tenant's flag off, AMS behaves as on main. Deploy order: `tenants:migrate` (adds the tenant tables), then `tenants:copy-settings` once (fills the tenant copies with what was written before the release; writes after it go to both copies), then `office:sync-permissions`.
+Deploying needs no maintenance window: with every tenant's flag off, AMS behaves as on main. Deploy order: `tenants:migrate` (adds the tenant tables), then the `copy_central_settings_into_the_tenant_database` migration (replaced the old `tenants:copy-settings` command) once (fills the tenant copies with what was written before the release; writes after it go to both copies), then `office:sync-permissions`.
 
 Per tenant, when its staff are ready: grant `authorization.entity_settings.view|manage` to the roles that edit entity data (only the super admin has them by default), then `php artisan tenants:feature tenant-settings --tenant=<id> --on` (it re-runs the copy for that tenant first). Turning it back `--off` is safe, since both copies stay equal. Existing logo and signature files need no migration: they stay in the tenant storage where the PDF helpers read them.
 

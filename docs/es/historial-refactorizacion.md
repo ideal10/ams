@@ -403,7 +403,7 @@ dos copias. La función por tenant `tenant-settings` decide qué copia se lee
 datos de negocio: el formulario de tenant de Admin con la función apagada,
 Office con la función encendida. Las páginas reciben una propiedad
 `entity.settings` filtrada en lugar de `tenant`, los PDF leen
-`$entitySettings` y `tenants:copy-settings` llena las copias del tenant con los
+`$entitySettings` y una migración de tenant llena las copias del tenant con los
 valores escritos antes de este release. La limpieza destructiva de las
 columnas y la tabla centrales va en un release posterior. Ver `docs/es/datos-tenencia-legado.md`.
 
