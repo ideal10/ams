@@ -2,6 +2,7 @@
 
 namespace App\Office\Navigation;
 
+use App\Enums\TenantFeature;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 
 /**
@@ -139,5 +140,14 @@ class OfficeNavigation
                 NavigationItem::link('activity_log', 'office.audit.activity_log.index'),
             ],
         );
+    }
+
+    /**
+     * Whether the tenant turned the feature on (Pennant caches it for the
+     * request). Outside a tenant there is nothing to read, so the link stays.
+     */
+    private static function featureActive(TenantFeature $feature): bool
+    {
+        return ! tenancy()->initialized || $feature->active();
     }
 }
