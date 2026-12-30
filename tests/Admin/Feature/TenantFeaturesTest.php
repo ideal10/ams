@@ -8,14 +8,12 @@ use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\Tenant;
 use App\Services\TenantFeatureSwitcher;
-use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
-use Symfony\Component\Console\Output\OutputInterface;
 use Tests\TestCase;
 
 /**
@@ -42,31 +40,6 @@ class TenantFeaturesTest extends TestCase
         }
 
         return Tenant::findOrFail($id);
-    }
-
-    /**
-     * Replaces `tenants:copy-settings` with a stand-in that records the
-     * tenants it copied and succeeds or fails as told.
-     *
-     * @param  list<string>  $copied
-     */
-    private function fakeSettingsCopy(bool $succeeds, array &$copied): void
-    {
-        $record = function (Tenant $tenant) use (&$copied, $succeeds): bool {
-            $copied[] = $tenant->id;
-
-            return $succeeds;
-        };
-
-        $this->app->instance(TenantFeatureSwitcher::class, new class($record) extends TenantFeatureSwitcher
-        {
-            public function __construct(private Closure $record) {}
-
-            protected function copySettings(Tenant $tenant, ?OutputInterface $output): bool
-            {
-                return ($this->record)($tenant);
-            }
-        });
     }
 
     /**
@@ -132,7 +105,7 @@ class TenantFeaturesTest extends TestCase
     public function test_the_matrix_lists_every_tenant_and_every_feature(): void
     {
         $tenant = $this->tenant('Alcaldía');
-        TenantFeature::PdfDocumentRestyle->activate($tenant);
+        TenantFeature::TreasuryLedger->activate($tenant);
         config(['features.force_off' => [TenantFeature::CounterRestyle->value]]);
 
         $this->actingAs(AdminUser::factory()->withPermissions('tenant-features.view')->create(), 'admin')
@@ -140,7 +113,7 @@ class TenantFeaturesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('tenant-features/Index', false)
-                ->where('tenants.0.features', [TenantFeature::PdfDocumentRestyle->value])
+                ->where('tenants.0.features', [TenantFeature::TreasuryLedger->value])
                 ->where('features', fn ($features) => collect($features)->pluck('value')->all() === array_column(TenantFeature::cases(), 'value'))
                 ->where('features', fn ($features) => collect($features)->firstWhere('value', 'counter-restyle')['forcedOff'] === true
                     && collect($features)->firstWhere('value', 'tenant-settings')['forcedOff'] === false));
@@ -151,26 +124,26 @@ class TenantFeaturesTest extends TestCase
         $admin = AdminUser::factory()->withPermissions('tenant-features.view', 'tenant-features.update')->create();
         $first = $this->tenant('Primero');
         $second = $this->tenant('Segundo');
-        TenantFeature::PdfDocumentRestyle->activate($second);
+        TenantFeature::CounterRestyle->activate($second);
 
         $this->actingAs($admin, 'admin');
         $this->save([
             ['tenant_id' => $first->id, 'feature' => 'treasury-ledger', 'on' => true],
             ['tenant_id' => $first->id, 'feature' => 'tenant-settings', 'on' => true],
-            ['tenant_id' => $second->id, 'feature' => 'pdf-document-restyle', 'on' => false],
+            ['tenant_id' => $second->id, 'feature' => 'counter-restyle', 'on' => false],
         ])->assertRedirect(route('admin.tenant-features.index'))
             ->assertSessionHas('admin.status', '3 cambios guardados.')
             ->assertSessionMissing('admin.error');
 
         $this->assertTrue(TenantFeature::TreasuryLedger->active($first));
         $this->assertTrue(TenantFeature::TenantSettings->active($first));
-        $this->assertFalse(TenantFeature::PdfDocumentRestyle->active($second));
+        $this->assertFalse(TenantFeature::CounterRestyle->active($second));
 
         $activity = Activity::query()->where('subject_id', $second->id)->sole();
         $this->assertSame('updated', $activity->event);
         $this->assertTrue($activity->causer->is($admin));
-        $this->assertSame(['funcionalidad pdf-document-restyle' => 'apagada'], $activity->attribute_changes['attributes']);
-        $this->assertSame(['funcionalidad pdf-document-restyle' => 'encendida'], $activity->attribute_changes['old']);
+        $this->assertSame(['funcionalidad counter-restyle' => 'apagada'], $activity->attribute_changes['attributes']);
+        $this->assertSame(['funcionalidad counter-restyle' => 'encendida'], $activity->attribute_changes['old']);
         $this->assertSame(2, Activity::query()->where('subject_id', $first->id)->count());
     }
 
@@ -204,30 +177,15 @@ class TenantFeaturesTest extends TestCase
         $this->assertTrue(TenantFeature::TreasuryLedger->active($tenant));
     }
 
-    public function test_tenant_settings_copies_the_settings_first_and_stays_off_if_that_fails(): void
+    public function test_tenant_settings_switches_like_any_other_feature(): void
     {
-        $copied = [];
-        $this->fakeSettingsCopy(false, $copied);
         $tenant = $this->tenant('Alcaldía');
         $this->actingAs(AdminUser::factory()->superAdmin()->create(), 'admin');
 
-        $this->save([['tenant_id' => $tenant->id, 'feature' => 'tenant-settings', 'on' => true]])
-            ->assertSessionMissing('admin.status')
-            ->assertSessionHas('admin.error', 'No se aplicó: Alcaldía: tenant-settings — no se pudieron copiar los datos de la entidad, quedó apagada');
-        $this->assertSame([$tenant->id], $copied);
-        $this->assertFalse(TenantFeature::TenantSettings->active($tenant));
-
-        $copied = [];
-        $this->fakeSettingsCopy(true, $copied);
-
         $this->save([['tenant_id' => $tenant->id, 'feature' => 'tenant-settings', 'on' => true]])->assertSessionHas('admin.status');
-        $this->assertSame([$tenant->id], $copied);
         $this->assertTrue(TenantFeature::TenantSettings->active($tenant));
 
-        // Turning it off copies nothing.
-        $copied = [];
         $this->save([['tenant_id' => $tenant->id, 'feature' => 'tenant-settings', 'on' => false]])->assertSessionHas('admin.status');
-        $this->assertSame([], $copied);
         $this->assertFalse(TenantFeature::TenantSettings->active($tenant));
     }
 

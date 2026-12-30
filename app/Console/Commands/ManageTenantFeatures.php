@@ -11,8 +11,7 @@ use Illuminate\Console\Command;
 /**
  * Shows and switches the features of `TenantFeature` per tenant. Every feature
  * is off until it is turned on here (or in the Admin's feature screens).
- * Switching goes through `TenantFeatureSwitcher`: turning on
- * `tenant-settings` first runs `tenants:copy-settings` for the tenant, and
+ * Switching goes through `TenantFeatureSwitcher`, and
  * every switch is logged.
  */
 class ManageTenantFeatures extends Command
@@ -66,13 +65,8 @@ class ManageTenantFeatures extends Command
         foreach ($tenants as $tenant) {
             // Kept as before for operators: a feature in FEATURES_FORCE_OFF
             // can still be stored, ready for when it leaves the list.
-            $outcome = $switcher->switch($feature, $tenant, (bool) $this->option('on'), output: $this->output, evenIfForcedOff: true);
+            $switcher->switch($feature, $tenant, (bool) $this->option('on'), output: $this->output, evenIfForcedOff: true);
 
-            if ($outcome === TenantFeatureSwitchOutcome::SettingsNotCopied) {
-                $this->error("{$tenant->id}: settings could not be copied, {$feature->value} left off");
-
-                return self::FAILURE;
-            }
 
             $this->info("{$tenant->id}: {$feature->value} ".($this->option('on') ? 'on' : 'off'));
         }

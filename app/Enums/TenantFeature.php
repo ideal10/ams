@@ -57,7 +57,6 @@ enum TenantFeature: string
         return match ($this) {
             self::TreasuryLedger,
             self::TenantSettings,
-            self::PdfDocumentRestyle,
             self::CounterRestyle => [],
         };
     }
@@ -73,7 +72,6 @@ enum TenantFeature: string
         return match ($this) {
             self::TreasuryLedger,
             self::TenantSettings,
-            self::PdfDocumentRestyle,
             self::CounterRestyle => [],
         };
     }

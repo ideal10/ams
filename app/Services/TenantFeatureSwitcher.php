@@ -14,9 +14,6 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Turns a `TenantFeature` on or off for a tenant, for `tenants:feature` and
  * the Admin's feature screens alike:
  *
- * - turning `tenant-settings` on first runs `tenants:copy-settings` for the
- *   tenant, so the tenant database's copy is complete before it is read; if
- *   the copy fails the feature stays off;
  * - a feature in `FEATURES_FORCE_OFF` is refused (unless the caller allows
  *   it), since storing it would change nothing until it leaves the list;
  * - every switch that changes something is logged on the tenant in the
@@ -36,10 +33,6 @@ class TenantFeatureSwitcher
             return TenantFeatureSwitchOutcome::ForcedOff;
         }
 
-        if ($on && $feature === TenantFeature::TenantSettings && ! $this->copySettings($tenant, $output)) {
-            return TenantFeatureSwitchOutcome::SettingsNotCopied;
-        }
-
         $wasOn = $feature->active($tenant);
 
         $on ? $feature->activate($tenant) : $feature->deactivate($tenant);
@@ -49,15 +42,6 @@ class TenantFeatureSwitcher
         }
 
         return TenantFeatureSwitchOutcome::Switched;
-    }
-
-    /**
-     * Copies the tenant's central settings into its database; the copy only
-     * fills values the tenant does not have yet.
-     */
-    protected function copySettings(Tenant $tenant, ?OutputInterface $output): bool
-    {
-        return Artisan::call('tenants:copy-settings', ['--tenant' => [$tenant->getTenantKey()]], $output) === Command::SUCCESS;
     }
 
     /**
