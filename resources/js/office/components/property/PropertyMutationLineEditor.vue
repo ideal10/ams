@@ -239,8 +239,8 @@ onMounted(() => {
                                 <UiInput label="Tasa por mil (‰)" disabled :model-value="lookups.get(line)?.snapshot?.record?.rate_per_mille ?? '—'"></UiInput>
                             </UiFormGrid>
                             <UiTable :columns="ownerColumns" :rows="(lookups.get(line)?.snapshot?.owners ?? []).map((owner) => ({ ...owner, id: owner.order }))" dense>
-                                <template #cell-identification-type="{ row }">{{ row.identification_type?.toUpperCase() }}</template>
-                                <template #cell-is-main="{ row }"><UiCheckbox :model-value="row.is_main" disabled></UiCheckbox></template>
+                                <template #cell-identification_type="{ row }">{{ row.identification_type?.toUpperCase() }}</template>
+                                <template #cell-is_main="{ row }"><UiCheckbox :model-value="row.is_main" disabled></UiCheckbox></template>
                             </UiTable>
                         </fieldset>
                         <div v-if="lookups.get(line)?.snapshot?.record && !hasReplacement(line)">
@@ -300,7 +300,7 @@ onMounted(() => {
                         <template #cell-name="{ row }">
                             <UiInput v-model="row.owner.name" aria-label="Nombre" size="sm" :error="ownerError(index, row.ownerIndex, 'name')"></UiInput>
                         </template>
-                        <template #cell-identification-type="{ row }">
+                        <template #cell-identification_type="{ row }">
                             <UiSelect
                                 v-model="row.owner.identification_type"
                                 aria-label="Tipo doc."
@@ -309,10 +309,10 @@ onMounted(() => {
                                 :error="ownerError(index, row.ownerIndex, 'identification_type')"
                             ></UiSelect>
                         </template>
-                        <template #cell-identification-number="{ row }">
+                        <template #cell-identification_number="{ row }">
                             <UiInput v-model.trim="row.owner.identification_number" aria-label="Documento" size="sm" :error="ownerError(index, row.ownerIndex, 'identification_number')"></UiInput>
                         </template>
-                        <template #cell-is-main="{ row }">
+                        <template #cell-is_main="{ row }">
                             <input
                                 type="radio"
                                 class="accent-primary"

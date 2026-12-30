@@ -41,7 +41,7 @@ function toggleYear(year: number, checked: boolean) {
 
 <template>
     <UiTable :columns="columns" :rows="rows" row-key="fiscal_year" dense>
-        <template #head-fiscal-year>
+        <template #head-fiscal_year>
             <span class="inline-flex items-center gap-2">
                 <UiCheckbox
                     aria-label="Seleccionar todas las vigencias"
@@ -52,7 +52,7 @@ function toggleYear(year: number, checked: boolean) {
                 Vigencia
             </span>
         </template>
-        <template #cell-fiscal-year="{ row }">
+        <template #cell-fiscal_year="{ row }">
             <UiCheckbox
                 :label="String(row.fiscal_year)"
                 :model-value="selected.includes(row.fiscal_year)"
@@ -60,8 +60,8 @@ function toggleYear(year: number, checked: boolean) {
                 @update:model-value="toggleYear(row.fiscal_year, Boolean($event))"
             ></UiCheckbox>
         </template>
-        <template #cell-total-value="{ row }">{{ formatCurrency(Number(row.total_value)) }}</template>
-        <template #cell-total-interest="{ row }">{{ formatCurrency(Number(row.total_interest)) }}</template>
+        <template #cell-total_value="{ row }">{{ formatCurrency(Number(row.total_value)) }}</template>
+        <template #cell-total_interest="{ row }">{{ formatCurrency(Number(row.total_interest)) }}</template>
         <template #cell-total="{ row }">{{ formatCurrency(Number(row.total)) }}</template>
         <template #cell-prescribed="{ row }">
             <UiBadge v-if="row.prescribed" tone="success" label="Prescrita"></UiBadge>
