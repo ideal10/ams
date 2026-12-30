@@ -66,9 +66,17 @@ install:
     {{sail}} composer install
     {{sail}} npm install
 
+# Test runs share the test databases, the SSR ports and the storage fakes, so
+# only one runs at a time in a checkout: a second one waits for this lock.
+test_lock := "flock storage/framework/testing/run.lock"
+
 # Run PHPUnit tests, e.g. `just test tests/Feature/ExampleTest.php`
 test *args:
-    {{sail}} test --compact {{args}}
+    {{test_lock}} {{sail}} test --compact {{args}}
+
+# Run the whole suite in parallel, e.g. `just test-all --processes=20`
+test-all *args:
+    {{test_lock}} {{sail}} test --parallel --compact {{args}}
 
 # Format PHP with Pint (only dirty files)
 pint:

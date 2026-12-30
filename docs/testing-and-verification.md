@@ -21,6 +21,19 @@ single tenant-aware base class; the earlier `TestTenantCase` has been removed
 and all Office unit tests now extend `TenantTestCase` instead of the plain
 `TestCase`.
 
+## Running Tests in One Checkout
+
+The main checkout is both the dev environment and the test environment. The dev
+server can stay up while tests run.
+
+- `just test <file>` or `just test --filter=<name>`: a focused run.
+- `just test-all`: the whole suite in parallel.
+
+Runs share the test databases and the storage fakes, so these
+recipes hold a lock and a second run waits for the first. People and agents that
+work on the checkout at the same time should use them instead of calling
+`artisan test`, and should not edit the same files or switch branches.
+
 ## What to Test First
 
 Prioritize tests around:
