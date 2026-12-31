@@ -172,8 +172,8 @@ Ejemplos actuales:
 - `PropertyTaxDocumentGenerationService`;
 - `ElectronicPaymentService` (con las implementaciones de proveedor
   `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`);
-- `FinancieroPayrollSheetAudit` (entradas de auditoría de planillas, vía `FinancieroApiClient`);
-- `FinancieroPropertyTaxLiquidation` (espejo transitorio de facturas hacia `tesoliquidapredial*` de Financiero, vía `FinancieroApiClient`; ver `puente-financiero.md`).
+- `FinancieroPostingRecorder` (todo lo que AMS le debe a Financiero, como filas que envía `ProcessFinancieroPosting`; ver `puente-financiero.md`);
+- `FinancieroPropertyTaxLiquidation` (arma la copia transitoria de una factura en `tesoliquidapredial*` de Financiero; ver `puente-financiero.md`).
 
 Usar un servicio cuando:
 

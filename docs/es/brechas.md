@@ -88,7 +88,8 @@ de auditoría (`api/audit-entries.php`, usado solo por
 subida/anulada") fue reemplazado por un `api/payroll-sheet-audit.php` +
 servicio `FinancieroPayrollSheetAudit` acotados y de propósito específico,
 siguiendo la convención de endpoint de propósito único usada en todo el resto
-del bridge.
+del bridge. Desde el 2026-12-31 la entrada es una fila del registro de
+contabilizaciones, guardada junto con la carga o la anulación.
 
 **Brecha de `raw_planillas` — cerrada el 2026-07-21.** La tabla faltante
 señalada previamente resultó ser una brecha mayor que "agregar una
@@ -857,7 +858,7 @@ lados). Contexto de diseño completo:
   contraseña en este flujo (el antiguo round trip a `/verify-credentials` se
   eliminó, commit `7500b28d`).
 - **Dirección AMS → financiero**: `FinancieroApiClient` (HTTP, no BD cruda)
-  respalda a `FinancieroPayrollSheetAudit`,
+  respalda la auditoría de las planillas,
   `FinancieroForgivenessVoucher` y `FinancieroElectronicPaymentVoucher`, todos
   ya fuera de `Tenant::legacyDatabase()`. El `api/` de financiero tiene
   `payroll-sheet-audit`, `forgiveness-vouchers`,
@@ -882,7 +883,7 @@ lados). Contexto de diseño completo:
   para la caja de Financiero. `api/property-tax-liquidations.php` y
   `api/property-tax-liquidation-state.php` ahora reflejan las filas de `Invoice`
   (`idpredial = consecutive` explícito; abierta `S`, pagada `P`, anulada `N`), a cargo de
-  `FinancieroPropertyTaxLiquidation` y el job en cola `SyncPropertyTaxLiquidation`.
+  `FinancieroPropertyTaxLiquidation` y el registro de contabilizaciones (`sync`).
   El cobro administrativo viaja en `_desc.cobro_papeleria` del último año. **Aún no se
   ha probado contra una base de datos real de Financiero.**
 - **Retirar el espejo `tesoliquidapredial*` (abierto).** Objetivo: AMS es dueño de la
@@ -894,7 +895,7 @@ lados). Contexto de diseño completo:
   (`cont-/ccp-/presu-recibocaja-reflejar*`, `presu-reflejarrecibosmasivo.php`,
   `ReconocimientoLiquidacionModel`, `AuxiliarIngresosModel`); auditar que las facturas
   migradas por DFU tengan detalle por año antes de quitar el respaldo legacy. Luego
-  eliminar los dos endpoints, `FinancieroPropertyTaxLiquidation` y `SyncPropertyTaxLiquidation`.
+  eliminar los dos endpoints, `FinancieroPropertyTaxLiquidation`, su handler y sus mensajes.
 
 **Endurecimiento del cliente del lado de financiero (2026-07-27 al
 2026-07-30, en el repositorio `ams/financiero`):**
@@ -968,7 +969,7 @@ escritura separado del formulario de Admin). Este es un paso intencional
 hacia el estado final: **ningún código de AMS debería conectarse
 directamente a la base de datos de Financiero** — los siete sitios de
 llamada restantes deberían migrar a `FinancieroApiClient` (HTTP) de la misma
-forma en que ya lo hizo `FinancieroPayrollSheetAudit` (los importadores de una
+forma en que ya lo hizo la auditoría de planillas (los importadores de una
 sola vez como `migrate:dfu` y `treasury:import-document-settings` leen la base
 legacy por diseño),
 y una vez hecho eso, `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, y

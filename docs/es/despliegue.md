@@ -137,6 +137,7 @@ de la app corre `php artisan config:cache` al arrancar usando estos valores.
 | `QUEUE_WORKERS` | app | Procesos worker de colas por réplica, por defecto `1` |
 | `QUEUE_MEMORY_LIMIT` | app | `memory_limit` de PHP para cada worker de colas, por defecto `2G` |
 | `QUEUE_TRIES` | app | `queue:work --tries` para jobs sin `$tries` propio, por defecto `3` |
+| `BRIDGE_WORKERS` | app | Workers de la cola `financiero` por réplica, por defecto `2` |
 
 ### Frontend (leídas por el build al arrancar)
 
@@ -204,7 +205,7 @@ Requerido si las funcionalidades en tiempo real están activas:
 
 | Nodo | Imagen | Ejecuta | Réplicas |
 |---|---|---|---|
-| App | `ams-app` | supervisord: `web` (FrankenPHP) y `queue` (`queue:work` × `QUEUE_WORKERS`) | N, detrás del balanceador |
+| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`) y `bridge` (la cola `financiero` × `BRIDGE_WORKERS`) | N, detrás del balanceador |
 | Schedule | `ams-schedule` | migraciones (si `RUN_MIGRATIONS=true`), luego `schedule:work` | **exactamente 1** |
 
 Ambos entrypoints cargan `docker/deploy/entrypoints/base.sh`, que valida las
@@ -342,6 +343,14 @@ Configuración por defecto del worker:
 php artisan queue:work --sleep=3 --tries=3
 ```
 
+Lo que AMS envía a Financiero tiene su propia cola y su propio worker, así que nada de lo
+anterior lo retrasa (ver [el puente](puente-financiero.md#registro-de-contabilizaciones)).
+Sin este worker no llega nada a Financiero:
+
+```sh
+php artisan queue:work --queue=financiero --timeout=60 --sleep=1 --tries=1
+```
+
 Ajustar `--tries` y `--timeout` según el job más largo esperado. Los jobs de
 generación masiva pueden tomar varios minutos para tenants grandes.
 
@@ -365,8 +374,12 @@ Después de cada despliegue a producción:
   `redis`.
 - [ ] Confirmar que el nodo schedule registró sus migraciones y está corriendo
   (solo una instancia).
-- [ ] Confirmar que cada réplica app está saludable (`/up`) y sus workers de
-  colas corren.
+- [ ] Confirmar que cada réplica app está saludable (`/up`) y sus workers `queue` y
+  `bridge` corren.
+- [ ] Solo en la versión que activa el registro de contabilizaciones para todos: con la
+  cola vacía, ejecutar `treasury:backfill-financiero-postings` una vez, después de las
+  migraciones y antes de que vuelvan el tráfico y los workers. Una prescripción o
+  exoneración restaurada antes se enviaría como si nunca se hubiera contabilizado.
 - [ ] Verificar login de Admin en `https://APP_DOMAIN/admin/login`.
 - [ ] Verificar login del funcionario en `https://<subdominio>.APP_DOMAIN/login`.
 - [ ] Verificar que la descarga de un PDF funciona (dompdf, con las fuentes PDF

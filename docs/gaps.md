@@ -88,7 +88,8 @@ audit-entries bridge (`api/audit-entries.php`, only used by
 `PayrollSheetController` for "payroll sheet uploaded/voided" audit entries)
 was replaced with a narrow, purpose-built `api/payroll-sheet-audit.php` +
 `FinancieroPayrollSheetAudit` service, matching the single-purpose-endpoint
-convention used everywhere else in the bridge.
+convention used everywhere else in the bridge. Since 2026-12-31 the entry is a row of
+the posting log, recorded with the upload or the void.
 
 **`raw_planillas` gap — closed 2026-07-21.** The previously-flagged missing
 table turned out to be a larger gap than "add a migration": the backing
@@ -542,7 +543,7 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   token. No password is ever sent to or stored by AMS for this flow (the
   earlier `/verify-credentials` round trip was dropped, commit `7500b28d`).
 - **AMS → financiero direction**: `FinancieroApiClient` (HTTP, not raw DB)
-  backs `FinancieroPayrollSheetAudit`,
+  backs the payroll sheets' audit lines,
   `FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`,
   `FinancieroAgreementPaymentVoucher`, `FinancieroBankAccounts`,
   `FinancieroCashReceipt`,
@@ -578,7 +579,7 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   `ContabilidadPrescripcion` were deleted 2026-10-25).
   `PredialTransactionContabilidad` was deleted 2026-08-17 and the dead
   `FinancieroPropertyTaxAssessmentStorage` stub 2026-10-13; the stub's job is
-  now done by the `tesoliquidapredial*` mirror (`SyncPropertyTaxLiquidation` →
+  now done by the `tesoliquidapredial*` mirror (`FinancieroPostingRecorder::sync()` →
   `FinancieroPropertyTaxLiquidation` → financiero `api/property-tax-liquidations.php`).
   `PayrollSheetController` is the only one left.
 
@@ -648,7 +649,7 @@ four remaining call sites listed above (seven at the time) are unchanged for now
 migration, since that's a separate write path from the admin form). This is an
 intentional step toward the end state: **no AMS code should connect directly
 to Financiero's database** — all remaining call sites should migrate to
-`FinancieroApiClient` (HTTP) the same way `FinancieroPayrollSheetAudit` already
+`FinancieroApiClient` (HTTP) the same way the payroll sheets' audit lines already
 did (one-time importers such as `migrate:dfu` and `treasury:import-document-settings`
 read the legacy database by design), and once that's done
 `Tenant::legacyDatabase()`, `legacyDatabaseClose()`, and

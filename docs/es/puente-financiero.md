@@ -24,8 +24,7 @@ Existen dos direcciones independientes, cada una con su propia autenticación:
    predial y nómina que ahora viven en AMS.
 2. **AMS → financiero**: AMS llama a un pequeño conjunto de endpoints que
    financiero todavía expone, para datos que aún no se han migrado
-   (`FinancieroPayrollSheetAudit`, `FinancieroCashReceipt`,
-   `FinancieroBankAccounts`) y para
+   (`FinancieroCashReceipt`, `FinancieroBankAccounts`) y para
    registrar comprobantes contables en él (`FinancieroForgivenessVoucher`,
    `FinancieroElectronicPaymentVoucher`).
 
@@ -97,11 +96,12 @@ durante la migración.
 
 - `FinancieroApiClient` (cliente HTTP, no acceso directo a BD) es el
   equivalente del lado AMS para llamadas en la dirección contraria.
-  Actualmente respalda a `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  Actualmente respalda la auditoría de las planillas (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) y
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) y
-  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
-  `/property-tax-liquidation-state`; un **espejo transitorio**, ver abajo) y
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`, y
+  `/property-tax-liquidation-state` en un Financiero anterior; un **espejo
+  transitorio**, ver abajo) y
   `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
   `/ica-electronic-payment-voucher`; ver abajo).
   Seguir el mismo patrón de client-wrapper usado allí para cualquier nueva
@@ -112,33 +112,32 @@ durante la migración.
 
 ### Funcionalidades por tenant
 
-El registro de tesorería y el registro de contabilizaciones llegan apagados. Cada
-uno es una `TenantFeature` (Pennant, guardada en la base central, por id de
-tenant), apagada hasta que un operador la enciende para un tenant:
+El registro de tesorería llega apagado. Es una `TenantFeature` (Pennant, guardada en
+la base central, por id de tenant), apagada hasta que un operador la enciende para un
+tenant:
 
 | Funcionalidad | Apagada (por defecto) | Encendida |
 |---|---|---|
 | `treasury-ledger` | No se escribe el registro; las pantallas de cuentas del contribuyente responden 404 y el acuerdo no muestra el progreso | Se escribe y se muestra el registro |
-| `financiero-posting-log` | Cada documento se contabiliza con su propio job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), como antes del registro; la pantalla de contabilizaciones responde 404 | Las contabilizaciones pasan por el registro de abajo |
 
+El puente no tiene interruptor: todas las entidades envían por el registro de abajo.
 La versión de Financiero que tiene cada entidad no es una funcionalidad: AMS se la
 pregunta (ver "Qué puede recibir cada Financiero").
 
 - `php artisan tenants:feature` lista las funcionalidades de cada tenant;
   `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (o `--off`)
   cambia una. Sin `--tenant` aplica a todos.
-- `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` apaga
-  funcionalidades para todos los tenants, sin importar lo guardado.
-- Encienda `financiero-posting-log` y luego ejecute
-  `treasury:backfill-financiero-postings`; encienda `treasury-ledger` y luego
-  `treasury:backfill-agreement-ledger`. Los comandos de backfill, reparación y
-  contabilizaciones detenidas omiten los tenants con la funcionalidad apagada.
+- `FEATURES_FORCE_OFF=treasury-ledger` apaga funcionalidades para todos los tenants,
+  sin importar lo guardado.
+- Encienda `treasury-ledger` y luego ejecute `treasury:backfill-agreement-ledger`. Los
+  comandos de backfill y reparación del registro de tesorería omiten los tenants que lo
+  tienen apagado.
 
 ### Qué puede recibir cada Financiero
 
 `BridgeHealth` consulta `GET /api/health` y guarda la respuesta en la única fila de
 `financiero_bridge_state` del tenant: el contrato que habla y sus `capabilities`.
-Pregunta antes del primer mensaje, cada cinco minutos con el barrido, y de inmediato
+Pregunta antes del primer mensaje, cada cinco minutos con el mantenimiento, y de inmediato
 cuando una respuesta no encaja con lo que sabía. Una respuesta que no es un estado
 conserva lo último conocido y anota el motivo (`check_error`).
 
@@ -151,7 +150,8 @@ conserva lo último conocido y anota el motivo (`check_error`).
 - Lo que un Financiero anterior haría mal espera en `waiting` y sale solo cuando el
   estado informa la capacidad: la reversa de un pago electrónico
   (`electronic_reversal`) y todo comprobante que se registra otra vez después de una
-  reversa (`booking_cycles`). También un mensaje cuyo endpoint no tiene.
+  reversa (`booking_cycles`). También una línea de auditoría de planilla que quizás ya
+  tenga, porque agrega una en cada llamada, y un mensaje cuyo endpoint no tiene.
 
 El contrato son archivos de ejemplo, iguales en ambos repositorios
 (`tests/Fixtures/FinancieroBridge/v1` aquí, `tests/Fixtures/AmsBridge/v1` allá). Cada
@@ -162,13 +162,14 @@ todos. Cambiar un ejemplo es cambiar ambas copias y el digest en ambas clases
 
 ### Registro de contabilizaciones
 
-Todo lo que AMS debe registrar en Contabilidad es una fila de
+Todo lo que AMS le debe a Financiero es una fila de
 `financiero_postings` (`FinancieroPosting`), escrita en la misma transacción que
 el pago o documento, de modo que un job perdido nunca la pierde. Reemplaza los
-jobs `PostAgreementPaymentVoucher`, `PostSettlementVoucher` y
-`PostElectronicPaymentVoucher`, que solo quedan para los que ya estaban en cola
-al desplegar. Cada una tiene una operación (`voucher`, `voucher_reversal`,
-`manual_booking`), un estado, una `idempotency_key` única y un ciclo
+jobs `PostAgreementPaymentVoucher`, `PostSettlementVoucher`,
+`PostElectronicPaymentVoucher` y `SyncPropertyTaxLiquidation`, que quedan una versión
+más solo para los que ya estaban en cola al desplegar. Cada una tiene una operación
+(`voucher`, `voucher_reversal`, `manual_booking`, `sync` para la copia de una factura,
+`audit` para la auditoría de una planilla), un estado, una `idempotency_key` única y un ciclo
 (`booking_cycle`): cuántas veces se contabilizó y reversó antes el documento. Un
 comprobante y su reversa comparten ciclo; el siguiente comprobante usa el
 siguiente.
@@ -212,14 +213,25 @@ Las de un mismo documento salen en orden (`FinancieroPostingOrder`):
   `resolved` a mano. Si esa reversa falla, lo retiene: se reintenta o se registra a
   mano, y el comprobante sigue.
 
-`treasury:dispatch-stalled-postings` (cada 5 minutos) actualiza el estado, reintenta el
-mensaje que detuvo una entidad, libera las que estaban en `waiting` y reenvía las
-detenidas;
+Los envíos tienen su propia cola, `financiero`, y su propio worker (`bridge` en
+`docker/deploy/supervisord.conf`, con `BRIDGE_WORKERS` procesos): una generación masiva
+en la cola por defecto no los retrasa.
+
+`financiero:maintain` (cada minuto; antes `treasury:dispatch-stalled-postings`, que
+todavía funciona) pone en esa cola un `BridgeMaintenance` por entidad activa. Actualiza
+el estado si tiene más de cinco minutos, reintenta el mensaje que detuvo la entidad,
+libera las que estaban en `waiting`, reenvía las detenidas (200 por vez, las más antiguas
+primero) y pide a Financiero que envíe lo que le debe a AMS (`/ams-outbox-flush`, si
+informa `outbox`), también con la entidad en pausa. Escribe `worker_seen_at`: más de cinco
+minutos sin él significa que el worker o el scheduler está caído.
+
 `treasury:list-unposted-vouchers` lista las que requieren atención. Tesorería →
 Contabilización en Financiero las muestra y permite reintentar una fallida, en espera o
 detenida, y marcar como registrada una fallida, en espera o manual.
 
-`treasury:backfill-financiero-postings [--tenant=]` crea las de documentos
+`treasury:backfill-financiero-postings [--tenant=]` se ejecuta una vez por entorno,
+justo después de las migraciones y antes de que vuelvan el tráfico y los workers, para
+todos los tenants activos. Crea las de documentos
 anteriores al registro sin enviar nada; no toca los que ya tienen un comprobante o
 una reversa. **Vaciar la cola antes de ejecutarlo.** Si
 aún queda en cola un job antiguo, su contabilización parece terminada pero no
@@ -388,12 +400,26 @@ de redondeo. El recibo es por la cuota, no por toda la liquidación.
 Las facturas de AMS se reflejan en las tablas legacy `tesoliquidapredial` /
 `_det` / `_desc` de financiero, con el `consecutive` de la factura como clave
 (el `idpredial` de financiero está definido para coincidir con él). Esto
-reemplaza a `OldLiquidacion` de v0.1. El job en cola `SyncPropertyTaxLiquidation`
-llama a `FinancieroPropertyTaxLiquidation` (upsert y luego estado `S`/`P`/`N`)
-cuando una factura se crea, se paga o se revierte el pago
-(`PaymentReconciliationService`), se anula, se restaura o se elimina (UI de
-funcionarios, llamada de anulación de financiero,
-`treasury:annul-expired-invoices`). Se reflejan `Invoice` y `AuthorizedInvoice`:
+reemplaza a `OldLiquidacion` de v0.1. Cada cambio que Financiero debe ver crea un envío
+(`FinancieroPostingRecorder::sync()`) en su misma transacción: una factura se emite, se
+paga o se revierte el pago (`PaymentReconciliationService`), se anula o se restaura
+(`IsPayableInvoice`). El personal no puede eliminarla: eliminar la anula, porque su número
+sigue en Financiero, en los códigos de barras y en la pasarela.
+
+- La clave es `invoice:{consecutive}:sync:{revision}`. El contenido
+  (`FinancieroPropertyTaxLiquidation::message()`, con estado `S`/`P`/`N`) se lee al salir,
+  así que los cambios anteriores a la salida comparten la revisión. Un cambio posterior
+  recibe la siguiente y cancela las anteriores (`skipped`).
+- Financiero conserva la revisión más alta. Si responde `superseded` con una a la que AMS
+  nunca llegó, AMS se restauró de una copia de seguridad: la factura sale otra vez por
+  encima de ella.
+- Una factura cuyo predio no tiene propietario principal se rechaza (`data.payer_missing`)
+  y sale otra vez cuando se guarda un propietario del predio.
+- Un Financiero anterior la recibe en dos llamadas, contenido y luego estado
+  (`OldInvoiceSync`). El estado de una factura pagada o anulada se envía aunque rechace el
+  contenido.
+
+Se reflejan `Invoice` y `AuthorizedInvoice`:
 comparten una serie de consecutivos, así que no colisionan en `idpredial`; los
 acuerdos tienen su propia serie y no se reflejan.
 
@@ -402,8 +428,8 @@ Existe solo porque `teso-recibocaja.php`, las páginas `*-recibocaja-reflejar*` 
 leen esas tablas. **Intención: AMS es dueño de la factura de punta a punta.**
 El espejo se retira haciendo que esos lectores obtengan la factura desde AMS
 (ver `brechas.md` §6, "Retirar el espejo `tesoliquidapredial*`"), y luego se
-eliminan los dos endpoints `api/property-tax-liquidation*.php`, el servicio y
-el job.
+eliminan los dos endpoints `api/property-tax-liquidation*.php`, el servicio, su
+handler y sus mensajes.
 
 ### Rutas de lectura que reemplazan el espejo y las tablas gen-1
 
@@ -547,6 +573,6 @@ esto; no agregar un nuevo sitio de llamada sin protección.
 1. Agregar un script PHP plano bajo `api/` (ver `api/payroll-sheet-audit.php`
    para el patrón actual) que llame primero a `ams_require_inbound_token()`,
    antes de tocar cualquier dato del request.
-2. Hacer que `FinancieroApiClient` (lado AMS) lo llame, siguiendo el patrón
-   existente de `FinancieroPayrollSheetAudit` en lugar de
+2. Hacer que `FinancieroApiClient` (lado AMS) lo llame, siguiendo las clases de
+   mensaje existentes y el registro de contabilizaciones, en lugar de
    agregar una nueva lectura directa con `Tenant::legacyDatabase()`.

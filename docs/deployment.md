@@ -132,6 +132,7 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `QUEUE_WORKERS` | app | Queue worker processes per replica, default `1` |
 | `QUEUE_MEMORY_LIMIT` | app | PHP `memory_limit` for each queue worker, default `2G` |
 | `QUEUE_TRIES` | app | `queue:work --tries` for jobs without their own `$tries`, default `3` |
+| `BRIDGE_WORKERS` | app | Workers of the `financiero` queue per replica, default `2` |
 
 ### Frontend (read by the boot build)
 
@@ -215,7 +216,7 @@ if real-time features are active:
 
 | Node | Image | Runs | Replicas |
 |---|---|---|---|
-| App | `ams-app` | supervisord: `web` (FrankenPHP) and `queue` (`queue:work` × `QUEUE_WORKERS`) | N, behind the load balancer |
+| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`) and `bridge` (the `financiero` queue × `BRIDGE_WORKERS`) | N, behind the load balancer |
 | Schedule | `ams-schedule` | migrations (if `RUN_MIGRATIONS=true`), then `schedule:work` | **exactly 1** |
 
 Both entrypoints source `docker/deploy/entrypoints/base.sh`, which checks the
@@ -368,6 +369,14 @@ Default queue worker config:
 php artisan queue:work --timeout=10850 --sleep=3 --tries=3
 ```
 
+What AMS sends Financiero has its own queue and worker, so none of the above holds it
+back (see [the bridge](financiero-bridge.md#posting-log)). Without this worker nothing
+reaches Financiero:
+
+```sh
+php artisan queue:work --queue=financiero --timeout=60 --sleep=1 --tries=1
+```
+
 The mass-generation and import jobs declare a 10800s `$timeout`, are
 `ShouldBeUnique` and run with `$tries = 1` (a retry would restart from scratch and
 duplicate documents). A connection's `retry_after` must stay above the longest job
@@ -398,8 +407,12 @@ After every production deploy:
   `redis`.
 - [ ] Confirm the schedule node logged its migrations and is running (one
   instance only).
-- [ ] Confirm every app replica is healthy (`/up`) and its queue workers are
-  running.
+- [ ] Confirm every app replica is healthy (`/up`) and its `queue` and `bridge`
+  workers are running.
+- [ ] Only in the release that turns the Financiero posting log on for everyone: with the
+  queue drained, run `treasury:backfill-financiero-postings` once, after the migrations
+  and before traffic and workers return. A settlement restored before it would be sent as
+  if it had never been booked.
 - [ ] Verify Admin login at `https://APP_DOMAIN/admin/login`.
 - [ ] Verify tenant login at `https://<tenant-subdomain>.APP_DOMAIN/login`.
 - [ ] Verify a PDF download completes (dompdf, with the built-in

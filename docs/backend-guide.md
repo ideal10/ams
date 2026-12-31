@@ -160,8 +160,8 @@ Current examples:
 - `PropertyTaxDocumentGenerationService`;
 - `ElectronicPaymentService` (with `WompiElectronicPaymentService` and
   `EcollectElectronicPaymentService` provider implementations);
-- `FinancieroPayrollSheetAudit` (payroll-sheet audit entries, via `FinancieroApiClient`);
-- `FinancieroPropertyTaxLiquidation` (transitional mirror of invoices into Financiero's `tesoliquidapredial*`, via `FinancieroApiClient`; see `financiero-bridge.md`).
+- `FinancieroPostingRecorder` (everything AMS owes Financiero, as rows sent by `ProcessFinancieroPosting`; see `financiero-bridge.md`);
+- `FinancieroPropertyTaxLiquidation` (builds the transitional copy of an invoice in Financiero's `tesoliquidapredial*`; see `financiero-bridge.md`).
 
 Use a service when:
 

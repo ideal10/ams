@@ -23,8 +23,7 @@ Two independent directions exist, each with its own auth:
    `/office/api/financiero/*` JSON API for property-tax and payroll data
    that now lives in AMS.
 2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
-   exposes, for data that hasn't migrated yet (`FinancieroPayrollSheetAudit`,
-   `FinancieroCashReceipt`, `FinancieroBankAccounts`) and to push accounting vouchers into it
+   exposes, for data that hasn't migrated yet (`FinancieroCashReceipt`, `FinancieroBankAccounts`) and to push accounting vouchers into it
    (`FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
@@ -87,11 +86,12 @@ iframe so staff don't need two separate UIs during the migration.
 ### AMS → financiero direction
 
 - `FinancieroApiClient` (HTTP client, not raw DB) is the AMS-side equivalent
-  for calls going the other way. It currently backs `FinancieroPayrollSheetAudit` (`/payroll-sheet-audit`),
+  for calls going the other way. It currently backs the payroll sheets' audit lines (`/payroll-sheet-audit`),
   `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
   `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
-  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`,
-  `/property-tax-liquidation-state`; a **transitional mirror**, see below) and
+  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`, and
+  `/property-tax-liquidation-state` on an old Financiero; a **transitional
+  mirror**, see below) and
   `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
   `/ica-electronic-payment-voucher`; see below). Follow the same client-wrapper pattern used
   there for any new AMS → financiero call — do not add a new
@@ -100,33 +100,30 @@ iframe so staff don't need two separate UIs during the migration.
 
 ### Features per tenant
 
-The ledger and the posting log ship turned off. Each is a `TenantFeature`
-(Pennant, stored centrally, scoped by tenant id), off until an operator turns it
-on for a tenant:
+The ledger ships turned off. It is a `TenantFeature` (Pennant, stored centrally,
+scoped by tenant id), off until an operator turns it on for a tenant:
 
 | Feature | Off (default) | On |
 |---|---|---|
 | `treasury-ledger` | No ledger rows are written; the taxpayer account screens answer 404 and the agreement page has no progress card | The ledger below is written and shown |
-| `financiero-posting-log` | Each document is booked by its own job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), as before the posting log; the postings screen answers 404 | Bookings go through the posting log below |
 
+The bridge itself has no switch: every entity sends through the posting log below.
 Which release each entity's Financiero runs is not a feature: AMS asks it (see
 "What each Financiero can take").
 
 - `php artisan tenants:feature` lists every tenant's features;
   `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (or `--off`)
   switches one. Without `--tenant` it applies to every tenant.
-- `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` turns features off
-  for every tenant, whatever was stored (a kill switch).
-- Turn on `financiero-posting-log` and then run
-  `treasury:backfill-financiero-postings`; turn on `treasury-ledger` and then run
-  `treasury:backfill-agreement-ledger`. The backfill, repair and stalled-posting
-  commands skip tenants with their feature off.
+- `FEATURES_FORCE_OFF=treasury-ledger` turns features off for every tenant,
+  whatever was stored (a kill switch).
+- Turn on `treasury-ledger` and then run `treasury:backfill-agreement-ledger`. The
+  ledger's backfill and repair commands skip tenants with it off.
 
 ### What each Financiero can take
 
 `BridgeHealth` asks `GET /api/health` and keeps the answer in the tenant's single
 `financiero_bridge_state` row: the contract it speaks and its `capabilities`. It
-asks before the first message ever sent, every five minutes with the sweep, and at
+asks before the first message ever sent, every five minutes with the maintenance, and at
 once when an answer does not fit what it knew. An answer that is not a health
 keeps the last known value and records why (`check_error`).
 
@@ -139,7 +136,8 @@ keeps the last known value and records why (`check_error`).
 - What an older Financiero would get wrong waits in `waiting` and leaves by itself
   once health reports the capability: an electronic payment's reversal
   (`electronic_reversal`) and any voucher booked again after a reversal
-  (`booking_cycles`). So does a message whose endpoint it does not have.
+  (`booking_cycles`). So does a payroll audit line it may already have, since it adds
+  one on every call, and a message whose endpoint it does not have.
 
 The contract is a set of example files, the same in both repositories
 (`tests/Fixtures/FinancieroBridge/v1` here, `tests/Fixtures/AmsBridge/v1` there).
@@ -150,10 +148,11 @@ both copies and the digest in both `Contract` classes.
 
 ### Posting log
 
-Every booking AMS owes Contabilidad is a row in `financiero_postings`
+Everything AMS owes Financiero is a row in `financiero_postings`
 (`FinancieroPosting`), written in the same database transaction as the
-payment or document it books (an outbox), so a lost job never loses it. Each
-posting has an operation (`voucher`, `voucher_reversal`, `manual_booking`), a
+payment or document it is about (an outbox), so a lost job never loses it. Each
+posting has an operation (`voucher`, `voucher_reversal`, `manual_booking`, `sync`
+for an invoice's copy, `audit` for a payroll sheet's audit line), a
 status and a unique `idempotency_key` (`{morph}:{id}:{operation}:{cycle}`). The
 cycle (`booking_cycle`) counts how many times the document was booked and
 reversed before: a voucher and its reversal share one, and the next voucher (a
@@ -174,7 +173,8 @@ commits, so a posting can go out before it has one; it is linked once recorded.
 
 `ProcessFinancieroPosting` sends a posting: it claims the row under a lock, has a
 handler build the message (`AgreementPaymentVoucherHandler`,
-`SettlementVoucherHandler`, `ElectronicPaymentVoucherHandler`), stores its body,
+`SettlementVoucherHandler`, `ElectronicPaymentVoucherHandler`, `InvoiceSyncHandler`,
+`PayrollSheetAuditHandler`), stores its body,
 sends it and writes down the answer. Each try is a `financiero_posting_attempts`
 row (who triggered it, what was sent, the HTTP status, the answer). The legacy
 `financiero_*` columns and the electronic payment `financiero_voucher` service data
@@ -208,15 +208,25 @@ One document's postings reach Financiero in order
   the voucher follows.
 
 A posting that waits stays `pending` with no attempt: it is sent when the one
-before it is done, or by the sweep below.
+before it is done, or by the maintenance below.
 
-- `treasury:dispatch-stalled-postings` (every 5 minutes, on one server) refreshes the
-  health, tries again the message that paused an entity, releases what was
-  `waiting`, and re-dispatches `pending` postings whose job was lost and
-  `processing` ones stuck for more than 15 minutes.
+- Postings have their own queue, `financiero`, and their own worker (`bridge` in
+  `docker/deploy/supervisord.conf`, `BRIDGE_WORKERS` processes), so a mass
+  generation on the default one never holds them back.
+- `financiero:maintain` (every minute, on one server; formerly
+  `treasury:dispatch-stalled-postings`, which still works) queues one
+  `BridgeMaintenance` per active entity on that queue. It refreshes the health when
+  it is older than five minutes, tries again the message that paused the entity,
+  releases what was `waiting`, re-dispatches `pending` postings whose job was lost
+  and `processing` ones stuck for more than 15 minutes (200 per run, oldest first),
+  and has Financiero send what it owes AMS (`/ams-outbox-flush`, when it reports
+  `outbox`), also while the entity is paused. It writes `worker_seen_at`: more than
+  five minutes without it means the worker or the scheduler is down.
 - `treasury:list-unposted-vouchers` lists the postings needing attention or
   stalled, plus legacy electronic payments that have no posting.
-- `treasury:backfill-financiero-postings [--tenant=]` creates postings for
+- `treasury:backfill-financiero-postings [--tenant=]` runs once per environment,
+  right after the migrations and before traffic and workers return, for every active
+  tenant. It creates postings for
   documents booked before the log, from the legacy columns and service data
   (idempotent; a document that already has a voucher or reversal posting is left
   alone). It sends nothing: what was never sent, and the reversal of an
@@ -232,9 +242,10 @@ before it is done, or by the sweep below.
   needing attention. The agreement screen's "Contabilidad" column shows each
   abono's posting with the same retry action.
 
-The old `PostAgreementPaymentVoucher`, `PostSettlementVoucher` and
-`PostElectronicPaymentVoucher` jobs remain only as deprecated shims that queue
-a posting, so jobs already queued at deploy time still run. If the backfill ran
+The old `PostAgreementPaymentVoucher`, `PostSettlementVoucher`,
+`PostElectronicPaymentVoucher` and `SyncPropertyTaxLiquidation` jobs remain for one
+release, only as shims that queue a posting, so jobs already queued at deploy time
+still run. If the backfill ran
 while one was queued, its posting looks settled (`external` or `posted`) but has
 no attempts, and the job sends it anyway
 (`FinancieroPostingRecorder::queueFromLegacyJob()`); Financiero is idempotent.
@@ -419,11 +430,24 @@ adjustment. The receipt is for the installment, not the whole liquidation.
 AMS invoices are mirrored into financiero's legacy `tesoliquidapredial` /
 `_det` / `_desc` tables, keyed by the invoice `consecutive` (financiero's
 `idpredial` is defined to match it). This replaces v0.1's `OldLiquidacion`.
-The queued `SyncPropertyTaxLiquidation` job calls
-`FinancieroPropertyTaxLiquidation` (upsert, then state `S`/`P`/`N`) when an
-invoice is created, paid or unpaid (`PaymentReconciliationService`), annulled,
-restored or deleted (staff UI, financiero's annulment call,
-`treasury:annul-expired-invoices`). `Invoice` and `AuthorizedInvoice` are both
+Each change Financiero must see queues a posting (`FinancieroPostingRecorder::sync()`)
+in its own transaction: an invoice issued, paid or unpaid
+(`PaymentReconciliationService`), annulled or restored (`IsPayableInvoice`). Staff
+cannot delete one: deleting annuls it, since its number stays in Financiero, in
+barcodes and at the gateway.
+
+- The posting is keyed `invoice:{consecutive}:sync:{revision}`. Its content
+  (`FinancieroPropertyTaxLiquidation::message()`, with state `S`/`P`/`N`) is read when
+  it goes out, so changes made before it leaves share its revision. A later change
+  gets the next one and calls the earlier ones off (`skipped`).
+- Financiero keeps the highest revision. If it answers `superseded` with one AMS never
+  reached, AMS was restored from a backup: the invoice goes out again above it.
+- An invoice whose property has no main owner is refused (`data.payer_missing`). It goes
+  out again when an owner of the property is saved.
+- An old Financiero takes it in two calls, content and then state (`OldInvoiceSync`). The
+  state of a paid or annulled invoice is sent even when the content is refused.
+
+`Invoice` and `AuthorizedInvoice` are both
 mirrored: they share one consecutive series (see `HasConsecutive::nextConsecutive()`'s
 `$siblings` param), so they never collide on `idpredial`; `Agreement` has its own
 independent series and is not mirrored at all.
@@ -433,7 +457,7 @@ It exists only because `teso-recibocaja.php`, the `*-recibocaja-reflejar*` /
 still read those tables. **Intent: AMS owns the invoice end to end.** Retire the
 mirror by having those readers fetch the invoice from AMS (see `gaps.md` §6,
 "Retire the `tesoliquidapredial*` mirror"), then delete the two
-`api/property-tax-liquidation*.php` endpoints, the service and the job.
+`api/property-tax-liquidation*.php` endpoints, the service, its handler and its messages.
 
 ### Read routes that replace the mirror and the gen-1 tables
 
@@ -593,5 +617,5 @@ call site.
    the current pattern) that calls `ams_require_inbound_token()` first, before
    touching any request data.
 2. Have `FinancieroApiClient` (AMS side) call it, following the existing
-   `FinancieroPayrollSheetAudit` pattern rather than adding
+   message classes and posting log rather than adding
    a new raw `Tenant::legacyDatabase()` read.
