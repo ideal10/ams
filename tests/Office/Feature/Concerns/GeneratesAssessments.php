@@ -2,9 +2,12 @@
 
 namespace Tests\Office\Feature\Concerns;
 
+use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Support\Money\MoneyFactory;
+use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Money\Money;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -90,6 +93,38 @@ trait GeneratesAssessments
     }
 
     /**
+     * @param  list<array{fiscal_year: int, details: list<array<string, string>>}>  $years
+     * @return list<Assessment> saved, one record of the property each
+     */
+    protected function saveAssessmentsOf(Property $property, array $years): array
+    {
+        $statute = Statute::query()->first() ?? Statute::create(['name' => 'Test statute', 'applies_from_year' => 2000]);
+
+        return array_map(function (array $year) use ($property, $statute): Assessment {
+            $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => $year['fiscal_year']]);
+            $assessment = Assessment::forceCreate([
+                'fiscal_year' => $year['fiscal_year'], 'total_value' => 0, 'total' => $this->totalOf($year), 'record_id' => $record->id, 'statute_id' => $statute->id,
+            ]);
+
+            foreach ($year['details'] as $detail) {
+                AssessmentDetail::forceCreate([...$detail, 'assessment_id' => $assessment->id]);
+            }
+
+            return $assessment;
+        }, $years);
+    }
+
+    /**
+     * One year that owes only property tax.
+     *
+     * @return array{fiscal_year: int, details: list<array<string, string>>}
+     */
+    protected function yearOf(int $fiscalYear, string $value): array
+    {
+        return ['fiscal_year' => $fiscalYear, 'details' => [['type' => 'property', 'value' => $value, 'gross_value' => $value, 'net_value' => $value, 'total' => $value]]];
+    }
+
+    /**
      * @param  array{fiscal_year: int, details: list<array<string, string>>}  $year
      */
     protected function totalOf(array $year): string
@@ -112,7 +147,7 @@ trait GeneratesAssessments
         };
     }
 
-    private function decimal(int $cents): string
+    protected function decimal(int $cents): string
     {
         return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
     }

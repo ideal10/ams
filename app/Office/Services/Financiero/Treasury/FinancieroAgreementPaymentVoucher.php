@@ -77,7 +77,7 @@ class FinancieroAgreementPaymentVoucher
             fn (Money $sum, AgreementPayment $payment): Money => $sum->add(MoneyFactory::ceilToMajorUnit($payment->amount)),
             MoneyFactory::zero(),
         );
-        $settled = YearAmounts::total($this->ofYears($yearAmounts, $payments->pluck('settled_years')->flatten()->filter()->all()));
+        $settled = YearAmounts::total($this->ofYears($yearAmounts, $agreement->settledYears($payment)));
         $isFinal = $paid->greaterThanOrEqual($total);
 
         if ($isFinal && ! ($paid->equals($total) && $settled->equals($total))) {

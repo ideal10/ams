@@ -5,7 +5,6 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
-use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
@@ -161,14 +160,12 @@ class Agreement extends Model
      * which is the order the legacy abono flow settled them in.
      *
      * @return array<int, int>
-     *
-     * @throws PropertyTaxCalculationException when the agreement cannot be told in whole pesos
      */
     public function coveredYears(Money $paid): array
     {
         $years = [];
 
-        foreach ($this->yearAmounts() as $year) {
+        foreach ($this->printedYearAmounts() as $year) {
             $total = YearAmounts::total([$year]);
 
             if ($paid->lessThan($total)) {
@@ -185,15 +182,22 @@ class Agreement extends Model
     /**
      * Fiscal years the standing payments settled.
      *
+     * @param  AgreementPayment|null  $upTo  the last payment to count; all of them when null
      * @return array<int, int>
      */
-    public function settledYears(): array
+    public function settledYears(?AgreementPayment $upTo = null): array
     {
-        $payments = $this->payments()->whereNull('reversed_at')->get(['id', 'settled_years']);
+        $payments = $this->payments()
+            ->whereNull('reversed_at')
+            ->when($upTo, fn (Builder $payments) => $payments->where('consecutive', '<=', $upTo->consecutive))
+            ->get(['id', 'amount', 'settled_years']);
 
         // One from before each payment said what it settled.
         if ($payments->contains(fn (AgreementPayment $payment): bool => $payment->settled_years === null)) {
-            return $this->coveredYears($this->activePaidAmount());
+            return $this->coveredYears($payments->reduce(
+                fn (Money $paid, AgreementPayment $payment): Money => $paid->add(MoneyFactory::ceilToMajorUnit($payment->amount)),
+                MoneyFactory::zero(),
+            ));
         }
 
         return $payments->pluck('settled_years')->flatten()->map(fn (int|string $year): int => (int) $year)->unique()->values()->all();
