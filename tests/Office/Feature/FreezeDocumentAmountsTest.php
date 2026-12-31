@@ -5,9 +5,12 @@ namespace Tests\Office\Feature;
 use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
+use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Ledger\LedgerEvent;
+use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -22,6 +25,7 @@ use App\Office\Services\Treasury\DocumentAmountsFreezer;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
+use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\Ledger\TaxpayerAccountResolver;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
 use App\Office\Support\Money\MoneyFactory;
@@ -158,6 +162,81 @@ class FreezeDocumentAmountsTest extends TenantTestCase
         $this->assertSame('0.00', $this->outstanding($agreement));
     }
 
+    /**
+     * 2023 was booked as 202, each of its concepts rounded up alone, so 2025 is
+     * the one that gives the peso back: 202, 200 and 99.
+     */
+    public function test_what_a_payment_settled_keeps_the_pesos_it_was_booked_with(): void
+    {
+        $agreement = $this->agreementOfThreeYears(['403', '97.40']);
+        // 2024 was 202 for the code that recorded this payment, which left it a peso short.
+        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 1)->value('id') => '403'])
+            ->forceFill(['settled_years' => [2023]])->save();
+
+        $this->freeze();
+
+        $this->assertSame(['202', '200', '99'], array_column($agreement->refresh()->year_amounts, 'total'));
+        $this->assertSame([2024, 2025], $this->payTheRest($agreement)->settled_years);
+    }
+
+    public function test_a_payment_that_waited_for_the_freeze_settles_the_frozen_years(): void
+    {
+        $agreement = $this->agreementOfThreeYears(['202', '199', '99.40']);
+        AgreementPayment::record($agreement, [$agreement->installments()->where('number', 1)->value('id') => '202']);
+        $readBefore = Agreement::sole();
+
+        $this->freeze();
+
+        $this->assertSame(['202', '200', '99'], array_column($agreement->refresh()->year_amounts, 'total'));
+        // 401 paid, and the first two years are 402.
+        $payment = AgreementPayment::record($readBefore, [$agreement->installments()->where('number', 2)->value('id') => '199']);
+        $this->assertSame([], $payment->settled_years);
+        $this->assertSame([2024, 2025], $this->payTheRest($agreement)->settled_years);
+    }
+
+    public function test_what_the_ledger_had_not_recorded_yet_goes_before_the_adjustment(): void
+    {
+        $agreement = $this->oldAgreement(['333.10', '666.60'], ['333.23', '333.23', '333.24']);
+        $payment = AgreementPayment::record($agreement, [$agreement->installments()->where('number', 1)->value('id') => '333.23']);
+        $this->enableTenantFeatures(TenantFeature::TreasuryLedger);
+        $this->chargeInCents($agreement);
+        $this->pendingLedgerEvent($agreement, $payment->id);
+
+        $this->freeze();
+
+        $this->assertNotNull($agreement->refresh()->year_amounts);
+        $this->assertSame(1, Transaction::where('kind', TransactionKind::PAYMENT)->count());
+        $this->assertSame('666.00', $this->outstanding($agreement));
+    }
+
+    public function test_an_agreement_whose_ledger_is_behind_is_left_alone(): void
+    {
+        $this->enableTenantFeatures(TenantFeature::TreasuryLedger);
+        $agreement = $this->oldAgreement(['333.10', '666.60'], ['500', '499.70']);
+        $this->chargeInCents($agreement);
+        $this->pendingLedgerEvent($agreement, 'a payment that is gone');
+
+        $this->freeze();
+
+        $this->assertNull($agreement->refresh()->year_amounts);
+        $this->assertSame(['500.00', '499.70'], $this->installmentAmounts($agreement));
+        $this->assertSame(0, Transaction::where('kind', TransactionKind::ADJUSTMENT)->count());
+    }
+
+    public function test_annulling_a_frozen_agreement_leaves_no_debt_in_the_ledger(): void
+    {
+        $this->enableTenantFeatures(TenantFeature::TreasuryLedger);
+        $agreement = $this->oldAgreement(['333.10', '666.60'], ['500', '499.70']);
+        $this->chargeInCents($agreement);
+        $this->freeze();
+        $this->assertSame('1000.00', $this->outstanding($agreement->refresh()));
+
+        $agreement->annul();
+
+        $this->assertSame('0.00', $this->outstanding($agreement));
+        $this->assertSame('0.00', MoneyFactory::toDecimalString(TaxpayerAccount::sole()->balance()));
+    }
+
     public function test_a_fully_paid_agreement_is_not_touched(): void
     {
         $agreement = $this->oldAgreement(['100.50'], ['100.50']);
@@ -265,6 +344,34 @@ class FreezeDocumentAmountsTest extends TenantTestCase
         [$property, $years] = $this->propertyOwing($values);
 
         return $this->agreementOf($property, $years, $installments, 1);
+    }
+
+    /**
+     * 2023 and 2024 owe 100.10 of two concepts each, and 2025 a round 100.
+     *
+     * @param  list<string>  $installments
+     */
+    private function agreementOfThreeYears(array $installments): Agreement
+    {
+        $detail = ['value' => '100.10', 'gross_value' => '100.10', 'net_value' => '100.10', 'total' => '100.10'];
+        $details = [['type' => 'property', ...$detail], ['type' => 'fire_department', ...$detail]];
+
+        return $this->agreementOf(PropertyFactory::new()->create(), [
+            ['fiscal_year' => 2023, 'details' => $details],
+            ['fiscal_year' => 2024, 'details' => $details],
+            $this->yearOf(2025, '100'),
+        ], $installments, 1);
+    }
+
+    private function pendingLedgerEvent(Agreement $agreement, string $paymentId): void
+    {
+        LedgerEvent::query()->create([
+            'stream' => LedgerOutbox::stream($agreement),
+            'kind' => LedgerEventKind::PAYMENT,
+            'source_type' => (new AgreementPayment)->getMorphClass(),
+            'source_id' => $paymentId,
+            'occurred_on' => now()->toDateString(),
+        ]);
     }
 
     private function generatedAgreement(int $consecutive): Agreement

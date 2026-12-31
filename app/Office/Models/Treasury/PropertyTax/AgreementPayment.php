@@ -102,8 +102,10 @@ class AgreementPayment extends Model
         bool $syncToFinanciero = true,
     ): self {
         return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $officeUserId, $details, $syncToFinanciero) {
-            // Two abonos at once would both count the same years as covered.
+            // Two abonos at once would both count the same years as covered. Read again once
+            // locked, since its amounts per year may have been frozen while this one waited.
             Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->first();
+            $agreement->refresh();
 
             $installmentAmounts = array_map(fn (int|float|string $amount): Money => MoneyFactory::fromDecimalString((string) $amount), $installmentAmounts);
             $amount = array_reduce($installmentAmounts, fn (Money $sum, Money $covered): Money => $sum->add($covered), MoneyFactory::zero());
