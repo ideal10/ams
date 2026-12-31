@@ -8,6 +8,7 @@ use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -75,6 +76,52 @@ class AgreementControllerTest extends TenantTestCase
             'total_amount' => 1000,
         ]);
         $this->assertSame(2, Agreement::first()->installments()->count());
+    }
+
+    public function test_a_financiero_from_before_the_contract_may_send_cents_and_the_last_installment_takes_the_difference(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');
+        $accountStatement = $this->makeAccountStatementWithAssessments('1000.50');
+
+        $this->postJson(route('office.api.financiero.property-tax.agreements.store'), [
+            'account_statement_consecutive' => $accountStatement->consecutive,
+            'installments' => [
+                ['due_date' => now()->addMonth()->toDateString(), 'amount' => 500.25],
+                ['due_date' => now()->addMonths(2)->toDateString(), 'amount' => 500.25],
+            ],
+        ])->assertCreated();
+
+        $agreement = Agreement::sole();
+        $this->assertSame('1001.00', MoneyFactory::toDecimalString($agreement->total_amount));
+        $this->assertSame(['1001'], array_column($agreement->year_amounts, 'total'));
+        $this->assertSame(['501.00', '500.00'], $agreement->installments()->orderBy('number')->get()->map(fn ($installment) => MoneyFactory::toDecimalString($installment->amount))->all());
+
+        $this->postJson(route('office.api.financiero.property-tax.agreement-payments.store'), [
+            'agreement_consecutive' => $agreement->consecutive,
+            'installments' => [['number' => 1, 'amount' => 500.25]],
+        ])->assertCreated();
+
+        $this->assertSame('501.00', MoneyFactory::toDecimalString($agreement->activePaidAmount()));
+        $this->assertNotNull($agreement->installments()->where('number', 1)->value('paid_at'));
+    }
+
+    public function test_one_that_speaks_the_contract_sends_whole_pesos(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');
+        $accountStatement = $this->makeAccountStatementWithAssessments('1000.50');
+        $store = fn (int|float ...$amounts) => $this->postJson(route('office.api.financiero.property-tax.agreements.store'), [
+            'account_statement_consecutive' => $accountStatement->consecutive,
+            'installments' => array_map(fn (int|float $amount): array => ['due_date' => now()->addMonth()->toDateString(), 'amount' => $amount], $amounts),
+        ], ['X-Bridge-Contract' => '1']);
+
+        $store(500.25, 500.25)->assertJsonValidationErrors(['installments.0.amount', 'installments.1.amount']);
+        $store(500, 500)->assertUnprocessable();
+        $store(500, 501)->assertCreated();
+
+        $this->postJson(route('office.api.financiero.property-tax.agreement-payments.store'), [
+            'agreement_consecutive' => Agreement::sole()->consecutive,
+            'installments' => [['number' => 1, 'amount' => 499.5]],
+        ], ['X-Bridge-Contract' => '1'])->assertJsonValidationErrors('installments.0.amount');
     }
 
     public function test_store_rejects_installments_that_do_not_sum_to_the_total(): void

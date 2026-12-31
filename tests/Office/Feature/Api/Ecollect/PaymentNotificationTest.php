@@ -235,6 +235,30 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame(2, ElectronicPayment::where('service_transaction_id', 'TICKET-AGENT-006')->count());
     }
 
+    public function test_a_ticket_of_several_older_invoices_with_cents_pays_what_each_was_quoted(): void
+    {
+        $this->fakeFinanciero();
+        $invoices = [$this->makeInvoice('900123456', 2016), $this->makeInvoice('900123457', 2017)];
+
+        foreach ($invoices as $invoice) {
+            $invoice->forceFill(['amount' => '50000.50'])->save();
+        }
+
+        // Quoted as 50001 each; both together rounded once would be 100001.
+        $request = $this->notifyRequest('TICKET-AGENT-016', '', '', 100002, [
+            'DocumentsArray' => [
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123456', '2016']],
+                ['ServiceCode' => '01', 'ReferenceArray' => ['900123457', '2017']],
+            ],
+        ]);
+
+        $this->assertSame('SUCCESS', app(PaymentNotificationController::class)->store($request)->getData(true)['ReturnCode']);
+
+        foreach ($invoices as $invoice) {
+            $this->assertNotNull($invoice->fresh()->paid_at);
+        }
+    }
+
     public function test_one_ticket_cannot_be_recorded_twice_for_the_same_invoice(): void
     {
         $invoice = $this->makeInvoice('900123456', 2008);
