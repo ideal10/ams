@@ -5,10 +5,12 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Services\Treasury\PropertyTaxSettlementDocumentService;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -59,10 +61,10 @@ class ExemptionController extends Controller
         ]);
     }
 
-    public function create(Property $property): Response
+    public function create(Request $request, Property $property): Response
     {
         try {
-            $outstandingYears = $this->settlementService->outstandingYears($property);
+            $outstandingYears = $this->settlementService->outstandingYears($property, chosen: PreviewedYears::from($request));
             $calculationError = null;
         } catch (PropertyTaxCalculationException $e) {
             $outstandingYears = [];
@@ -107,6 +109,7 @@ class ExemptionController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
+            'yearRows' => AssessmentLiquidationTable::summaryRows($exemption->printedYearAmounts()),
             'exemption' => $exemption->load(['creator:id,name', 'assessments' => fn ($query) => $query->orderBy('fiscal_year')]),
         ]);
     }

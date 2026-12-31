@@ -7,17 +7,20 @@ import PropertyTax from '@/office/layouts/PropertyTax.vue';
 import FormSection from '@/office/components/forms/FormSection.vue';
 import FormField from '@/office/components/forms/FormField.vue';
 import DateInput from '@/office/components/forms/inputs/DateInput.vue';
+import { useAmountsPreview } from '@/shared/composables/useAmountsPreview';
 import { formatCurrency } from '@/office/formatting';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import type { AmountsPreview } from '@/shared/types/AmountsPreview';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import propertyPersuasiveInvoicesRoutes from '@/routes/office/treasury/properties/persuasive_invoices';
 
-const { property, assessments, invoiced_years } = defineProps<{
+const { property, assessments, invoiced_years, preview } = defineProps<{
     property: Property;
     assessments: PropertyTaxAssessment[];
     /** Fiscal years already carried by an active persuasive invoice, mapped to that invoice's consecutive. */
     invoiced_years: Record<number, number>;
+    preview: AmountsPreview;
 }>();
 
 function invoicedIn(year: number): number | undefined {
@@ -30,9 +33,9 @@ const form = useForm({
     notice_date: new Date().toISOString().substring(0, 10),
 });
 
-const total = computed(() =>
-    assessments.filter((a) => form.years.includes(a.fiscal_year)).reduce((sum, a) => sum + Number(a.total), 0),
-);
+const { isCurrent } = useAmountsPreview('preview', () => form.years, () => preview.years);
+
+const rows = computed(() => assessments.map(({ fiscal_year }) => ({ fiscal_year, total: preview.rows[fiscal_year]?.total })));
 
 function toggleYear(year: number) {
     if (invoicedIn(year) !== undefined) {
@@ -57,7 +60,7 @@ const columns: UiColumn[] = [
 const selectedCount = computed(() => form.years.length);
 
 function formatSelectedTotal(value: number): string {
-    return selectedCount.value === 0 ? '—' : formatCurrency(value);
+    return selectedCount.value === 0 || !isCurrent.value ? '—' : formatCurrency(value);
 }
 </script>
 
@@ -81,11 +84,11 @@ function formatSelectedTotal(value: number): string {
 
         <div class="grid grid-cols-2 gap-gap md:grid-cols-4">
             <UiStat label="Vigencias seleccionadas" :value="selectedCount || '—'"></UiStat>
-            <UiStat label="Total a incluir" :value="formatSelectedTotal(total)"></UiStat>
+            <UiStat label="Total a incluir" :value="formatSelectedTotal(preview.total)"></UiStat>
         </div>
 
         <UiPanel title="Vigencias a incluir" flush>
-            <UiTable :columns="columns" :rows="assessments" row-key="fiscal_year">
+            <UiTable :columns="columns" :rows="rows" row-key="fiscal_year">
                 <template #cell-include="{ row }">
                     <UiCheckbox
                         :model-value="form.years.includes(row.fiscal_year)"

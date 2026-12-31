@@ -105,6 +105,34 @@ class PropertyTaxDocumentGenerationService
     }
 
     /**
+     * What a document of the chosen years would charge, for the pages where
+     * they are chosen. Nothing is saved.
+     *
+     * @param  array<Assessment>  $assessments  every outstanding year
+     * @param  array<int>  $years  the chosen ones
+     * @return array{years: list<int>, rows: array<int, array{total_value: int, total_interest: int, total_incentive_discount: int, total_interest_discount: int, total: int}>, total_interest: int, total_incentive_discount: int, total_interest_discount: int, administrative_charge: int, total: int}
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    public function preview(array $assessments, array $years): array
+    {
+        $chosen = $this->ofYears($assessments, $years);
+        $charge = (int) MoneyFactory::toWholeUnitDecimalString($chosen === [] ? MoneyFactory::zero() : $this->wholeAdministrativeCharge($chosen) ?? MoneyFactory::zero());
+        $rows = AssessmentLiquidationTable::summaryRows($this->year_amounts->allocateChosen($assessments, $years));
+        $chosenRows = array_intersect_key($rows, array_flip($years));
+
+        return [
+            'years' => array_keys($chosenRows),
+            'rows' => $rows,
+            'total_interest' => array_sum(array_column($chosenRows, 'total_interest')),
+            'total_incentive_discount' => array_sum(array_column($chosenRows, 'total_incentive_discount')),
+            'total_interest_discount' => array_sum(array_column($chosenRows, 'total_interest_discount')),
+            'administrative_charge' => $charge,
+            'total' => array_sum(array_column($chosenRows, 'total')) + $charge,
+        ];
+    }
+
+    /**
      * Refuses a property whose debt is out of the range, before anything is saved.
      *
      * @param  array<int>|null  $filter_years

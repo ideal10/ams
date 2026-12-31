@@ -4,12 +4,14 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -64,6 +66,7 @@ class AccountStatementController extends Controller
     {
         try {
             $assessments = collect($this->taxService->calculate($property));
+            $preview = $this->documentService->preview($assessments->all(), PreviewedYears::from($request));
         } catch (PropertyTaxCalculationException $e) {
             return $this->backWithCalculationError($e);
         }
@@ -97,6 +100,7 @@ class AccountStatementController extends Controller
             'records' => $records,
             'owners' => $owners,
             'assessments' => $assessments->sortByDesc('fiscal_year')->values(),
+            'preview' => $preview,
             'assessment_date' => now(),
             'lookups' => $this->propertyTaxLookups(),
         ]);
@@ -120,6 +124,7 @@ class AccountStatementController extends Controller
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
             'account_statement' => $account_statement,
+            'yearRows' => AssessmentLiquidationTable::summaryRows($account_statement->printedYearAmounts()),
             'lookups' => $this->propertyTaxLookups(),
         ]);
     }

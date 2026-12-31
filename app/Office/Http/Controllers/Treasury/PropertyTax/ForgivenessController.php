@@ -4,10 +4,12 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\PropertyTaxSettlementDocumentService;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -57,11 +59,11 @@ class ForgivenessController extends Controller
         ]);
     }
 
-    public function create(Property $property): Response
+    public function create(Request $request, Property $property): Response
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,
-            ...$this->outstandingYears($property),
+            ...$this->outstandingYears($property, PreviewedYears::from($request)),
         ]);
     }
 
@@ -90,6 +92,7 @@ class ForgivenessController extends Controller
     {
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
             'property' => $property,
+            'yearRows' => AssessmentLiquidationTable::summaryRows($forgiveness->printedYearAmounts()),
             'forgiveness' => $forgiveness->load(['creator:id,name', 'assessments' => fn ($query) => $query->orderBy('fiscal_year')]),
         ]);
     }
@@ -138,10 +141,10 @@ class ForgivenessController extends Controller
     /**
      * @return array{outstandingYears: list<array<string, mixed>>, calculationError: string|null}
      */
-    private function outstandingYears(Property $property): array
+    private function outstandingYears(Property $property, array $chosen = []): array
     {
         try {
-            return ['outstandingYears' => $this->settlementService->outstandingYears($property), 'calculationError' => null];
+            return ['outstandingYears' => $this->settlementService->outstandingYears($property, chosen: $chosen), 'calculationError' => null];
         } catch (PropertyTaxCalculationException $e) {
             return ['outstandingYears' => [], 'calculationError' => $e->getMessage()];
         }

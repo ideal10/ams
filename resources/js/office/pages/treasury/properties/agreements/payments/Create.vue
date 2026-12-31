@@ -39,8 +39,9 @@ const bankAccountOptions = computed(() => {
 });
 
 
+// An agreement from before the whole pesos may still have cents: they are collected rounded up.
 const selected = reactive<Record<string, { checked: boolean; amount: number | null }>>(
-    Object.fromEntries(installments.map((i) => [i.id as string, { checked: false, amount: i.amount }])),
+    Object.fromEntries(installments.map((i) => [i.id as string, { checked: false, amount: Math.ceil(Number(i.amount)) }])),
 );
 
 const form = useForm({

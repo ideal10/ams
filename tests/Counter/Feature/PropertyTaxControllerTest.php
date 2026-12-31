@@ -14,10 +14,13 @@ use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use Tests\Office\Feature\Concerns\GeneratesAssessments;
 use Tests\TenantTestCase;
 
 class PropertyTaxControllerTest extends TenantTestCase
 {
+    use GeneratesAssessments;
+
     public function test_index_redacts_main_owner_name(): void
     {
         $property = PropertyFactory::new()
@@ -314,7 +317,7 @@ class PropertyTaxControllerTest extends TenantTestCase
 
         $this->mock(PropertyTaxCalculationService::class)
             ->shouldReceive('calculate')
-            ->andReturn(array_map(fn (int $year) => ['fiscal_year' => $year], range(2010, 2019)));
+            ->andReturn($this->saveAssessmentsOf($property, array_map(fn (int $year): array => $this->yearOf($year, '100.40'), range(2010, 2019))));
 
         $response = $this->get(route('counter.property-tax.show', ['property' => $property->id], false));
 
@@ -322,6 +325,7 @@ class PropertyTaxControllerTest extends TenantTestCase
         $response->assertInertia(fn ($page) => $page
             ->has('assessments', 10)
             ->where('assessments.0.fiscal_year', 2019)
+            ->where('preview.rows.2010.total', 101)
         );
     }
 

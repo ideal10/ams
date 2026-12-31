@@ -37,6 +37,14 @@ trait HasYearAmounts
     }
 
     /**
+     * Serializes the document with its amounts per fiscal year.
+     */
+    public function exposeYearAmounts(): static
+    {
+        return $this->setAttribute('year_amounts', $this->printedYearAmounts())->makeVisible('year_amounts');
+    }
+
+    /**
      * The amounts per fiscal year to show it with, even when it is one from
      * before they were kept that can no longer be charged or booked.
      *

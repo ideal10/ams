@@ -9,6 +9,7 @@ import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import SettlementAssessmentsTable from '@/office/pages/treasury/properties/pieces/SettlementAssessmentsTable.vue';
 import { download, downloadDocument, annul, restore } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import { formatDate, formatCurrency } from '@/office/formatting';
+import type { YearSummary } from '@/shared/types/AmountsPreview';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
 import forgivenessRoutes from '@/routes/office/treasury/forgiveness';
@@ -17,6 +18,7 @@ import propertyForgivenessRoutes from '@/routes/office/treasury/properties/forgi
 const { property, forgiveness } = defineProps<{
     property: Property;
     forgiveness: PropertyTaxForgiveness;
+    yearRows: Record<number, YearSummary>;
 }>();
 
 const details = computed(() => [
@@ -64,6 +66,6 @@ const details = computed(() => [
             </UiDetails>
         </UiPanel>
 
-        <SettlementAssessmentsTable :assessments="forgiveness.assessments ?? []" :amount="forgiveness.amount"></SettlementAssessmentsTable>
+        <SettlementAssessmentsTable :rows="yearRows" :amount="forgiveness.amount"></SettlementAssessmentsTable>
     </Layout>
 </template>

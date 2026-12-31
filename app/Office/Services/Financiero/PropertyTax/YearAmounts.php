@@ -79,6 +79,27 @@ class YearAmounts
     }
 
     /**
+     * The years as a page that lets staff choose among them shows them: the
+     * chosen ones as one document would charge them, and each other on its own.
+     *
+     * @param  iterable<Assessment>  $assessments
+     * @param  array<int>  $years  the chosen ones
+     * @return list<YearRow>
+     *
+     * @throws PropertyTaxCalculationException
+     */
+    public function allocateChosen(iterable $assessments, array $years, ?Money $administrativeCharge = null): array
+    {
+        [$chosen, $others] = collect($assessments)->partition(fn (Assessment $assessment): bool => in_array((int) $assessment->fiscal_year, $years, true));
+
+        return collect($this->allocate($chosen, $administrativeCharge))
+            ->concat($others->flatMap(fn (Assessment $assessment): array => $this->allocate([$assessment])))
+            ->sortBy('fiscal_year')
+            ->values()
+            ->all();
+    }
+
+    /**
      * The years with every detail rounded up on its own: how vouchers sent
      * before documents kept their amounts told what a year cost, so what the
      * payments of an older agreement settled can still be told.

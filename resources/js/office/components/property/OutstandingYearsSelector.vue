@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { UiBadge, UiCheckbox, UiTable, type UiColumn } from '@ideal10/stylebook';
+import { useAmountsPreview } from '@/shared/composables/useAmountsPreview';
 import { formatCurrency } from '@/office/formatting';
 import type { OutstandingYear } from '@/office/types/treasury/OutstandingYear';
 
@@ -11,6 +12,12 @@ const { years, requirePrescription = false } = defineProps<{
 }>();
 
 const selected = defineModel<number[]>({ required: true });
+
+const { isCurrent } = useAmountsPreview(
+    'outstandingYears',
+    () => selected.value,
+    () => years.filter((year) => year.chosen).map((year) => year.fiscal_year),
+);
 
 const selectableYears = computed(() => years.filter((year) => !requirePrescription || year.prescribed));
 
@@ -72,7 +79,7 @@ function toggleYear(year: number, checked: boolean) {
                 <td class="ui-table__td font-semibold">Total seleccionado</td>
                 <td class="ui-table__td"></td>
                 <td class="ui-table__td"></td>
-                <td class="ui-table__td ui-table__cell--right font-semibold">{{ formatCurrency(selectedTotal) }}</td>
+                <td class="ui-table__td ui-table__cell--right font-semibold">{{ isCurrent ? formatCurrency(selectedTotal) : '—' }}</td>
                 <td v-if="requirePrescription" class="ui-table__td"></td>
             </tr>
         </template>

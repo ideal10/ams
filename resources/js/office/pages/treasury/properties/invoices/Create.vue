@@ -10,6 +10,7 @@ import AssessmentLiquidationTable from '@/office/pages/treasury/properties/piece
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { formatDate } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
+import type { AmountsPreview } from '@/shared/types/AmountsPreview';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/office/types/treasury/Property';
@@ -19,6 +20,7 @@ import propertyInvoicesRoutes from '@/routes/office/treasury/properties/invoices
 
 const { assessments, property, lookups } = defineProps<{
     assessments: PropertyTaxAssessment[];
+    preview: AmountsPreview;
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
@@ -55,7 +57,7 @@ const form = useForm({
                 <UiInput id="assessment_date" label="Fecha" disabled readonly :model-value="formatDate(assessment_date)"></UiInput>
             </UiPanel>
 
-            <AssessmentLiquidationTable v-model:selected-years="form.years" :assessments :lookups></AssessmentLiquidationTable>
+            <AssessmentLiquidationTable v-model:selected-years="form.years" :assessments :lookups :preview></AssessmentLiquidationTable>
         </template>
 
         <template v-if="tab === 'property'">

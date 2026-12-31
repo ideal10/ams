@@ -44,19 +44,20 @@ class PropertyTaxSettlementDocumentService
 
     /**
      * The property's outstanding fiscal years, as the create pages list them,
-     * in whole pesos: a document of all of them has these same amounts.
+     * in whole pesos: a document of the chosen ones has these same amounts.
      *
-     * @return list<array{fiscal_year: int, total_value: string, total_interest: string, total: string, prescribed: bool}>
+     * @param  array<int>  $chosen
+     * @return list<array{fiscal_year: int, total_value: string, total_interest: string, total: string, prescribed: bool, chosen: bool}>
      *
      * @throws PropertyTaxCalculationException
      */
-    public function outstandingYears(Property $property, ?CarbonInterface $now = null): array
+    public function outstandingYears(Property $property, ?CarbonInterface $now = null, array $chosen = []): array
     {
         $now ??= Carbon::now();
 
         $assessments = $this->calculation_service->calculate($property, now: $now);
         $statutes = collect($assessments)->pluck('statute', 'fiscal_year');
-        $rows = AssessmentLiquidationTable::summaryRows($this->year_amounts->allocate($assessments));
+        $rows = AssessmentLiquidationTable::summaryRows($this->year_amounts->allocateChosen($assessments, $chosen));
 
         return array_map(fn (int $year, array $row): array => [
             'fiscal_year' => $year,
@@ -64,6 +65,7 @@ class PropertyTaxSettlementDocumentService
             'total_interest' => (string) $row['total_interest'],
             'total' => (string) $row['total'],
             'prescribed' => $this->statute_of_limitations->isPrescribed($year, $statutes[$year], $now),
+            'chosen' => in_array($year, $chosen, true),
         ], array_keys($rows), $rows);
     }
 

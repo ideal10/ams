@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { UiPanel } from '@ideal10/stylebook';
 import { formatCurrency } from '@/office/formatting';
-import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
+import type { YearSummary } from '@/shared/types/AmountsPreview';
 
 defineProps<{
-    assessments: PropertyTaxAssessment[];
+    /** The document's own amounts by fiscal year. */
+    rows: Record<number, YearSummary>;
     amount?: number;
 }>();
 </script>
 
 <template>
-    <UiPanel v-if="assessments.length > 0" title="Liquidación de las vigencias" flush>
+    <UiPanel v-if="Object.keys(rows).length > 0" title="Liquidación de las vigencias" flush>
         <div class="ui-table-wrap">
             <table class="ui-table ui-table--raw">
                 <thead class="ui-table__head">
@@ -22,11 +23,11 @@ defineProps<{
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="assessment in assessments" :key="assessment.id">
-                        <td class="ui-table__td">{{ assessment.fiscal_year }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_value) }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_interest) }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total) }}</td>
+                    <tr v-for="(row, year) in rows" :key="year">
+                        <td class="ui-table__td">{{ year }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(row.total_value) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(row.total_interest) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(row.total) }}</td>
                     </tr>
                 </tbody>
                 <tfoot class="ui-table__foot">

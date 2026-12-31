@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Services\Treasury\PdfViewToWordExportService;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -64,14 +65,17 @@ class PersuasiveInvoiceController extends Controller
         ]);
     }
 
-    public function create(Property $property): Response
+    public function create(Request $request, Property $property): Response
     {
         $assessments = $this->taxService->calculate($property);
+        $invoicedYears = $this->documentService->activePersuasiveInvoiceYears($property);
+        $notInvoiced = array_diff(array_column($assessments, 'fiscal_year'), array_keys($invoicedYears));
 
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,
             'assessments' => $assessments,
-            'invoiced_years' => (object) $this->documentService->activePersuasiveInvoiceYears($property),
+            'invoiced_years' => (object) $invoicedYears,
+            'preview' => $this->documentService->preview($assessments, PreviewedYears::from($request, $notInvoiced)),
         ]);
     }
 

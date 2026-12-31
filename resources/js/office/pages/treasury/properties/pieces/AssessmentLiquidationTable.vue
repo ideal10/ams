@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { UiCheckbox, UiIcon, UiPanel, UiStat } from '@ideal10/stylebook';
+import { useAmountsPreview } from '@/shared/composables/useAmountsPreview';
 import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { formatCurrency, formatFloat } from '@/office/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel, rateSettingTypeLabels } from '@/office/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
+import type { AmountsPreview, YearSummary } from '@/shared/types/AmountsPreview';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import type { PropertyTaxAssessmentDetail } from '@/office/types/treasury/PropertyTaxAssessmentDetail';
 
-const { assessments, lookups, selectable = true } = defineProps<{
+const { assessments, lookups, preview, yearRows } = defineProps<{
     assessments: PropertyTaxAssessment[];
     lookups: PropertyTaxModifierLookups;
-    selectable?: boolean;
+    /** Amounts of the ticked years; makes the years selectable. */
+    preview?: AmountsPreview;
+    /** Amounts of a document already made. */
+    yearRows?: Record<number, YearSummary>;
 }>();
 
 const { hoveredInfo, infoPopoverPos, showInfo, hideInfo } = useHoverPopover();
@@ -46,31 +51,27 @@ function toggleAll() {
     selectedYears.value = allSelected.value ? [] : assessments.map(a => a.fiscal_year);
 }
 
-const selectedTotals = computed(() => {
-    const selected = assessments.filter(a => selectedYears.value.includes(a.fiscal_year));
+const { isCurrent } = useAmountsPreview('preview', () => selectedYears.value, () => preview?.years);
 
-    return {
-        count: selected.length,
-        interest: selected.reduce((sum, a) => sum + Number(a.total_interest), 0),
-        interestDiscount: selected.reduce((sum, a) => sum + Number(a.total_interest_discount), 0),
-        incentiveDiscount: selected.reduce((sum, a) => sum + Number(a.total_incentive_discount), 0),
-        total: selected.reduce((sum, a) => sum + Number(a.total), 0),
-    };
-});
+const selectable = computed(() => preview !== undefined);
 
-function formatSelectedTotal(value: number): string {
-    return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
+/** Whole pesos per fiscal year, as the document charges them. */
+const rows = computed(() => preview?.rows ?? yearRows ?? {});
+
+function formatSelectedTotal(value: number | undefined): string {
+    return selectedYears.value.length === 0 || !isCurrent.value ? '—' : formatCurrency(value);
 }
 </script>
 
 <template>
     <UiPanel v-if="selectable">
-        <div class="grid grid-cols-2 gap-gap md:grid-cols-5">
-            <UiStat label="Vigencias seleccionadas" :value="selectedTotals.count || '—'"></UiStat>
-            <UiStat label="Intereses" :value="formatSelectedTotal(selectedTotals.interest)"></UiStat>
-            <UiStat label="Desc. interés" :value="formatSelectedTotal(selectedTotals.interestDiscount)"></UiStat>
-            <UiStat label="Desc. incentivo" :value="formatSelectedTotal(selectedTotals.incentiveDiscount)"></UiStat>
-            <UiStat label="Total a pagar" :value="formatSelectedTotal(selectedTotals.total)"></UiStat>
+        <div class="grid grid-cols-2 gap-gap" :class="preview?.administrative_charge ? 'md:grid-cols-6' : 'md:grid-cols-5'">
+            <UiStat label="Vigencias seleccionadas" :value="selectedYears.length || '—'"></UiStat>
+            <UiStat label="Intereses" :value="formatSelectedTotal(preview?.total_interest)"></UiStat>
+            <UiStat label="Desc. interés" :value="formatSelectedTotal(preview?.total_interest_discount)"></UiStat>
+            <UiStat label="Desc. incentivo" :value="formatSelectedTotal(preview?.total_incentive_discount)"></UiStat>
+            <UiStat v-if="preview?.administrative_charge" label="Cargo administrativo" :value="formatSelectedTotal(preview.administrative_charge)"></UiStat>
+            <UiStat label="Total a pagar" :value="formatSelectedTotal(preview?.total)"></UiStat>
         </div>
     </UiPanel>
 
@@ -111,10 +112,10 @@ function formatSelectedTotal(value: number): string {
                         </td>
                         <td class="ui-table__td italic text-muted">Resumen anual</td>
                         <td class="ui-table__td text-right">{{ formatCurrency(assessment.record?.appraisal_value) }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_interest) }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_interest_discount) }}</td>
-                        <td class="ui-table__td text-right">{{ formatCurrency(assessment.total_incentive_discount) }}</td>
-                        <td class="ui-table__td text-right font-bold">{{ formatCurrency(assessment.total) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(rows[assessment.fiscal_year]?.total_interest) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(rows[assessment.fiscal_year]?.total_interest_discount) }}</td>
+                        <td class="ui-table__td text-right">{{ formatCurrency(rows[assessment.fiscal_year]?.total_incentive_discount) }}</td>
+                        <td class="ui-table__td text-right font-bold">{{ formatCurrency(rows[assessment.fiscal_year]?.total) }}</td>
                     </tr>
 
                     <tr

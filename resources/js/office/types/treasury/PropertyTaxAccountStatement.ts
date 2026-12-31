@@ -11,5 +11,7 @@ export type PropertyTaxAccountStatement = {
     total?: number;
     administrative_charge?: number | null;
     ip?: string | null;
+    /** Its whole pesos per fiscal year, where the page asks for them. */
+    year_amounts?: Array<{ fiscal_year: number; total: string; administrative_charge: string }>;
     assessments?: Array<PropertyTaxAssessment>;
 } & Timestamps & SoftDeletes;

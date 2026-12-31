@@ -9,6 +9,7 @@ import AssessmentLiquidationTable from '@/office/pages/treasury/properties/piece
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
+import type { AmountsPreview } from '@/shared/types/AmountsPreview';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/office/types/treasury/Property';
@@ -18,6 +19,7 @@ import propertyAccountStatementsRoutes from '@/routes/office/treasury/properties
 
 const { property, lookups } = defineProps<{
     assessments: PropertyTaxAssessment[];
+    preview: AmountsPreview;
     property: Property;
     records: LengthAwarePaginator<PropertyRecord>;
     owners: LengthAwarePaginator<PropertyOwner>;
@@ -49,7 +51,7 @@ const tab = ref<string>('assessment');
                         :model-value="formatDate(assessment_date)"
                     ></UiInput>
 
-                    <AssessmentLiquidationTable :assessments :lookups></AssessmentLiquidationTable>
+                    <AssessmentLiquidationTable :assessments :lookups :preview></AssessmentLiquidationTable>
                 </div>
             </template>
 

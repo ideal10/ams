@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
 use App\Office\Models\Treasury\Property;
@@ -13,6 +14,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\PropertyTaxBarcodeService;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -65,6 +67,7 @@ class InvoiceController extends Controller
     {
         try {
             $assessments = collect($this->taxService->calculate($property));
+            $preview = $this->documentService->preview($assessments->all(), PreviewedYears::from($request, $assessments->pluck('fiscal_year')->all()));
         } catch (PropertyTaxCalculationException $e) {
             return $this->backWithCalculationError($e);
         }
@@ -98,6 +101,7 @@ class InvoiceController extends Controller
             'records' => $records,
             'owners' => $owners,
             'assessments' => $assessments->sortByDesc('fiscal_year')->values(),
+            'preview' => $preview,
             'assessment_date' => now(),
             'lookups' => $this->propertyTaxLookups(),
         ]);
@@ -136,6 +140,7 @@ class InvoiceController extends Controller
                 ? []
                 : $property->owners()->where('fiscal_year', $latestOwnerYear)->orderBy('order')->get(),
             'invoice' => $invoice,
+            'yearRows' => AssessmentLiquidationTable::summaryRows($invoice->printedYearAmounts()),
             'lookups' => $this->propertyTaxLookups(),
         ]);
     }

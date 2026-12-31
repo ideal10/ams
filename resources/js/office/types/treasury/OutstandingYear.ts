@@ -6,4 +6,6 @@ export type OutstandingYear = {
     total: string;
     /** Meets Estatuto Tributario art. 817's five-year term. */
     prescribed: boolean;
+    /** One of the years these amounts were computed together for. */
+    chosen: boolean;
 };

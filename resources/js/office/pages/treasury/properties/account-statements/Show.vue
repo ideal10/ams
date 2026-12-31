@@ -7,6 +7,7 @@ import AssessmentLiquidationTable from '@/office/pages/treasury/properties/piece
 import { download } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AccountStatementController';
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
+import type { YearSummary } from '@/shared/types/AmountsPreview';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAccountStatement } from '@/office/types/treasury/PropertyTaxAccountStatement';
 import accountStatementsRoutes from '@/routes/office/treasury/account_statements';
@@ -15,6 +16,7 @@ import propertyAccountStatementsRoutes from '@/routes/office/treasury/properties
 const { property, account_statement, lookups } = defineProps<{
     property: Property;
     account_statement: PropertyTaxAccountStatement;
+    yearRows: Record<number, YearSummary>;
     lookups: PropertyTaxModifierLookups;
 }>();
 </script>
@@ -46,7 +48,7 @@ const { property, account_statement, lookups } = defineProps<{
             v-if="account_statement.assessments?.length"
             :assessments="account_statement.assessments"
             :lookups
-            :selectable="false"
+            :year-rows="yearRows"
         ></AssessmentLiquidationTable>
     </Layout>
 </template>

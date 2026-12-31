@@ -16,6 +16,7 @@ use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
+use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use App\Services\PiiRedactor;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -77,10 +78,12 @@ class PropertyTaxController extends Controller
             $assessmentsCollection = collect($this->taxService->calculate($property))
                 ->sortByDesc('fiscal_year')
                 ->values();
+            $preview = $this->documentService->preview($assessmentsCollection->all(), PreviewedYears::from($request));
         } catch (PropertyTaxCalculationException) {
             // Counter never shows raw exception detail; always a generic message.
             session()->flash('counter.error', __('exceptions.generic.counter'));
             $assessmentsCollection = collect();
+            $preview = null;
         }
         $assessments = $assessmentsCollection->values();
 
@@ -112,6 +115,7 @@ class PropertyTaxController extends Controller
             'property' => $propertyData,
             'records' => $records,
             'assessments' => $assessments,
+            'preview' => $preview,
             'paymentServices' => $paymentServices,
             'invoices' => $invoices,
             'accountStatements' => $accountStatements,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useAmountsPreview } from '@/shared/composables/useAmountsPreview';
 import { useHoverPopover } from '@/shared/composables/useHoverPopover';
 import { Link, router, useHttp } from '@inertiajs/vue3';
 import Layout from '@/counter/layouts/Default.vue';
@@ -17,6 +18,7 @@ import { initiate } from '@/actions/App/Counter/Http/Controllers/Page/Electronic
 import { formatCurrency, formatFloat, formatDecimal, formatDate, formatRecordEconomicDestination, formatRecordArea, formatRateType } from '@/counter/formatting';
 import { buildCapAndMinValueLines, buildRateExplanationLines, buildRateValueLabel } from '@/shared/formatting/propertyTaxModifiers';
 import type { PropertyTaxModifierLookups } from '@/shared/formatting/propertyTaxModifiers';
+import type { AmountsPreview } from '@/shared/types/AmountsPreview';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyRecord } from '@/office/types/treasury/PropertyRecord';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
@@ -44,6 +46,7 @@ const props = defineProps<{
     property: Property,
     records: LengthAwarePaginator<PropertyRecord>,
     assessments: PropertyTaxAssessment[],
+    preview: AmountsPreview | null,
     paymentServices: PaymentService[],
     invoices: PropertyTaxInvoice[],
     accountStatements: PropertyTaxAccountStatement[],
@@ -145,20 +148,10 @@ const taxTabs = [
     { key: 'history', label: 'Liquidaciones generadas' },
 ];
 
-const selectedTotals = computed(() => {
-    const selected = props.assessments.filter(a => selectedYears.value.includes(a.fiscal_year));
+const { isCurrent } = useAmountsPreview('preview', () => selectedYears.value, () => props.preview?.years);
 
-    return {
-        count: selected.length,
-        interest: selected.reduce((sum, a) => sum + Number(a.total_interest), 0),
-        interestDiscount: selected.reduce((sum, a) => sum + Number(a.total_interest_discount), 0),
-        incentiveDiscount: selected.reduce((sum, a) => sum + Number(a.total_incentive_discount), 0),
-        total: selected.reduce((sum, a) => sum + Number(a.total), 0),
-    };
-});
-
-function formatSelectedTotal(value: number): string {
-    return selectedYears.value.length === 0 ? '—' : formatCurrency(value);
+function formatSelectedTotal(value: number | undefined): string {
+    return selectedYears.value.length === 0 || !isCurrent.value ? '—' : formatCurrency(value);
 }
 
 const documentBadges: Record<DocumentRow['type'], { label: string; variant: 'primary' | 'secondary' | 'success' }> = {
@@ -391,23 +384,27 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                         <div class="row g-3">
                             <div class="col-6 col-md">
                                 <div class="text-muted-pub" style="font-size: 0.8125rem;">Vigencias seleccionadas</div>
-                                <div class="fw-semibold fs-5">{{ selectedTotals.count || '—' }}</div>
+                                <div class="fw-semibold fs-5">{{ selectedYears.length || '—' }}</div>
                             </div>
                             <div class="col-6 col-md">
                                 <div class="text-muted-pub" style="font-size: 0.8125rem;">Intereses</div>
-                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interest) }}</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(preview?.total_interest) }}</div>
                             </div>
                             <div class="col-6 col-md">
                                 <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. interés</div>
-                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.interestDiscount) }}</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(preview?.total_interest_discount) }}</div>
                             </div>
                             <div class="col-6 col-md">
                                 <div class="text-muted-pub" style="font-size: 0.8125rem;">Desc. incentivo</div>
-                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(selectedTotals.incentiveDiscount) }}</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(preview?.total_incentive_discount) }}</div>
+                            </div>
+                            <div v-if="preview?.administrative_charge" class="col-6 col-md">
+                                <div class="text-muted-pub" style="font-size: 0.8125rem;">Cargo administrativo</div>
+                                <div class="fw-semibold fs-5">{{ formatSelectedTotal(preview.administrative_charge) }}</div>
                             </div>
                             <div class="col-6 col-md">
                                 <div class="text-muted-pub" style="font-size: 0.8125rem;">Total a pagar</div>
-                                <div class="fw-bold fs-5 text-accent">{{ formatSelectedTotal(selectedTotals.total) }}</div>
+                                <div class="fw-bold fs-5 text-accent">{{ formatSelectedTotal(preview?.total) }}</div>
                             </div>
                         </div>
                     </div>
@@ -455,10 +452,10 @@ const combinedDocuments = computed<DocumentRow[]>(() => {
                                             </td>
                                             <td class="text-muted-pub fst-italic" style="font-size: 0.8125rem;">Resumen anual</td>
                                             <td class="text-end">{{ formatCurrency(assessment.record?.appraisal_value) }}</td>
-                                            <td class="text-end">{{ formatCurrency(assessment.total_interest) }}</td>
-                                            <td class="text-end">{{ formatCurrency(assessment.total_interest_discount) }}</td>
-                                            <td class="text-end">{{ formatCurrency(assessment.total_incentive_discount) }}</td>
-                                            <td class="text-end fw-semibold text-accent">{{ formatCurrency(assessment.total) }}</td>
+                                            <td class="text-end">{{ formatCurrency(preview?.rows[assessment.fiscal_year]?.total_interest) }}</td>
+                                            <td class="text-end">{{ formatCurrency(preview?.rows[assessment.fiscal_year]?.total_interest_discount) }}</td>
+                                            <td class="text-end">{{ formatCurrency(preview?.rows[assessment.fiscal_year]?.total_incentive_discount) }}</td>
+                                            <td class="text-end fw-semibold text-accent">{{ formatCurrency(preview?.rows[assessment.fiscal_year]?.total) }}</td>
                                         </tr>
 
                                         <tr

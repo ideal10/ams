@@ -32,31 +32,27 @@ function addMonthsClamped(start: Date, months: number): Date {
 
 /**
  * Splits the total into `count` monthly installments, the first due on
- * `start`. Every installment but the last is a whole-peso equal share and the
- * last one absorbs the remainder, same as the legacy "Asignar cuotas" helper.
+ * `start`. Every installment is whole pesos: all but the last are equal shares
+ * and the last one absorbs the remainder, same as the legacy "Asignar cuotas"
+ * helper. A total of fewer pesos than installments gives one per peso.
  */
 export function splitInstallments(total: number, count: number, start: Date = new Date()): Array<AgreementInstallmentDraft> {
-    const totalCents = toCents(total);
-    const installmentCount = Math.max(1, Math.floor(count));
+    const pesos = Math.ceil(total);
+    const installmentCount = Math.min(Math.max(1, Math.floor(count)), pesos);
 
-    if (totalCents <= 0) {
+    if (pesos <= 0) {
         return [];
     }
 
-    let shareCents = Math.round(totalCents / installmentCount / 100) * 100;
+    let share = Math.round(pesos / installmentCount);
 
     // Tiny totals can round the shares so high the last one would be <= 0.
-    if (installmentCount > 1 && shareCents * (installmentCount - 1) >= totalCents) {
-        shareCents = Math.floor(totalCents / installmentCount);
+    if (installmentCount > 1 && share * (installmentCount - 1) >= pesos) {
+        share = Math.floor(pesos / installmentCount);
     }
 
-    return Array.from({ length: installmentCount }, (_, index) => {
-        const isLast = index === installmentCount - 1;
-        const amountCents = isLast ? totalCents - shareCents * (installmentCount - 1) : shareCents;
-
-        return {
-            due_date: formatLocalDate(addMonthsClamped(start, index)),
-            amount: amountCents / 100,
-        };
-    });
+    return Array.from({ length: installmentCount }, (_, index) => ({
+        due_date: formatLocalDate(addMonthsClamped(start, index)),
+        amount: index === installmentCount - 1 ? pesos - share * (installmentCount - 1) : share,
+    }));
 }

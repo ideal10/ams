@@ -99,10 +99,11 @@ class AgreementController extends Controller
     public function create(Property $property): Response
     {
         $accountStatements = $property->accountStatements()
-            ->with('assessments.details')
+            ->with('assessments.details', 'assessments.record')
             ->latest()
             ->paginate(10)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (AccountStatement $statement): AccountStatement => $statement->exposeYearAmounts());
 
         return Inertia::render(static::INERTIA_PREFIX.'/Create', [
             'property' => $property,

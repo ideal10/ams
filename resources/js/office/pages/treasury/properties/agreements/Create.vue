@@ -37,10 +37,15 @@ const form = useForm({
 
 const installmentCount = ref(1);
 
+/** What the agreement takes from the statement per year: its whole pesos, without the administrative charge. */
+const yearTotals = computed<Record<number, number>>(() => Object.fromEntries(
+    (selectedStatement.value?.year_amounts ?? []).map((year) => [year.fiscal_year, Number(year.total) - Number(year.administrative_charge)]),
+));
+
 const requiredTotal = computed(() => {
     return selectedStatement.value?.assessments
         ?.filter((a) => form.assessment_ids.includes(String(a.id)))
-        .reduce((sum, a) => sum + Number(a.total), 0) ?? 0;
+        .reduce((sum, a) => sum + (yearTotals.value[a.fiscal_year] ?? 0), 0) ?? 0;
 });
 
 function generateInstallments() {
@@ -112,7 +117,7 @@ const totalsMatch = computed(() => installmentsMatchTotal(form.installments, req
                     :key="assessment.id"
                     v-model="form.assessment_ids"
                     :value="String(assessment.id)"
-                    :label="`${assessment.fiscal_year} — ${formatCurrency(assessment.total)}`"
+                    :label="`${assessment.fiscal_year} — ${formatCurrency(yearTotals[assessment.fiscal_year])}`"
                 ></UiCheckbox>
             </FormSection>
 
