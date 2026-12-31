@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\PropertyTax\RateSettingType;
 use App\Office\Models\Treasury\PropertyTax\ConceptRate;
+use App\Office\Services\Financiero\Bridge\Inbound\InboundAnswer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,7 +35,7 @@ class ConceptController extends Controller
             ->first();
 
         if (! $conceptRate) {
-            return response()->json(['data' => null], 404);
+            return InboundAnswer::refused('data.document_missing', 'AMS no tiene una tarifa ambiental para esta vigencia.', ['data' => null])->toResponse();
         }
 
         return response()->json([

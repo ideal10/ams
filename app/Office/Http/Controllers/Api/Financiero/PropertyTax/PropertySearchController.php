@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\Property;
+use App\Office\Services\Financiero\Bridge\Inbound\InboundAnswer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,7 +61,7 @@ class PropertySearchController extends Controller
             ->first();
 
         if (! $property) {
-            return response()->json(['data' => null], 404);
+            return InboundAnswer::refused('data.document_missing', 'El predio no existe en AMS.', ['data' => null])->toResponse();
         }
 
         $owner = $property->owners->first();

@@ -38,6 +38,9 @@ final class Contract
     /** What a message waits for when an old Financiero lacks its endpoint: any Financiero that speaks the contract. */
     public const string SPOKEN = 'contract';
 
+    /** @var list<string> What AMS can take from Financiero, which reads it in AMS's health. */
+    public const array CAPABILITIES = ['receipt_keys', 'live_debt', 'authorized_invoices', 'receipt_reversal_by_key'];
+
     /** @var list<class-string<BridgeMessage>> The messages AMS sends. */
     public const array MESSAGES = [
         InvoiceSync::class,

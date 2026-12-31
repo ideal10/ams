@@ -76,7 +76,7 @@ class FinancieroBridgeTest extends TestCase
         $this->assertStringNotContainsString('super-secret-outbound', $response->getContent());
     }
 
-    public function test_mint_token_replaces_the_principal_and_returns_the_token_once(): void
+    public function test_mint_token_returns_the_new_token_once_and_keeps_one_principal(): void
     {
         $this->actAsAdmin();
         $tenant = $this->makeTenant();

@@ -3,13 +3,17 @@
 namespace Tests\Office\Feature\Api\Financiero;
 
 use App\Models\Tenant;
+use App\Office\Services\Financiero\Bridge\Contract;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\TenantFactory;
 use Illuminate\Support\Str;
+use Tests\Office\Feature\Concerns\ReadsBridgeExamples;
 use Tests\TenantTestCase;
 
 class HealthControllerTest extends TenantTestCase
 {
+    use ReadsBridgeExamples;
+
     private const ENDPOINT = '/office/api/financiero/health';
 
     public function test_requires_a_service_token(): void
@@ -23,11 +27,15 @@ class HealthControllerTest extends TenantTestCase
             ->create(['tenant_id' => $this->tenant->id])
             ->createToken('financiero', [])->plainTextToken;
 
-        $this->withToken($token)->getJson(self::ENDPOINT)
+        $response = $this->withToken($token)->getJson(self::ENDPOINT)
             ->assertOk()
             ->assertJsonPath('status', 'ok')
             ->assertJsonPath('tenant', $this->tenant->id)
-            ->assertJsonStructure(['time']);
+            ->assertJsonPath('contract', Contract::VERSION)
+            ->assertJsonPath('capabilities', self::example('health_ams')['answers'][0]['body']['capabilities'])
+            ->assertJsonPath('outcome', 'ready');
+
+        $this->assertSame(self::shape(self::example('health_ams')['answers'][0]['body']), self::shape($response->json()));
     }
 
     public function test_rejects_a_principal_of_another_tenant(): void

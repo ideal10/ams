@@ -22,7 +22,7 @@ class FinancieroBridgeController extends Controller
         $principals = FinancieroServicePrincipal::with('tokens')->get()->keyBy('tenant_id');
 
         $tenants = Tenant::with('domains')->orderBy('name')->get()->map(function (Tenant $tenant) use ($principals) {
-            $token = $principals->get($tenant->id)?->tokens->first();
+            $token = $principals->get($tenant->id)?->tokens->sortByDesc('id')->first();
 
             return [
                 'id' => $tenant->id,
@@ -84,7 +84,7 @@ class FinancieroBridgeController extends Controller
 
     /**
      * Mints a replacement financiero service token; the plaintext is only
-     * returned here, once.
+     * returned here, once. The earlier one keeps working for a day.
      */
     public function mintToken(Request $request, Tenant $tenant, MintFinancieroServiceToken $mint): JsonResponse
     {

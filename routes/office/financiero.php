@@ -22,6 +22,7 @@ use App\Office\Http\Controllers\Api\Financiero\PropertyTax\PropertyOwnerControll
 use App\Office\Http\Controllers\Api\Financiero\PropertyTax\PropertySearchController;
 use App\Office\Http\Controllers\Api\Financiero\PropertyTax\SettlementReadController;
 use App\Office\Http\Middleware\SerializeMoneyAsWholeUnits;
+use App\Office\Http\Middleware\ShareBridgeCorrelationId;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -33,7 +34,7 @@ use Illuminate\Support\Facades\Route;
 | still call the pre-rename URLs.
 */
 
-Route::name('financiero.')->prefix('financiero')->middleware(['auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
+Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrelationId::class, 'auth:financiero_service', EnsureFinancieroPrincipalBelongsToTenant::class, SerializeMoneyAsWholeUnits::class, 'throttle:financiero-api'])->group(function () {
     Route::get('health', [HealthController::class, 'show'])->name('health.show');
     Route::post('embed-tokens', [EmbedTokenController::class, 'store'])->name('embed-tokens.store');
 

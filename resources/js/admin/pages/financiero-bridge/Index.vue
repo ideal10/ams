@@ -147,7 +147,7 @@ function dismiss(tenant: BridgeTenant) {
                     <tr v-if="mints[tenant.id].open">
                         <td colspan="6">
                             <div v-if="mints[tenant.id].token">
-                                <p class="mb-1">Run this in financiero. The token is shown only once:</p>
+                                <p class="mb-1">Run this in financiero within 24 hours; the previous token works until then. The token is shown only once:</p>
                                 <pre class="mb-2"><code>{{ mints[tenant.id].command }}</code></pre>
                                 <button class="btn btn-sm btn-outline-secondary" @click="dismiss(tenant)">Dismiss</button>
                             </div>

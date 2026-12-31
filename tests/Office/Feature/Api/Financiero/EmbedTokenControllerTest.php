@@ -8,6 +8,7 @@ use App\Office\Enums\Authorization\Permission;
 use App\Office\Enums\Authorization\RoleName;
 use App\Office\Models\OfficeUser;
 use Database\Factories\FinancieroServicePrincipalFactory;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Sanctum\Sanctum;
 use Tests\TenantTestCase;
 
@@ -74,9 +75,9 @@ class EmbedTokenControllerTest extends TenantTestCase
 
         $payload = ['username' => 'existing', 'name' => 'Existing User'];
 
-        for ($i = 0; $i < 60; $i++) {
-            $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
-        }
+        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
+        RateLimiter::increment(md5('financiero-api'.$this->principal->id), amount: 598);
+        $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertOk();
 
         $this->postJson('/office/api/financiero/embed-tokens', $payload)->assertTooManyRequests();
     }

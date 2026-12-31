@@ -4,10 +4,13 @@ namespace App\Office\Services\Financiero;
 
 use App\Models\FinancieroServicePrincipal;
 use App\Models\Tenant;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Replaces the tenant's financiero service principal with a freshly minted
- * one and returns its plaintext Sanctum token (only retrievable at creation).
+ * Gives the tenant's financiero service principal a new Sanctum token and
+ * returns its plaintext (only retrievable at creation). The earlier tokens
+ * keep working for a day, so that nothing is refused until Financiero has the
+ * new one.
  */
 class MintFinancieroServiceToken
 {
@@ -22,14 +25,18 @@ class MintFinancieroServiceToken
         'embed-login:write',
     ];
 
+    /** Hours the replaced tokens keep working. */
+    public const int OVERLAP_HOURS = 24;
+
     public function __invoke(Tenant $tenant): string
     {
-        FinancieroServicePrincipal::where('tenant_id', $tenant->id)->get()->each->delete();
+        $principal = FinancieroServicePrincipal::firstOrCreate(['tenant_id' => $tenant->id], ['name' => 'financiero-dev']);
+        $expiresAt = now()->addHours(self::OVERLAP_HOURS);
 
-        $principal = FinancieroServicePrincipal::create([
-            'tenant_id' => $tenant->id,
-            'name' => 'financiero-dev',
-        ]);
+        $principal->tokens()->where('expires_at', '<=', now())->delete();
+        $principal->tokens()
+            ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $expiresAt))
+            ->update(['expires_at' => $expiresAt]);
 
         return $principal->createToken('financiero-dev', self::ABILITIES)->plainTextToken;
     }

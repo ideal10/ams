@@ -11,6 +11,7 @@ use App\Http\Middleware\RedactPiiOnCounterRoutes;
 use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
+use App\Office\Services\Financiero\Bridge\Inbound\InboundErrors;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
@@ -200,6 +201,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 'path' => request()?->path(),
             ]);
         });
+
+        // Before the others: Financiero's calls are always answered in the bridge's envelope.
+        $exceptions->render(fn (Throwable $e, Request $request) => app(InboundErrors::class)->render($e, $request));
 
         $exceptions->render(function (TranslatableException $e, Request $request) {
             $routeName = $request->route()?->getName() ?? '';

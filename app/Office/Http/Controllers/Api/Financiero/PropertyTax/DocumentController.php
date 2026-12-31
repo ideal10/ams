@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Services\Financiero\Bridge\Inbound\InboundAnswer;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -36,10 +37,18 @@ class DocumentController extends Controller
 
         $document = $this->documents([$consecutive])->first() ?? abort(404);
 
-        return response()->json($this->presenter->document($document) + [
+        $presented = $this->presenter->document($document);
+
+        return InboundAnswer::done('ready', match ($presented['state']) {
+            'open' => 'Documento por pagar.',
+            'paid' => 'Documento pagado.',
+            'annulled' => 'Documento anulado.',
+        }, [
+            ...$presented,
+            'payer' => $presented['payer'] === null ? null : [...$presented['payer'], 'order' => (int) $presented['payer']['order']],
             'previous_consecutive' => $this->neighbour($consecutive, '<'),
             'next_consecutive' => $this->neighbour($consecutive, '>'),
-        ]);
+        ])->toResponse();
     }
 
     /**

@@ -29,8 +29,9 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // One caller per entity, an authenticated server: its live reads and the messages it retries all count here.
         RateLimiter::for('financiero-api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            return Limit::perMinute(600)->by($request->user()?->id ?: $request->ip());
         });
 
         // Gateways notify from a handful of shared egress IPs and retry anything that
