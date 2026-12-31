@@ -36,7 +36,7 @@ class BridgeMigrationTest extends TenantTestCase
         $ica = $this->write('electronic_payment', $icaPayment->id, 'voucher', 'posted', attempts: 1);
         $icaReversal = $this->write('electronic_payment', $icaPayment->id, 'voucher_reversal', 'pending');
         $failed = $this->write('agreement_payment', '01ABONO', 'voucher', 'failed', attempts: 5, lastAttemptedAt: '2026-12-11 10:00:00');
-        $neverSent = $this->write('forgiveness', '01FORGIVENESS', 'voucher', 'failed');
+        $rebuilt = $this->write('forgiveness', '01FORGIVENESS', 'voucher', 'failed');
         $receipt = $this->write('payment_receipt', '01RECEIPT', 'voucher', 'external');
 
         $this->migration()->up();
@@ -46,7 +46,7 @@ class BridgeMigrationTest extends TenantTestCase
             [$ica, 'ica_electronic_payment_voucher', 'out'],
             [$icaReversal, 'electronic_payment_voucher_reversal', 'out'],
             [$failed, 'agreement_payment_voucher', 'out'],
-            [$neverSent, 'forgiveness_voucher', 'out'],
+            [$rebuilt, 'forgiveness_voucher', 'out'],
             [$receipt, 'payment_receipt', 'in'],
         ], DB::table('financiero_postings')->orderBy('id')->get()->map(fn (object $row): array => [$row->id, $row->type, $row->direction])->all());
 
@@ -54,8 +54,9 @@ class BridgeMigrationTest extends TenantTestCase
         $this->assertSame(['failed', 'data.unclassified', true], [$row->status->value, $row->error_code, $row->may_be_booked]);
         $this->assertSame('2026-12-11 10:00:00', $row->first_failed_at->format('Y-m-d H:i:s'));
         $this->assertSame(self::LONG_AGO, $row->updated_at->format('Y-m-d H:i:s'));
-        $this->assertFalse(FinancieroPosting::findOrFail($neverSent)->may_be_booked);
-        $this->assertSame(self::LONG_AGO, FinancieroPosting::findOrFail($neverSent)->first_failed_at->format('Y-m-d H:i:s'));
+        // Rebuilt from the old columns, which did not count the tries.
+        $this->assertTrue(FinancieroPosting::findOrFail($rebuilt)->may_be_booked);
+        $this->assertSame(self::LONG_AGO, FinancieroPosting::findOrFail($rebuilt)->first_failed_at->format('Y-m-d H:i:s'));
         $this->assertFalse(FinancieroPosting::findOrFail($posted)->may_be_booked);
         Http::assertNothingSent();
     }
@@ -82,9 +83,24 @@ class BridgeMigrationTest extends TenantTestCase
         $this->assertSame(['manual_booking', 0, 'electronic_payment:01D:manual_booking:booking', 'manual_required'], array_slice($read($other), 0, 4));
     }
 
+    public function test_a_payment_that_succeeded_again_is_not_reversed_by_itself(): void
+    {
+        $payment = $this->electronicPayment(IcaPayment::factory()->create());
+        $this->migration()->down();
+        $this->write('electronic_payment', $payment->id, 'voucher', 'posted', attempts: 1);
+        $reversal = $this->leftToStaff($payment->id, 'voucher_reversal', 0);
+
+        $this->migration()->up();
+
+        $this->assertSame(['manual_booking', 'manual_required', null], array_values((array) DB::table('financiero_postings')->where('id', $reversal)->select('operation', 'status', 'capability')->first()));
+    }
+
     public function test_the_columns_can_be_taken_away_again(): void
     {
+        $waiting = $this->write('electronic_payment', '01A', 'voucher_reversal', 'waiting');
         $this->migration()->down();
+
+        $status = DB::table('financiero_postings')->where('id', $waiting)->value('status');
 
         $this->assertFalse(Schema::hasColumn('financiero_postings', 'type'));
         $this->assertFalse(Schema::hasColumn('financiero_posting_attempts', 'http_status'));
@@ -92,6 +108,7 @@ class BridgeMigrationTest extends TenantTestCase
         $this->migration()->up();
 
         $this->assertTrue(Schema::hasColumns('financiero_postings', ['type', 'payload', 'requested_by', 'may_be_booked']));
+        $this->assertSame('manual_required', $status, 'The release before does not know that a posting waits.');
     }
 
     public function test_the_hand_made_switch_is_forgotten_and_the_others_are_kept(): void

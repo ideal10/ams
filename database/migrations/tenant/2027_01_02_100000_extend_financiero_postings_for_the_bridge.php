@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,11 @@ return new class extends Migration
             ->where('financiero_postings.operation', 'voucher')
             ->update(['financiero_postings.type' => 'ica_electronic_payment_voucher']);
 
-        DB::table('financiero_postings')->where('status', '!=', 'posted')->where('attempts', '>', 0)->update(['may_be_booked' => true]);
+        // What failed without a try on record was rebuilt from older columns, which did not count them.
+        DB::table('financiero_postings')
+            ->where('status', '!=', 'posted')
+            ->where(fn (Builder $query) => $query->where('attempts', '>', 0)->orWhere('status', 'failed'))
+            ->update(['may_be_booked' => true]);
         DB::table('financiero_postings')->where('status', 'failed')->update([
             'error_code' => 'data.unclassified',
             'first_failed_at' => DB::raw('coalesce(last_attempted_at, created_at)'),
@@ -71,6 +76,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The release before does not know the status, and would leave to staff what Financiero cannot take.
+        DB::table('financiero_postings')->where('status', 'waiting')->update(['status' => 'manual_required']);
+
         Schema::table('financiero_posting_attempts', function (Blueprint $table) {
             $table->dropColumn(['error_code', 'http_status', 'payload']);
         });
@@ -89,15 +97,24 @@ return new class extends Migration
 
     /**
      * Their key ends in the operation and the cycle they stand for. One whose
-     * normal key is already taken is left as it is.
+     * normal key is already taken is left as it is, and so is the reversal of
+     * a payment that has succeeded again since: that release never booked it a
+     * second time, so sending the reversal would leave it without a booking.
      */
     private function releaseWhatWasLeftToStaff(): void
     {
         $left = DB::table('financiero_postings')
             ->where('operation', 'manual_booking')
-            ->where(fn ($query) => $query
+            ->where(fn (Builder $query) => $query
                 ->where('idempotency_key', 'like', '%:manual_booking:voucher:%')
-                ->orWhere('idempotency_key', 'like', '%:manual_booking:voucher_reversal:%'))
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('idempotency_key', 'like', '%:manual_booking:voucher_reversal:%')
+                    ->whereNot(fn (Builder $query) => $query
+                        ->where('status', 'manual_required')
+                        ->whereExists(fn (Builder $query) => $query
+                            ->from('electronic_payments')
+                            ->whereColumn('electronic_payments.id', 'financiero_postings.postable_id')
+                            ->where('electronic_payments.status', 'succeeded')))))
             ->orderBy('id')
             ->get(['id', 'idempotency_key', 'status', 'financiero_reference']);
 
