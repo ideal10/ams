@@ -41,12 +41,11 @@ changed inside:
   `TreasuryLedgerMigrationsTest` names tables that a few later commits create.
 - The roadmap and the per-branch handoffs describe the new order since 2026-12-28.
 
-AMS `main` and `feature/entity-portals` pin Financiero `main` (`b8d88dd53`). The rest
-of the stack pins the Financiero
-companion `feature/ica-tax` (`152bffce5`) through the last commit of
-`feature/treasury-transaction-interim-log` (its four older pin commits are superseded
-and point at rewritten commits); the branches above it are rebased on
-top with `git rebase --update-refs` and carry no pin commits of their own.
+`feature/entity-portals` pins Financiero `main`. The rest of the stack pins Financiero
+`feature/ams-integration` through the last commit of
+`feature/treasury-transaction-interim-log`, and has no other pin commits. AMS `main` still
+pins `b8d88dd53`, from before Financiero's `main` was rewritten: that commit is only on
+Financiero's `feature/stylebook-pilot`, so keep that branch until entity-portals is merged.
 
 **Restack set** (user's decision, 2026-12-26: `feature/document-management` is part
 of it). Every restack covers all seven branches, from the tip down:
@@ -60,17 +59,12 @@ of it). Every restack covers all seven branches, from the tip down:
 Ecosystem overview: [ideal10-ecosystem.md](ideal10-ecosystem.md). Grand plan
 (outside the repo): `/home/jhdg/.claude/plans/3c1a11a5-900d-4bde-b70e-b2788f9929e4-drafts/plan-for-review.md`.
 
-Financiero (`ideal10/financiero`), companion stack directly on `main` `b8d88dd53`
-(`origin/main` has since moved to `667aa0211`, 20 commits; the companions and the
-AMS pins are not rebased on it yet):
-
-| Branch | Tip |
-|---|---|
-| feature/treasury-transaction-interim-log (= feature/entity-portals) | b81438b2b |
-| feature/ideal10-site-merge (new) | 413e58369 |
-| feature/ideal10-oauth-sso | 0c0f7a6ab |
-| feature/parties | 7f1b8ffc4 |
-| feature/ica-tax | 152bffce5 |
+Financiero (`ideal10/financiero`): one branch, `feature/ams-integration`, on its `main`. On
+2026-12-30 it replaced the five companion branches (interim-log, site-merge, oauth-sso,
+parties and ica-tax, plus entity-portals, which had no commits of its own), which were
+deleted with their `backup/*-2026-12-26` copies. It holds their 28 commits, one of which
+(the reflect cash receipt test) went to `main` instead, and it only receives new commits.
+Its full suite passes with a database (7,951 tests, 8 skipped).
 
 There is no staging squash commit any more (dropped 2026-12-25 at the user's
 request: both stacks are to be tested locally instead). Code that companions
