@@ -677,7 +677,7 @@ class PropertyTaxDocumentGenerationService
      * The installments in whole pesos, adding up to the agreement's total.
      *
      * @param  list<int|float|string>  $amounts
-     * @param  bool  $round  takes amounts in cents, as a Financiero from before the contract sends them: each is rounded up and the last one takes the difference, as long as it is only rounding
+     * @param  bool  $round  takes amounts in cents, as a Financiero from before the contract sends them: each is rounded up and the last one takes the difference, as long as it is only rounding: some years of a statement keep the pesos it gave them, less than one away from the cents in each component
      * @return list<Money>
      *
      * @throws PropertyTaxCalculationException
@@ -687,8 +687,9 @@ class PropertyTaxDocumentGenerationService
         $exact = array_map(fn (int|float|string $amount): Money => MoneyFactory::fromDecimalString((string) $amount), $amounts);
         $whole = array_map(MoneyFactory::ceilToMajorUnit(...), $exact);
         $sum = Money::sum(...$exact);
+        $rounding = MoneyFactory::fromDecimalString((string) max($years * count(YearAmounts::ALLOCATABLE), count($amounts)));
 
-        if ($round && $total->subtract($sum)->absolute()->lessThanOrEqual(MoneyFactory::fromDecimalString((string) max($years, count($amounts))))) {
+        if ($round && $total->subtract($sum)->absolute()->lessThanOrEqual($rounding)) {
             $last = array_key_last($whole);
             $whole[$last] = $whole[$last]->add($total->subtract(Money::sum(...$whole)));
         }

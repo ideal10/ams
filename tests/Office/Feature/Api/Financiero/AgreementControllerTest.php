@@ -105,6 +105,42 @@ class AgreementControllerTest extends TenantTestCase
         $this->assertNotNull($agreement->installments()->where('number', 1)->value('paid_at'));
     }
 
+    /**
+     * 2023 owes 137.04 and 2024 136.96: the statement gives the four pesos its
+     * cents make up to 2023, so an agreement of 2023 alone owes 139.
+     */
+    public function test_a_financiero_from_before_the_contract_may_send_the_cents_of_some_of_the_statement_years(): void
+    {
+        Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');
+        $accountStatement = $this->makeAccountStatementWithAssessments();
+        $first = $accountStatement->assessments()->sole();
+
+        foreach ([2023 => '51', 2024 => '49'] as $year => $cents) {
+            $record = PropertyRecordFactory::new()->create(['property_id' => $accountStatement->property_id, 'fiscal_year' => $year]);
+            $assessment = Assessment::forceCreate(['fiscal_year' => $year, 'total_value' => 0, 'total' => $year === 2023 ? '137.04' : '136.96', 'record_id' => $record->id, 'statute_id' => $first->statute_id]);
+
+            foreach (['property' => [100, 10], 'fire_department' => [20, 5]] as $type => [$net, $interest]) {
+                AssessmentDetail::forceCreate(['type' => $type, 'value' => "{$net}.{$cents}", 'net_value' => "{$net}.{$cents}", 'interest' => "{$interest}.{$cents}", 'total' => $net + $interest + 2 * (int) $cents / 100, 'assessment_id' => $assessment->id]);
+            }
+
+            $assessments[$year] = $assessment->id;
+        }
+
+        $accountStatement->assessments()->sync($assessments);
+        $store = fn (float $amount) => $this->postJson(route('office.api.financiero.property-tax.agreements.store'), [
+            'account_statement_consecutive' => $accountStatement->consecutive,
+            'assessment_ids' => [$assessments[2023]],
+            'installments' => [['due_date' => now()->addMonth()->toDateString(), 'amount' => $amount]],
+        ]);
+
+        $store(120.04)->assertUnprocessable();
+        $store(137.04)->assertCreated();
+
+        $agreement = Agreement::sole();
+        $this->assertSame('139.00', MoneyFactory::toDecimalString($agreement->total_amount));
+        $this->assertSame('139.00', MoneyFactory::toDecimalString($agreement->installments()->sole()->amount));
+    }
+
     public function test_one_that_speaks_the_contract_sends_whole_pesos(): void
     {
         Sanctum::actingAs($this->principal, ['property-tax:write'], 'financiero_service');
