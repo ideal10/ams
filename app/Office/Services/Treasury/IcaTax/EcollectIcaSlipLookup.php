@@ -18,6 +18,8 @@ use Illuminate\Support\Collection;
  */
 class EcollectIcaSlipLookup
 {
+    public const string EXTERNAL_REFERENCE_PREFIX = 'ica-slip:';
+
     public static function applies(): bool
     {
         return TenantFeature::IcaTax->active();
@@ -45,6 +47,6 @@ class EcollectIcaSlipLookup
 
     public static function externalReference(PaymentSlip $slip): string
     {
-        return 'ica-slip:'.$slip->number;
+        return self::EXTERNAL_REFERENCE_PREFIX.$slip->number;
     }
 }

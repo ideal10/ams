@@ -3,21 +3,21 @@
 namespace App\Office\Http\Controllers\Api\Ecollect;
 
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
+use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Office\Services\Treasury\EcollectAgentIcaLookupService;
-use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
-use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Office\Services\Treasury\EcollectAgentReference;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
+use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Support\Money\MoneyFactory;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -271,7 +271,12 @@ class PaymentNotificationController extends Controller
         $payment->external_reference = EcollectIcaSlipLookup::externalReference($slip);
         $payment->status = TransactionStatus::SUCCEEDED;
         $payment->processed_at = now();
-        $payment->insertServiceData('ica_payment_slip', ['slip_id' => $slip->id, 'number' => $slip->number, 'declaration_id' => $slip->declaration_id]);
+        $payment->insertServiceData('ica_payment_slip', [
+            'slip_id' => $slip->id,
+            'number' => $slip->number,
+            'declaration_id' => $slip->declaration_id,
+            'tercero' => $slip->declaration->taxpayer_identification,
+        ]);
         $payment->save();
 
         return 'SUCCESS';

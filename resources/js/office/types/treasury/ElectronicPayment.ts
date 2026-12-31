@@ -50,5 +50,7 @@ export interface ElectronicPaymentDetail extends ElectronicPaymentRow {
     currency: string | null;
     external_reference: string | null;
     document: ElectronicPaymentDocument | null;
+    /** The declaration whose payment slip it pays. */
+    ica_declaration_id: string | null;
     history: ElectronicPaymentEvent[];
 }

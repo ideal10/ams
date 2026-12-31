@@ -8,10 +8,12 @@ use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
@@ -213,7 +215,10 @@ class ElectronicPayment extends Model
             ->orWhereHasMorph('payable', [Invoice::class, AuthorizedInvoice::class], fn (Builder $invoice) => $invoice->search($term))
             ->orWhereHasMorph('payable', [IcaPayment::class], fn (Builder $payment) => $payment
                 ->where('taxpayer_identification', 'like', "%{$term}%")
-                ->orWhere('financiero_liquidation_id', $term)));
+                ->orWhere('financiero_liquidation_id', $term))
+            ->orWhereIn('external_reference', PaymentSlip::query()
+                ->whereHas('declaration', fn (Builder $declaration) => $declaration->where('taxpayer_identification', 'like', "%{$term}%"))
+                ->selectRaw('CONCAT(?, number)', [EcollectIcaSlipLookup::EXTERNAL_REFERENCE_PREFIX])));
     }
 
     public function payable(): MorphTo

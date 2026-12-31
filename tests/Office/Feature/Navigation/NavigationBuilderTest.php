@@ -278,13 +278,16 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertNotNull($group);
         $this->assertSame('Industria y Comercio', $group['label']);
         $this->assertSame(
-            ['ica_declarations', 'ica_taxpayers', 'ica_simple_transfers', 'ica_portal', 'ica_reports', 'divider', 'ica_tax_settings'],
+            ['ica_declarations', 'ica_taxpayers', 'ica_simple_transfers', 'ica_portal', 'ica_reports'],
             array_column($group['children'], 'key'),
         );
         $this->assertSame(
             ['Declaraciones', 'Contribuyentes (RIT)', 'Transferencias SIMPLE', 'Solicitudes del portal', 'Reportes ICA'],
-            array_column(array_slice($group['children'], 0, 5), 'label'),
+            array_column($group['children'], 'label'),
         );
-        $this->assertSame('Parámetros ICA', $group['children'][6]['label']);
+
+        $settings = collect($this->treasuryItemsFor($user))->firstWhere('key', 'settings');
+        $this->assertSame(['property_tax_settings', 'ica_settings', 'general_settings'], array_column($settings['children'], 'key'));
+        $this->assertSame(['ica_tax_settings'], array_column($settings['children'][1]['children'], 'key'));
     }
 }

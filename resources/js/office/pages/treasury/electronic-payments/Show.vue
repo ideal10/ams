@@ -4,6 +4,7 @@ import { UiDetails, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
 import { index } from '@/actions/App/Office/Http/Controllers/Treasury/ElectronicPaymentController';
 import { show as showInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { show as showAuthorizedInvoice } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
+import { show as showIcaDeclaration } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
 import Layout from '@/office/layouts/Default.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
@@ -40,8 +41,12 @@ const documentDetails = computed(() => [
     ] : []),
 ]);
 
-/** The invoice's own page, for who may open it. */
+/** The page of what was paid, for who may open it. */
 const documentHref = computed(() => {
+    if (payment.ica_declaration_id) {
+        return can('treasury.ica_declarations.view') ? showIcaDeclaration(payment.ica_declaration_id).url : null;
+    }
+
     const document = payment.document;
 
     if (!document?.property_id) {
@@ -70,7 +75,7 @@ const historyColumns: UiColumn[] = [
     <Layout title="Pago en Línea">
         <template #actions>
             <ActionButtons :back-href="index().url" :search-href="index().url">
-                <ActionBarLink v-if="documentHref" :href="documentHref" label="Ver factura" icon="document"></ActionBarLink>
+                <ActionBarLink v-if="documentHref" :href="documentHref" :label="payment.ica_declaration_id ? 'Ver declaración' : 'Ver factura'" icon="document"></ActionBarLink>
             </ActionButtons>
         </template>
 

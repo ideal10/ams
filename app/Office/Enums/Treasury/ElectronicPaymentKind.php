@@ -8,11 +8,13 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
+use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * What an electronic payment pays for. The first two settle a document of
- * AMS; the next two one of Financiero, named in `external_reference`.
+ * What an electronic payment pays for: a document of AMS it settles, or one
+ * named in `external_reference` (an ICA payment slip, or a document of
+ * Financiero).
  */
 enum ElectronicPaymentKind: string
 {
@@ -53,8 +55,10 @@ enum ElectronicPaymentKind: string
         if ($this === self::Unidentified) {
             $query->whereNull('payable_type')->where(function (Builder $query): void {
                 $query->whereNull('external_reference')->orWhere(function (Builder $query): void {
-                    foreach ([self::AgreementInstallment, self::OtherCollection] as $kind) {
-                        $query->where('external_reference', 'not like', $kind->referencePrefix().'%');
+                    foreach (self::cases() as $kind) {
+                        if ($kind->referencePrefix() !== null) {
+                            $query->where('external_reference', 'not like', $kind->referencePrefix().'%');
+                        }
                     }
                 });
             });
@@ -64,9 +68,9 @@ enum ElectronicPaymentKind: string
 
         $prefix = $this->referencePrefix();
 
-        $prefix === null
-            ? $query->whereIn('payable_type', $this->payableTypes())
-            : $query->where('external_reference', 'like', $prefix.'%');
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('payable_type', $this->payableTypes())
+            ->when($prefix !== null, fn (Builder $query) => $query->orWhere('external_reference', 'like', $prefix.'%')));
     }
 
     /**
@@ -86,6 +90,7 @@ enum ElectronicPaymentKind: string
     private function referencePrefix(): ?string
     {
         return match ($this) {
+            self::IcaTax => EcollectIcaSlipLookup::EXTERNAL_REFERENCE_PREFIX,
             self::AgreementInstallment => EcollectAgentAgreementInstallmentLookupService::EXTERNAL_REFERENCE_PREFIX,
             self::OtherCollection => EcollectAgentOtherCollectionLookupService::EXTERNAL_REFERENCE_PREFIX,
             default => null,

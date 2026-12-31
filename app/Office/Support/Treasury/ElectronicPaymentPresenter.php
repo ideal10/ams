@@ -50,6 +50,7 @@ class ElectronicPaymentPresenter
             'currency' => $payment->currency,
             'external_reference' => $payment->external_reference,
             'document' => $this->document($payment),
+            'ica_declaration_id' => $payment->serviceDataFor('ica_payment_slip')['declaration_id'] ?? null,
             'history' => $this->history($payment),
         ];
     }
@@ -84,6 +85,7 @@ class ElectronicPaymentPresenter
         }
 
         $data = match ($kind) {
+            ElectronicPaymentKind::IcaTax => $payment->serviceDataFor('ica_payment_slip'),
             ElectronicPaymentKind::AgreementInstallment => $payment->serviceDataFor('financiero_agreement_installment'),
             ElectronicPaymentKind::OtherCollection => $payment->serviceDataFor('financiero_other_collection'),
             default => [],
@@ -91,6 +93,7 @@ class ElectronicPaymentPresenter
 
         return [
             'concept' => match ($kind) {
+                ElectronicPaymentKind::IcaTax => __('office.treasury.electronic_payment_concept.ica_payment_slip', ['number' => $data['number'] ?? '—']),
                 ElectronicPaymentKind::AgreementInstallment => __('office.treasury.electronic_payment_concept.agreement_installment', [
                     'number' => $data['idacuerdo'] ?? '—',
                     'installment' => $data['installment'] ?? '—',

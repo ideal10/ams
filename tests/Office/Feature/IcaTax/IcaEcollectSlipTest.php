@@ -2,13 +2,13 @@
 
 namespace Tests\Office\Feature\IcaTax;
 
-use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Models\Treasury\ElectronicPayment;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
+use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
@@ -85,6 +85,27 @@ class IcaEcollectSlipTest extends TenantTestCase
         $payment = ElectronicPayment::query()->where('service_transaction_id', 'TICKET-ICA-1')->sole();
         $this->assertSame([TransactionStatus::SUCCEEDED, 'ica-slip:'.$this->slip->number], [$payment->status, $payment->external_reference]);
         Http::assertSent(fn ($request) => ($request['operation'] ?? null) === 'receipt');
+    }
+
+    public function test_staff_find_the_payment_of_a_slip_among_the_online_payments(): void
+    {
+        app(PaymentNotificationController::class)->store($this->notify('TICKET-ICA-1', 728000));
+        $payment = ElectronicPayment::query()->where('service_transaction_id', 'TICKET-ICA-1')->sole();
+        $list = fn (array $query): array => array_column($this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.electronic_payments.index', $query))->assertOk()->inertiaProps('payments.data'), 'id');
+
+        $this->assertSame([$payment->id], $list(['kind' => 'ica_tax']));
+        $this->assertSame([$payment->id], $list(['search' => '900123456']));
+        $this->assertSame([], $list(['kind' => 'unidentified']));
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.electronic_payments.show', $payment))
+            ->assertInertia(fn ($page) => $page
+                ->where('payment.kind', 'ica_tax')
+                ->where('payment.concept', "Recibo de ICA {$this->slip->number}")
+                ->where('payment.taxpayer', '900123456')
+                ->where('payment.ica_declaration_id', $this->slip->declaration_id)
+                ->where('payment.history', fn ($history): bool => collect($history)->contains('label', 'Recibo de ICA pagado')));
     }
 
     public function test_a_different_amount_is_rejected_and_the_slip_stays_open(): void
