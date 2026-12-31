@@ -139,7 +139,7 @@ class TenantFeaturesOffTest extends TenantTestCase
         $forgiveness = Forgiveness::firstOrFail();
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.forgiveness.trashed_toggle', [$property, $forgiveness]))
+            ->post(route('office.treasury.properties.forgiveness.annul', [$property, $forgiveness]))
             ->assertRedirect();
 
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'forgiveness-vouchers')

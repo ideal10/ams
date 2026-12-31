@@ -145,7 +145,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
     {
         $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
         $payment = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
-        $invoice->delete();
+        $invoice->annul();
 
         $this->artisan('treasury:list-unposted-vouchers', ['--tenant' => $this->tenant->id])->expectsOutputToContain($payment->id)->assertExitCode(1);
         $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
@@ -176,7 +176,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         Http::fake(['*' => Http::response(['ok' => true])]);
         // Booked, then annulled: the columns still describe the booking, since the reversal's job has not run.
         $document = Forgiveness::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'years' => [2024], 'amount' => 1000, 'financiero_synced_at' => now()]);
-        $document->delete();
+        $document->annul();
         $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
         tenancy()->initialize($this->tenant);
 

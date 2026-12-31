@@ -174,7 +174,7 @@ class LedgerOutboxTest extends TenantTestCase
     {
         $this->ledgerIsDown = true;
         $this->payment()->updateStatus(TransactionStatus::SUCCEEDED);
-        $this->invoice->delete();
+        $this->invoice->fresh()->forceFill(['annulled_at' => now()])->save();
         $this->ledgerIsDown = false;
 
         $this->repair();

@@ -70,11 +70,17 @@ class FinancieroPostingUser
      */
     private function whoWithdrew(Model $document): ?OfficeUser
     {
-        $activity = $document instanceof AgreementPayment
-            ? Activity::query()->forSubject($document)->where('event', 'updated')->whereNotNull('attribute_changes->attributes->reversed_at')
-            : Activity::query()->forSubject($document)->where('event', 'deleted');
+        $column = $document instanceof AgreementPayment ? 'reversed_at' : 'annulled_at';
 
-        $causer = $activity->latest('id')->first()?->causer;
+        $causer = Activity::query()
+            ->forSubject($document)
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->where('event', 'updated')->whereNotNull("attribute_changes->attributes->{$column}"))
+                // Annulling used to be a soft delete.
+                ->orWhere('event', 'deleted'))
+            ->latest('id')
+            ->first()
+            ?->causer;
 
         return $causer instanceof OfficeUser ? $causer : null;
     }

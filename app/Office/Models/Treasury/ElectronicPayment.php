@@ -221,7 +221,7 @@ class ElectronicPayment extends Model
     }
 
     /**
-     * The document it settles, even if annulled (soft-deleted) since: the money
+     * The document it settles, even if removed (soft-deleted) since: the money
      * was received, so it must still be booked, or reversed.
      */
     public function settledPayable(): ?Model

@@ -420,7 +420,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     {
         $payment = $this->payment($kind);
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
-        $payment->payable->delete();
+        $payment->payable->fresh()->forceFill(['annulled_at' => now()])->save();
 
         $this->runJob($this->voucher(0));
 

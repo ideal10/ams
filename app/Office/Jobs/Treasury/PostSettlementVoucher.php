@@ -6,9 +6,9 @@ use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Financiero\Treasury\FinancieroExemptionVoucher;
 use App\Office\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -59,7 +59,7 @@ class PostSettlementVoucher implements ShouldQueue
         $document = $this->document->newQueryWithoutScopes()->find($this->document->getKey());
 
         // A document annulled before its voucher went out has nothing to post; the reversal job covers any partial post.
-        if ($document === null || (! $this->reversal && $document->trashed())) {
+        if ($document === null || (! $this->reversal && $document->isAnnulled())) {
             return;
         }
 

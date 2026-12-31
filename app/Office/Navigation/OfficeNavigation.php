@@ -57,21 +57,18 @@ class OfficeNavigation
                 NavigationItem::divider(),
                 NavigationItem::link('property_data_imports', $treasury.'property_data_imports.index'),
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
-                ...(self::featureActive(TenantFeature::FinancieroPostingLog) || self::featureActive(TenantFeature::TreasuryLedger) ? [
-                    NavigationItem::divider(),
-                ] : []),
-                ...(self::featureActive(TenantFeature::FinancieroPostingLog) ? [
-                    NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
-                ] : []),
-                ...(self::featureActive(TenantFeature::TreasuryLedger) ? [
-                    NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
-                ] : []),
             ]),
 
             // What is not of one tax only.
             NavigationItem::group('collections', [
                 NavigationItem::link('electronic_payments', $treasury.'electronic_payments.index'),
                 NavigationItem::link('agreement_installment_payments', $treasury.'agreement_installment_payments.index'),
+                ...(self::featureActive(TenantFeature::TreasuryLedger) ? [
+                    NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
+                ] : []),
+                ...(self::featureActive(TenantFeature::FinancieroPostingLog) ? [
+                    NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
+                ] : []),
             ]),
 
             NavigationItem::group('settings', [

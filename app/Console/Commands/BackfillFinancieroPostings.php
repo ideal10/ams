@@ -69,8 +69,8 @@ class BackfillFinancieroPostings extends Command
                 $before = FinancieroPosting::count();
 
                 AgreementPayment::query()->lazyById()->each(fn (AgreementPayment $payment) => $this->withVoucherColumns($postings, $payment, $payment->reversed_at !== null, ['id_recibos' => $payment->financiero_receipt_ids]));
-                Forgiveness::withTrashed()->lazyById()->each(fn (Forgiveness $document) => $this->withVoucherColumns($postings, $document, $document->trashed(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
-                Exemption::withTrashed()->lazyById()->each(fn (Exemption $document) => $this->withVoucherColumns($postings, $document, $document->trashed(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
+                Forgiveness::query()->lazyById()->each(fn (Forgiveness $document) => $this->withVoucherColumns($postings, $document, $document->isAnnulled(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
+                Exemption::query()->lazyById()->each(fn (Exemption $document) => $this->withVoucherColumns($postings, $document, $document->isAnnulled(), ['numerotipo' => $document->financiero_voucher_number], $document->resolution_number !== null));
                 ElectronicPayment::query()->with('payable')->lazyById()->each(fn (ElectronicPayment $payment) => $this->electronicPayment($postings, $payment));
                 PaymentReceipt::query()->lazyById()->each(fn (PaymentReceipt $receipt) => $this->once($receipt, fn () => $postings->adopt(
                     $receipt,

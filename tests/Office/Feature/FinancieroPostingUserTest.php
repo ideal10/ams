@@ -167,6 +167,19 @@ class FinancieroPostingUserTest extends TenantTestCase
         $this->assertSame([FinancieroPostingStatus::POSTED], FinancieroPosting::pluck('status')->unique()->all());
     }
 
+    public function test_an_annulment_from_when_it_was_a_soft_delete_still_names_its_author(): void
+    {
+        $exemption = $this->exemption();
+        $this->forgetPostingLog();
+        $exemption->forceFill(['annulled_at' => now()])->saveQuietly();
+        $this->actingAs($this->withdrawer, 'office');
+        activity()->performedOn($exemption)->event('deleted')->log('deleted');
+
+        app()->call([new PostSettlementVoucher($exemption, reversal: true), 'handle']);
+
+        $this->assertSame(['exemption-voucher-reversal', '2020'], last($this->sent()));
+    }
+
     private function abono(): AgreementPayment
     {
         $this->actingAs($this->creator, 'office');
