@@ -120,22 +120,45 @@ tenant), apagada hasta que un operador la enciende para un tenant:
 |---|---|---|
 | `treasury-ledger` | No se escribe el registro; las pantallas de cuentas del contribuyente responden 404 y el acuerdo no muestra el progreso | Se escribe y se muestra el registro |
 | `financiero-posting-log` | Cada documento se contabiliza con su propio job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), como antes del registro; la pantalla de contabilizaciones responde 404 | Las contabilizaciones pasan por el registro de abajo |
-| `financiero-main-line` | Los comprobantes no llevan `booking_cycle` ni `user_document`; con el registro encendido, la reversa de un pago electrónico (y su comprobante otra vez después de una) queda para el personal como `manual_booking` | El Financiero del tenant está en su línea `main`: se envían ambos campos y los pagos electrónicos se reversan y se vuelven a contabilizar solos |
 
-Con las tres apagadas, AMS solo llama endpoints y campos que la línea `master`
-de Financiero ya tiene. `financiero-main-line` no es una versión del API (sigue
-siendo v1); solo indica qué adiciones de v1 tiene el Financiero del tenant.
+La versión de Financiero que tiene cada entidad no es una funcionalidad: AMS se la
+pregunta (ver "Qué puede recibir cada Financiero").
 
 - `php artisan tenants:feature` lista las funcionalidades de cada tenant;
   `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (o `--off`)
   cambia una. Sin `--tenant` aplica a todos.
 - `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` apaga
   funcionalidades para todos los tenants, sin importar lo guardado.
-- Encienda `financiero-main-line` solo cuando el Financiero del tenant esté en la
-  línea `main`. Encienda `financiero-posting-log` y luego ejecute
+- Encienda `financiero-posting-log` y luego ejecute
   `treasury:backfill-financiero-postings`; encienda `treasury-ledger` y luego
   `treasury:backfill-agreement-ledger`. Los comandos de backfill, reparación y
   contabilizaciones detenidas omiten los tenants con la funcionalidad apagada.
+
+### Qué puede recibir cada Financiero
+
+`BridgeHealth` consulta `GET /api/health` y guarda la respuesta en la única fila de
+`financiero_bridge_state` del tenant: el contrato que habla y sus `capabilities`.
+Pregunta antes del primer mensaje, cada cinco minutos con el barrido, y de inmediato
+cuando una respuesta no encaja con lo que sabía. Una respuesta que no es un estado
+conserva lo último conocido y anota el motivo (`check_error`).
+
+- **Contrato 1**: responde todo con un mismo sobre (`ok`, `outcome`, `code`,
+  `message`). Un mensaje solo está hecho con un 2xx, `ok: true` y uno de sus propios
+  resultados. El prefijo de `code` dice qué hacer: `temporary.*` se reintenta,
+  `config.*` detiene los mensajes de la entidad, `data.*` necesita al personal.
+- **Contrato 0**: cualquier Financiero anterior al sobre. Se juzga por el código HTTP y
+  por las claves que ya tenía, nunca por el texto de un error (`BridgeAnswer`).
+- Lo que un Financiero anterior haría mal espera en `waiting` y sale solo cuando el
+  estado informa la capacidad: la reversa de un pago electrónico
+  (`electronic_reversal`) y todo comprobante que se registra otra vez después de una
+  reversa (`booking_cycles`). También un mensaje cuyo endpoint no tiene.
+
+El contrato son archivos de ejemplo, iguales en ambos repositorios
+(`tests/Fixtures/FinancieroBridge/v1` aquí, `tests/Fixtures/AmsBridge/v1` allá). Cada
+mensaje tiene una clase en `app/Office/Services/Financiero/Bridge/Messages`; las clases
+de `Services/Financiero/Treasury` los arman y `FinancieroApiClient::send()` los envía
+todos. Cambiar un ejemplo es cambiar ambas copias y el digest en ambas clases
+`Contract`.
 
 ### Registro de contabilizaciones
 
@@ -152,31 +175,49 @@ siguiente.
 
 | Estado | Significado |
 |---|---|
-| `pending`, `processing` | en cola o enviándose |
-| `posted` | Financiero respondió; `financiero_reference` guarda su respuesta |
-| `failed` | el último intento falló; `last_error` dice por qué |
+| `pending`, `processing` | en cola, enviándose o esperando su próximo intento (`next_attempt_at`) |
+| `waiting` | el Financiero de la entidad no puede recibirla hasta que se actualice (`capability`) |
+| `posted` | Financiero la confirmó; `financiero_reference` guarda su respuesta |
+| `failed` | hay que corregir sus datos; `error_code` y `last_error` dicen por qué |
 | `skipped` | ya no hay nada que enviar: el documento se retiró antes de que saliera el comprobante, o la reversa ya lo cubre |
 | `external` | ya estaba en Financiero (recibo de caja, abono registrado desde Financiero) |
-| `manual_required` | Financiero no tiene endpoint; el personal lo registra a mano (solo Agente ERP `03`/`04`) |
+| `manual_required` | el personal la registra a mano: Financiero no tiene endpoint (Agente ERP `03`/`04`), o el documento se retiró después de registrarlo a mano |
 | `resolved` | registrado a mano y confirmado en AMS |
 
-`ProcessFinancieroPosting` envía cada una (5 intentos; cada intento queda en
-`financiero_posting_attempts`) y sigue escribiendo las columnas `financiero_*`.
+`ProcessFinancieroPosting` envía cada una (cada intento queda en
+`financiero_posting_attempts`, con lo enviado y la respuesta) y sigue escribiendo las
+columnas `financiero_*`.
+
+- **Reintentos**: los lleva la fila, no la cola: 30 s, 2 min, 10 min, 30 min y luego
+  cada hora, sin límite. Un `Retry-After` manda. La que no ha salido en una hora se
+  muestra como pendiente de atención.
+- **Se reenvía el mismo contenido** mientras un intento anterior pueda haber quedado
+  registrado (`may_be_booked`). Solo una respuesta que prueba que no quedó nada permite
+  armarlo de nuevo. El contrato 0 no compara, así que allí siempre se arma de nuevo.
+- **Un Financiero mal configurado detiene la entidad** (`config.*`: token, cuentas). No
+  sale ningún otro mensaje y no se cuenta el intento. Cada cinco minutos se reenvía el
+  mensaje que lo descubrió; con cualquier otra respuesta termina la pausa y siguen los
+  demás.
+
 Las de un mismo documento salen en orden (`FinancieroPostingOrder`):
 
 - al retirar un pago o documento, un comprobante que nunca empezó se cancela
   (`skipped`) y no necesita reversa; uno que se envió al menos una vez, aunque
-  fallara, recibe un `voucher_reversal` y no se vuelve a enviar;
+  fallara, recibe un `voucher_reversal` y no se vuelve a enviar; uno registrado a mano
+  recibe una reversa `manual_required`;
 - la reversa espera mientras el comprobante pueda seguir en curso en Financiero:
   hasta que quede `posted`, o 15 minutos después de su último intento si no se
   sabe en qué terminó;
-- el siguiente comprobante espera a que la reversa anterior quede `posted`. Si
-  esa reversa falla, lo retiene: se reintenta la reversa y el comprobante sigue.
+- el siguiente comprobante espera a que la reversa anterior quede `posted`, o
+  `resolved` a mano. Si esa reversa falla, lo retiene: se reintenta o se registra a
+  mano, y el comprobante sigue.
 
-`treasury:dispatch-stalled-postings` (cada 15 minutos) reenvía las detenidas;
+`treasury:dispatch-stalled-postings` (cada 5 minutos) actualiza el estado, reintenta el
+mensaje que detuvo una entidad, libera las que estaban en `waiting` y reenvía las
+detenidas;
 `treasury:list-unposted-vouchers` lista las que requieren atención. Tesorería →
-Contabilización en Financiero las muestra y permite reintentar una fallida o
-marcar como registrada una manual.
+Contabilización en Financiero las muestra y permite reintentar una fallida, en espera o
+detenida, y marcar como registrada una fallida, en espera o manual.
 
 `treasury:backfill-financiero-postings [--tenant=]` crea las de documentos
 anteriores al registro sin enviar nada; no toca los que ya tienen un comprobante o
@@ -194,26 +235,18 @@ exoneración / exento solo a nombre de un usuario con el periodo contable abiert
 `FinancieroPostingUser` elige el documento que se envía:
 
 1. el de quien reintenta la contabilización desde la pantalla;
-2. si no, el de quien hizo el cambio: en un comprobante, quien creó o restauró el
-   documento; en una reversa, quien lo reversó o anuló. Queda en el evento del libro
-   de la contabilización (`treasury_ledger_events.created_by`). Los documentos
-   anteriores al registro, incluidos los jobs antiguos en cola al desplegar, usan el
-   creador del documento y la auditoría.
+2. si no, el de quien hizo el cambio (`requested_by`, el usuario con sesión cuando se
+   registró). Las anteriores a esa columna usan el evento del libro
+   (`treasury_ledger_events.created_by`), el creador del documento y la auditoría.
 
-Si ninguno tiene documento, no se envía nada y la contabilización queda `failed` con
-un mensaje para el personal: completar el documento de ese usuario o pedir a otro que
-la reintente. AMS lo toma de Financiero: un usuario sin documento lo recibe la próxima
-vez que entre a AMS desde Financiero (`EmbedTokenController`). Si el periodo está
-cerrado para ese usuario, Financiero responde 422 y también queda `failed`: abrirle el
-periodo, o que la reintente alguien que lo tenga abierto. Un abono o acuerdo deshecho
-por el puente no tiene usuario, así que si AMS lo contabilizó, su reversa espera un
+Si ninguno tiene documento, el campo se omite y Financiero decide: la línea que lo
+necesita responde 422 y la contabilización queda `failed`. Hay que completar el documento
+de ese usuario o pedir a otro que la reintente. AMS lo toma de Financiero: un usuario sin
+documento lo recibe la próxima vez que entre a AMS desde Financiero
+(`EmbedTokenController`). Si el periodo está cerrado para ese usuario también responde
+422: abrirle el periodo, o que la reintente alguien que lo tenga abierto. Un abono o
+acuerdo deshecho por el puente no tiene usuario, así que su reversa puede esperar un
 reintento del personal.
-
-| Endpoint | `user_document` |
-|---|---|
-| `agreement-payment-voucher`, `forgiveness-vouchers`, `exemption-vouchers` y sus reversas | obligatorio |
-| `electronic-payment-voucher-reversal` | opcional: solo en un reintento del personal |
-| `electronic-payment-voucher`, `ica-electronic-payment-voucher` | no se usa |
 
 Una reversa también se rechaza (422) si el comprobante tiene movimientos en una
 conciliación bancaria cerrada; hay que reabrirla en Financiero antes de reintentar.
@@ -233,8 +266,7 @@ reversan automáticamente al entrar y salir de `SUCCEEDED`:
 - `POST api/electronic-payment-voucher-reversal.php`
   `{electronic_payment_id, booking_cycle}` deshace ambos tipos. Responde
   `reversed`, `nothing_to_reverse` o `already_reversed`, y nunca toca un registro
-  de un ciclo mayor. Otros errores dejan la contabilización `failed` para
-  reintentarla.
+  de un ciclo mayor.
 - **Dónde está esto en Financiero.** La `main` de Financiero (`092c2da5c`) pasó sus
   clases a `modules/` con nombres en español: el registro de contabilizaciones es
   `Modules\Tesoreria\PagoElectronico\ContabilizacionRegistry` y la reversa es
@@ -245,26 +277,21 @@ reversan automáticamente al entrar y salir de `SUCCEEDED`:
   `api/*.php` conservan sus rutas.
 - **Periodo contable cerrado.** El comprobante lleva la fecha en que se registra y
   no se revisa; la reversa cambia uno anterior y responde 422 si esa fecha está
-  cerrada. Cuando la envía AMS por sí solo, la fecha debe estar abierta para al
-  menos un usuario activo de Financiero. Al reintentarla desde la pantalla lleva
-  además `user_document` (el `identification_number` de quien reintenta) y la fecha
-  debe estar abierta para ese usuario. Para completarla: abrir el periodo a alguien
-  en Financiero y que esa persona la reintente.
-- **Cuándo se da por hecha.** AMS la marca `posted` solo si la respuesta trae
-  `ok: true` y, en una reversa, uno de sus tres resultados; si no, queda `failed`.
-  `FinancieroApiClient::post()` no sigue redirecciones, porque Financiero responde
-  a un endpoint que no tiene con una redirección a su inicio (302 y luego la página
-  de ingreso con 200), no con 404.
+  cerrada. Sin `user_document` la fecha debe estar abierta para al menos un usuario
+  activo de Financiero; con él, para ese usuario. Para completarla: abrir el periodo a
+  alguien en Financiero y que esa persona la reintente.
+- **Cuándo se da por hecha.** Ver "Qué puede recibir cada Financiero". Ninguna llamada
+  sigue redirecciones, porque Financiero responde a un endpoint que no tiene con una
+  redirección a su inicio (302 y luego la página de ingreso con 200), no con 404.
 - El pago de una factura anulada entretanto igual se contabiliza y se reversa: el
   dinero se recibió. Si la factura ya no existe, la contabilización falla.
 
 Los pagos `03`/`04` del Agente ERP no tienen endpoint de registro y siguen igual:
 un registro manual, y nada automático si luego se deshacen.
 
-Orden de despliegue: primero Financiero, luego AMS. Con un Financiero anterior los
-comprobantes salen (ignora `booking_cycle`), pero toda reversa queda `failed` y
-retiene el siguiente comprobante del pago. Después de actualizarlo, reintentar las
-reversas fallidas desde la pantalla.
+Orden de despliegue: primero AMS. Con un Financiero anterior los primeros comprobantes
+salen (ignora los campos que no conoce), y las reversas y los comprobantes siguientes
+esperan a que se actualice.
 
 **Ambos lados usan `/office`.** El Financiero fijado (su línea `main`) llama a AMS por
 `/office/api/financiero` e inicia la sesión embebida en `/office/embed/login`, que es

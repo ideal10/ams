@@ -108,22 +108,45 @@ on for a tenant:
 |---|---|---|
 | `treasury-ledger` | No ledger rows are written; the taxpayer account screens answer 404 and the agreement page has no progress card | The ledger below is written and shown |
 | `financiero-posting-log` | Each document is booked by its own job (`PostElectronicPaymentVoucher`, `PostAgreementPaymentVoucher`, `PostSettlementVoucher`), as before the posting log; the postings screen answers 404 | Bookings go through the posting log below |
-| `financiero-main-line` | Vouchers carry neither `booking_cycle` nor `user_document`; with the posting log on, an electronic payment's reversal (and its voucher again after one) is left to staff as a `manual_booking` | The tenant's Financiero runs its `main` line: both fields are sent and electronic payments are reversed and booked again automatically |
 
-With all three off, AMS only calls endpoints and fields Financiero's `master`
-line already has. `financiero-main-line` is not an API version (the API stays
-v1); it only says which v1 additions the tenant's Financiero has.
+Which release each entity's Financiero runs is not a feature: AMS asks it (see
+"What each Financiero can take").
 
 - `php artisan tenants:feature` lists every tenant's features;
   `php artisan tenants:feature treasury-ledger --tenant=<id> --on` (or `--off`)
   switches one. Without `--tenant` it applies to every tenant.
 - `FEATURES_FORCE_OFF=treasury-ledger,financiero-posting-log` turns features off
   for every tenant, whatever was stored (a kill switch).
-- Turn `financiero-main-line` on only after the tenant's Financiero is on the
-  `main` line. Turn on `financiero-posting-log` and then run
+- Turn on `financiero-posting-log` and then run
   `treasury:backfill-financiero-postings`; turn on `treasury-ledger` and then run
   `treasury:backfill-agreement-ledger`. The backfill, repair and stalled-posting
   commands skip tenants with their feature off.
+
+### What each Financiero can take
+
+`BridgeHealth` asks `GET /api/health` and keeps the answer in the tenant's single
+`financiero_bridge_state` row: the contract it speaks and its `capabilities`. It
+asks before the first message ever sent, every five minutes with the sweep, and at
+once when an answer does not fit what it knew. An answer that is not a health
+keeps the last known value and records why (`check_error`).
+
+- **Contract 1** answers every message with one envelope: `ok`, `outcome`, `code`,
+  `message`. A message is done only with a 2xx, `ok: true` and one of its own
+  outcomes. A `code` says what to do by its prefix: `temporary.*` is tried again,
+  `config.*` stops the entity's messages, `data.*` needs staff.
+- **Contract 0** is any Financiero from before the envelope. It is judged by status
+  and by the keys it already had, never by the text of an error (`BridgeAnswer`).
+- What an older Financiero would get wrong waits in `waiting` and leaves by itself
+  once health reports the capability: an electronic payment's reversal
+  (`electronic_reversal`) and any voucher booked again after a reversal
+  (`booking_cycles`). So does a message whose endpoint it does not have.
+
+The contract is a set of example files, the same in both repositories
+(`tests/Fixtures/FinancieroBridge/v1` here, `tests/Fixtures/AmsBridge/v1` there).
+Each message has a class in `app/Office/Services/Financiero/Bridge/Messages`; the
+classes in `Services/Financiero/Treasury` build them and
+`FinancieroApiClient::send()` sends them all. Changing an example means changing
+both copies and the digest in both `Contract` classes.
 
 ### Posting log
 
@@ -140,24 +163,34 @@ commits, so a posting can go out before it has one; it is linked once recorded.
 
 | Status | Meaning |
 |---|---|
-| `pending`, `processing` | queued or being sent |
-| `posted` | Financiero answered; `financiero_reference` keeps what it returned |
-| `failed` | the last attempt failed; `last_error` says why |
+| `pending`, `processing` | queued, being sent, or waiting for its next try (`next_attempt_at`) |
+| `waiting` | the entity's Financiero cannot take it until it is updated (`capability`) |
+| `posted` | Financiero confirmed it; `financiero_reference` keeps what it returned |
+| `failed` | its data must be corrected; `error_code` and `last_error` say why |
 | `skipped` | nothing left to send: the document was withdrawn before its voucher went out, or the reversal now covers it |
 | `external` | already booked in Financiero (a cash-desk receipt, an abono recorded from Financiero) |
-| `manual_required` | Financiero has no endpoint; staff book it by hand (ERP Agent `03`/`04` only) |
+| `manual_required` | staff book it by hand: Financiero has no endpoint (ERP Agent `03`/`04`), or its document was withdrawn after staff had booked it by hand |
 | `resolved` | booked by hand and confirmed in AMS |
 
-`ProcessFinancieroPosting` sends a posting: it claims the row under a lock,
-records a `financiero_posting_attempts` row (who triggered it, the outcome,
-the error or response) and delegates to a handler
-(`AgreementPaymentVoucherHandler`, `SettlementVoucherHandler`,
-`ElectronicPaymentVoucherHandler`). The handlers call the same Financiero
-services with the same payloads as before, and still write the legacy
-`financiero_*` columns and the electronic payment `financiero_voucher`
-service data entry, so the existing badges keep working. Financiero is
-idempotent on the same document keys, so resending after an unclear failure
-never books twice.
+`ProcessFinancieroPosting` sends a posting: it claims the row under a lock, has a
+handler build the message (`AgreementPaymentVoucherHandler`,
+`SettlementVoucherHandler`, `ElectronicPaymentVoucherHandler`), stores its body,
+sends it and writes down the answer. Each try is a `financiero_posting_attempts`
+row (who triggered it, what was sent, the HTTP status, the answer). The legacy
+`financiero_*` columns and the electronic payment `financiero_voucher` service data
+entry are still written, so the existing badges keep working.
+
+- **Retries** are driven by the row, not by the queue: 30 s, 2 min, 10 min, 30 min
+  and then every hour, without limit. A `Retry-After` wins. A posting that has not
+  gone through in an hour is shown as needing attention.
+- **The same content is sent again** while an earlier try may have been booked
+  (`may_be_booked`): a lost answer, then a refused token, then a success all carry
+  the first body. Only an answer that proves nothing was booked lets it be built
+  again. Contract 0 compares nothing, so there it is always built again.
+- **A misconfigured Financiero pauses the entity** (`config.*`: token, accounts). No
+  other message leaves and no try is counted. Every five minutes the message that
+  found out is sent again; when it gets any other answer the pause ends and the
+  rest follow.
 
 One document's postings reach Financiero in order
 (`FinancieroPostingOrder`, checked when the job claims the row):
@@ -165,22 +198,22 @@ One document's postings reach Financiero in order
 - when a payment or document is withdrawn (`FinancieroPostingRecorder::withdraw()`),
   a voucher that never started is called off (`skipped`) and no reversal is
   needed; one that was sent at least once, even if it failed, gets a
-  `voucher_reversal` and is not sent again;
+  `voucher_reversal` and is not sent again; one staff booked by hand gets a
+  `manual_required` reversal;
 - the reversal waits while its voucher may still be running in Financiero: until
   the voucher is `posted`, or 15 minutes after its last attempt when the outcome
   is unknown (a timeout, an error, a dead worker);
-- the next voucher waits until the previous reversal is `posted`. A failed
-  reversal therefore holds it back; retry the reversal and the voucher follows.
+- the next voucher waits until the previous reversal is `posted`, or `resolved` by
+  hand. A failed reversal therefore holds it back; retry it or book it by hand, and
+  the voucher follows.
 
 A posting that waits stays `pending` with no attempt: it is sent when the one
 before it is done, or by the sweep below.
 
-- `tries` 5, backoff 30 s, 2 min, 10 min, 30 min; a posting left `failed`
-  stays visible.
-- `treasury:dispatch-stalled-postings` (every 15 minutes, on one server)
-  re-dispatches `pending` postings whose job was lost and `processing` ones
-  stuck for more than 15 minutes. The queue's own retry of a worker that died
-  is released until those 15 minutes pass.
+- `treasury:dispatch-stalled-postings` (every 5 minutes, on one server) refreshes the
+  health, tries again the message that paused an entity, releases what was
+  `waiting`, and re-dispatches `pending` postings whose job was lost and
+  `processing` ones stuck for more than 15 minutes.
 - `treasury:list-unposted-vouchers` lists the postings needing attention or
   stalled, plus legacy electronic payments that have no posting.
 - `treasury:backfill-financiero-postings [--tenant=]` creates postings for
@@ -192,9 +225,9 @@ before it is done, or by the sweep below.
   sync columns comes out `external`: nothing on it tells one whose job was lost
   from one that came from Financiero.
 - Tesorería → Contabilización en Financiero lists the postings
-  (`treasury.financiero_postings.view`). A failed or stalled posting can be
-  sent again (`treasury.financiero_postings.retry`); a manual one can be
-  marked as booked, with its Financiero reference and a note
+  (`treasury.financiero_postings.view`). A posting that failed, waits or is stalled
+  can be sent again (`treasury.financiero_postings.retry`); one that failed, waits
+  or is manual can be marked as booked, with its Financiero reference and a note
   (`treasury.financiero_postings.resolve`). The dashboard counts the postings
   needing attention. The agreement screen's "Contabilidad" column shows each
   abono's posting with the same retry action.
@@ -213,25 +246,18 @@ for a named user whose accounting period is open (`usuarios.cc_usu`, matched wit
 AMS's `identification_number`). `FinancieroPostingUser` picks the document to send:
 
 1. whoever retries the posting from the postings screen;
-2. else whoever made the change: the creator, or the user who restored it, for a
-   voucher; the user who reversed or annulled it for a reversal. They are on the
-   posting's ledger event (`treasury_ledger_events.created_by`). Documents from
-   before the posting log, including the old jobs still queued at deploy time, use
-   the creator on the document and the audit trail.
+2. else whoever made the change (`requested_by`, the staff user signed in when it was
+   recorded). Postings from before that column use their ledger event
+   (`treasury_ledger_events.created_by`), the creator on the document and the audit
+   trail.
 
-When neither has one, nothing is sent and the posting ends `failed` with a message
-for staff: complete that user's document, or have another user retry. AMS takes it
-from Financiero: a user with none gets theirs the next time they enter AMS from
-Financiero (`EmbedTokenController`). A user whose period is closed gets a 422 and
-the posting also ends `failed`; open the period for them, or have someone with an
-open one retry it. An abono or agreement undone through the bridge has no staff
-user, so if AMS booked it, its reversal waits for a staff retry.
-
-| Endpoint | `user_document` |
-|---|---|
-| `agreement-payment-voucher`, `forgiveness-vouchers`, `exemption-vouchers` and their reversals | required |
-| `electronic-payment-voucher-reversal` | optional: sent on a staff retry only |
-| `electronic-payment-voucher`, `ica-electronic-payment-voucher` | not used |
+When neither has one, the field is left out and Financiero decides: a line that needs
+it answers 422 and the posting ends `failed`. Complete that user's document, or have
+another user retry. AMS takes it from Financiero: a user with none gets theirs the next
+time they enter AMS from Financiero (`EmbedTokenController`). A user whose period is
+closed gets a 422 too; open the period for them, or have someone with an open one retry
+it. An abono or agreement undone through the bridge has no staff user, so its reversal
+may wait for a staff retry.
 
 A reversal is also refused (422) when the voucher has lines in a closed bank
 reconciliation; it must be reopened in Financiero before retrying.
@@ -252,8 +278,7 @@ reversed automatically as they enter and leave `SUCCEEDED`:
 - `POST api/electronic-payment-voucher-reversal.php`
   `{electronic_payment_id, booking_cycle}` undoes either kind. It answers
   `reversed`, `nothing_to_reverse` or `already_reversed`, and never touches a
-  booking of a higher cycle. Other errors leave the posting `failed`, to retry
-  once fixed.
+  booking of a higher cycle.
 - **Where this lives in Financiero.** Financiero's `main` (`092c2da5c`) moved its
   classes to `modules/` with Spanish names, so the booking registry is
   `Modules\Tesoreria\PagoElectronico\ContabilizacionRegistry` and the reversal is
@@ -264,26 +289,21 @@ reversed automatically as they enter and leave `SUCCEEDED`:
   endpoints keep their paths.
 - **Closed accounting period.** A voucher is dated the day it is booked and is not
   checked; a reversal changes an older one and answers 422 when that date is
-  closed. Sent by AMS itself, it needs the date open for at least one active
-  Financiero user. Retried from the postings screen, it also carries
-  `user_document` (the `identification_number` of whoever retries), and then the
-  date must be open for that user. To complete one: open the period in Financiero
-  for someone, and have them retry it.
-- **What counts as done.** AMS marks the posting `posted` only when the answer has
-  `ok: true` and, for a reversal, one of its three outcomes. Anything else leaves
-  it `failed`. `FinancieroApiClient::post()` does not follow redirects, because
-  Financiero answers an endpoint it does not have with a redirect to its home page
-  (a 302, then a 200 login page), not a 404.
+  closed. Without a `user_document` it needs the date open for at least one active
+  Financiero user; with one, the date must be open for that user. To complete
+  one: open the period in Financiero for someone, and have them retry it.
+- **What counts as done.** See "What each Financiero can take". No call follows
+  redirects, because Financiero answers an endpoint it does not have with a redirect
+  to its home page (a 302, then a 200 login page), not a 404.
 - A payment whose invoice was annulled (soft-deleted) meanwhile is still booked and
   reversed: the money was received. If the invoice row is gone, the posting fails.
 
 ERP Agent `03`/`04` payments have no booking endpoint, so they stay as they were:
 a `manual_required` booking, and nothing automatic if the payment is later undone.
 
-Deploy order: Financiero first, then AMS. Against an older Financiero, vouchers
-still go out (it ignores `booking_cycle`), but every reversal ends `failed` and
-holds the payment's next voucher back. After upgrading it, retry the failed
-reversals from the postings screen.
+Deploy order: AMS first. Against an older Financiero, first vouchers still go out
+(it ignores the fields it does not know), and reversals and later vouchers wait until
+it is updated.
 
 **Both sides use `/office`.** The pinned Financiero (its `main` line) calls AMS
 under `/office/api/financiero` and signs users in at `/office/embed/login`, which
