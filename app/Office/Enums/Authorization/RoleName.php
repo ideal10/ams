@@ -48,6 +48,7 @@ enum RoleName: string
                 Permission::PersuasiveInvoicesView, Permission::PersuasiveInvoicesDownload,
                 Permission::AssessmentsView, Permission::AssessmentsCreate,
                 Permission::NotificationsView,
+                Permission::ElectronicPaymentsView,
             ],
             self::Auditor => [...Permission::readOnly(), Permission::ActivityLogView],
             self::HumanResources => [

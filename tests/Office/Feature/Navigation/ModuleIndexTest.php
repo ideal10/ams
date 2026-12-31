@@ -17,7 +17,7 @@ class ModuleIndexTest extends TenantTestCase
     public static function modules(): array
     {
         return [
-            'treasury' => ['office.treasury.index', 'treasury', Permission::InvoicesView, ['home', 'documents']],
+            'treasury' => ['office.treasury.index', 'treasury', Permission::InvoicesView, ['home', 'property_tax']],
             'human resources' => ['office.human_resources.index', 'human_resources', Permission::PayrollSheetsView, ['home', 'payroll_sheets']],
             'administration' => ['office.administration.index', 'administration', Permission::UsersView, ['home', 'users']],
         ];

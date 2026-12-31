@@ -91,6 +91,7 @@ class RoutePermissionMap
             self::documents($t.'exemptions', Permission::ExemptionsView, Permission::ExemptionsCreate, Permission::ExemptionsDelete, [], Permission::ExemptionsDownload, nested: true, extraDownloads: ['document.download']),
             self::documents($t.'persuasive_invoices', Permission::PersuasiveInvoicesView, Permission::PersuasiveInvoicesCreate, Permission::PersuasiveInvoicesDelete, [], Permission::PersuasiveInvoicesDownload, nested: true, extraDownloads: ['word']),
             self::documents($t.'agreements', Permission::AgreementsView, Permission::AgreementsCreate, null, [], Permission::AgreementsDownload, nested: true, extraDownloads: ['export']),
+            self::group($t.'electronic_payments.', [Permission::ElectronicPaymentsView], ['index', 'show']),
             [
                 $t.'properties.agreements.installments.download' => Permission::AgreementsDownload,
                 $t.'properties.agreements.annul' => Permission::AgreementsAnnul,

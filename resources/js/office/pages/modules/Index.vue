@@ -8,7 +8,8 @@ import type { NavigationModuleSummary, NavigationNode, PendingWorkCounter } from
 
 /**
  * Landing page of a module: its navbar laid out as cards. Top-level links
- * share an "Accesos" card; each group gets its own.
+ * share an "Accesos" card; each group gets its own, with a heading for each
+ * group inside it.
  */
 const props = defineProps<{
     module: Omit<NavigationModuleSummary, 'href'>,
@@ -19,19 +20,23 @@ const props = defineProps<{
 const directLinks = computed(() => props.sections.filter(node => !node.children.length && node.href && node.key !== 'home'));
 const groups = computed(() => props.sections.filter(node => node.children.length));
 
-/** The links of a group, split in blocks wherever the navbar has a divider. */
-function sectionsOf(group: NavigationNode): { label: string, href: string }[][] {
-    const blocks: { label: string, href: string }[][] = [[]];
+type Section = { title: string | null, links: { label: string, href: string }[] };
+
+/** The links of a group, split wherever the navbar has a divider or a group inside. */
+function sectionsOf(group: NavigationNode, title: string | null = null): Section[] {
+    const sections: Section[] = [{ title, links: [] }];
 
     group.children.forEach(child => {
-        if (child.divider) {
-            blocks.push([]);
+        if (child.children.length) {
+            sections.push(...sectionsOf(child, child.label), { title: null, links: [] });
+        } else if (child.divider) {
+            sections.push({ title: null, links: [] });
         } else if (child.href) {
-            blocks[blocks.length - 1].push({ label: child.label ?? '', href: child.href });
+            sections[sections.length - 1].links.push({ label: child.label ?? '', href: child.href });
         }
     });
 
-    return blocks.filter(block => block.length);
+    return sections.filter(section => section.links.length);
 }
 </script>
 
@@ -48,7 +53,8 @@ function sectionsOf(group: NavigationNode): { label: string, href: string }[][] 
 
             <InfoCard v-for="group in groups" :key="group.key" :title="group.label ?? ''">
                 <template v-for="(section, index) in sectionsOf(group)" :key="index">
-                    <UiList :items="section"></UiList>
+                    <h3 v-if="section.title" class="m-0 text-note font-semibold text-muted">{{ section.title }}</h3>
+                    <UiList :items="section.links"></UiList>
                     <div v-if="index < sectionsOf(group).length - 1" class="pt-3" aria-hidden="true"></div>
                 </template>
             </InfoCard>

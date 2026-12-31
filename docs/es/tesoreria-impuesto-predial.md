@@ -879,7 +879,7 @@ Financiero y no se crea un `AgreementPayment` de AMS.
   registre el abono, así que una cuota con un pago `succeeded` ni se ofrece en
   la consulta ni se acepta de nuevo con otro ticket (se verifica con bloqueo).
 - El personal registra cada una como abono en Financiero desde **Tesorería →
-  Documentos → Cuotas de Acuerdo Pagadas en Línea**
+  Recaudo → Cuotas de Acuerdo Pagadas en Línea**
   (`office.treasury.agreement_installment_payments.index`, permiso
   `treasury.agreement_installment_payments.view`).
 
@@ -937,7 +937,7 @@ GET  /predial                                           → búsqueda de predios
 GET  /predial/buscar                                    → resultado de búsqueda
 GET  /predial/{property}                                → detalle del predio
 POST /predial/{property}/pagar                          → iniciar pago electrónico
-GET  /predial/pago/{electronicPayment}       → resultado del pago
+GET  /pago/{electronicPayment}       → resultado del pago
 GET  /predial/{property}/facturas/{invoice}/descargar   → descarga de factura
 GET  /predial/{property}/estados/{account}/descargar    → descarga de estado de cuenta
 ```

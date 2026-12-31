@@ -12,12 +12,12 @@ import { index } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxCo
 import { formatCurrency, formatTimestamp } from '@/counter/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 
-type PaymentStatus = 'processing' | 'succeeded' | 'declined' | 'error';
+type PaymentStatus = 'created' | 'processing' | 'awaiting_payment' | 'succeeded' | 'declined' | 'error' | 'cancelled' | 'expired';
 
 type Payment = {
     id: string;
     status: PaymentStatus;
-    amount: number;
+    amount: string;
     currency: string | null;
     processed_at: string | null;
     years: number[];
@@ -34,13 +34,28 @@ const status = ref<PaymentStatus>(props.payment.status as PaymentStatus);
 const processedAt = ref<string | null>(props.payment.processed_at);
 
 const statusLabel: Record<PaymentStatus, string> = {
+    created: 'Pendiente',
     processing: 'Pendiente',
+    awaiting_payment: 'Pendiente',
     succeeded: 'Aprobado',
     declined: 'Rechazado',
     error: 'Error',
+    cancelled: 'Cancelado',
+    expired: 'Vencido',
 };
 
-const isPending = computed(() => status.value === 'processing');
+const statusVariant = {
+    created: 'processing',
+    processing: 'processing',
+    awaiting_payment: 'processing',
+    succeeded: 'succeeded',
+    declined: 'declined',
+    error: 'error',
+    cancelled: 'warning',
+    expired: 'warning',
+} as const;
+
+const isPending = computed(() => statusVariant[status.value] === 'processing');
 
 let channel: ReturnType<typeof window.Echo.channel> | null = null;
 
@@ -76,7 +91,7 @@ onUnmounted(() => {
                 </p>
 
                 <div class="d-flex align-items-center gap-3 mb-4">
-                    <StatusBadge :variant="status" :label="statusLabel[status]" />
+                    <StatusBadge :variant="statusVariant[status]" :label="statusLabel[status]" />
 
                     <LoadingSpinner v-if="isPending" label="Esperando confirmación de pago…" />
                 </div>
@@ -87,7 +102,7 @@ onUnmounted(() => {
                     </DetailItem>
 
                     <DetailItem label="Valor total">
-                        {{ formatCurrency(payment.amount) }}
+                        {{ formatCurrency(Number(payment.amount)) }}
                         <span v-if="payment.currency" class="text-muted small">{{ payment.currency }}</span>
                     </DetailItem>
 

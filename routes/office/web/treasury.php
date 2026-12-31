@@ -88,6 +88,8 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('agreements', PropertyTax\AgreementController::class)
             ->only(['index']);
 
+        Route::resource('electronic_payments', Treasury\ElectronicPaymentController::class)
+            ->only(['index', 'show']);
         Route::get('agreement_installment_payments', [PropertyTax\AgreementInstallmentPaymentController::class, 'index'])
             ->name('agreement_installment_payments.index');
 

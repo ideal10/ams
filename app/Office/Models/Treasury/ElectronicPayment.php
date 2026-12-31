@@ -7,8 +7,11 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -159,6 +162,39 @@ class ElectronicPayment extends Model
             'data' => $data,
         ];
         $this->service_data = $service_data;
+    }
+
+    /**
+     * The last thing recorded under an action.
+     *
+     * @return array<string, mixed>
+     */
+    public function serviceDataFor(string $action): array
+    {
+        return collect($this->service_data)->where('action', $action)->last()['data'] ?? [];
+    }
+
+    /**
+     * By the payment's own identifiers, or by what staff know of the document
+     * it pays: invoice number, property, owner, taxpayer or liquidation.
+     */
+    public function scopeSearch(Builder $query, ?string $term): void
+    {
+        $term = trim((string) $term);
+
+        if ($term === '') {
+            return;
+        }
+
+        $query->where(fn (Builder $query) => $query
+            ->whereKey($term)
+            ->orWhere('service_transaction_id', 'like', "%{$term}%")
+            ->orWhere('cus', 'like', "%{$term}%")
+            ->orWhere('external_reference', 'like', "%{$term}%")
+            ->orWhereHasMorph('payable', [Invoice::class, AuthorizedInvoice::class], fn (Builder $invoice) => $invoice->search($term))
+            ->orWhereHasMorph('payable', [IcaPayment::class], fn (Builder $payment) => $payment
+                ->where('taxpayer_identification', 'like', "%{$term}%")
+                ->orWhere('financiero_liquidation_id', $term)));
     }
 
     public function payable(): MorphTo

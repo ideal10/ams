@@ -53,6 +53,8 @@ enum Permission: string
     case AgreementsRegisterPayment = 'treasury.agreements.register_payment';
     case AgreementsReversePayment = 'treasury.agreements.reverse_payment';
 
+    case ElectronicPaymentsView = 'treasury.electronic_payments.view';
+
     case AgreementInstallmentPaymentsView = 'treasury.agreement_installment_payments.view';
 
     case AuthorizedInvoicesView = 'treasury.authorized_invoices.view';

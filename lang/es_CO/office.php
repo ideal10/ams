@@ -51,7 +51,7 @@ return [
     'modules' => [
         'treasury' => [
             'label' => 'Tesorería',
-            'description' => 'Impuesto predial: predios, documentos de cobro, actos administrativos, procesos masivos y parametrización.',
+            'description' => 'Impuestos: documentos de cobro, actos administrativos, procesos masivos, recaudo y parametrización.',
         ],
         'human_resources' => [
             'label' => 'Recursos humanos',
@@ -72,6 +72,10 @@ return [
 
     'navigation' => [
         'home' => 'Inicio',
+        'property_tax' => 'Predial',
+        'property_tax_processes' => 'Procesos prediales',
+        'collections' => 'Recaudo',
+        'electronic_payments' => 'Pagos en Línea',
         'documents' => 'Documentos',
         'administrative_acts' => 'Actos administrativos',
         'payroll_sheets' => 'Planillas de nómina',
@@ -84,13 +88,14 @@ return [
         'authorized_invoices' => 'Facturas Autorizadas',
         'forgiveness' => 'Prescripciones',
         'exemptions' => 'Exoneraciones y Exentos',
-        'processes' => 'Procesos',
         'persuasive_invoice_generations' => 'Facturación Masiva',
         'mass_account_statement_generations' => 'Cartera',
         'property_data_imports' => 'Importación de Predios',
         'property_mutations' => 'Mutaciones Prediales (Cancela / Inscribe)',
         'notifications' => 'Notificaciones',
         'settings' => 'Parametrización',
+        'property_tax_settings' => 'Predial',
+        'general_settings' => 'General',
         'statutes' => 'Estatutos',
         'concepts' => 'Tarifas',
         'concept_rate_filters' => 'Filtros de Tarifa',
@@ -141,6 +146,7 @@ return [
             'account_statements' => 'Estados de cuenta',
             'clearance_certificates' => 'Paz y salvos',
             'agreements' => 'Acuerdos de pago',
+            'electronic_payments' => 'Pagos en línea',
             'agreement_installment_payments' => 'Cuotas de acuerdo pagadas en línea',
             'authorized_invoices' => 'Facturas autorizadas',
             'forgiveness' => 'Prescripciones',
@@ -183,6 +189,43 @@ return [
     ],
 
     'treasury' => [
+        'transaction_status' => [
+            'created' => 'Iniciado',
+            'processing' => 'En proceso',
+            'succeeded' => 'Aprobado',
+            'declined' => 'Rechazado',
+            'error' => 'Error',
+            'cancelled' => 'Cancelado',
+            'expired' => 'Vencido',
+            'awaiting_payment' => 'Esperando pago',
+        ],
+
+        'electronic_payment_kind' => [
+            'property_tax' => 'Impuesto predial',
+            'ica_tax' => 'Industria y comercio',
+            'agreement_installment' => 'Cuota de acuerdo',
+            'other_collection' => 'Otros recaudos',
+            'unidentified' => 'Sin identificar',
+        ],
+
+        'electronic_payment_concept' => [
+            'invoice' => 'Factura :number',
+            'authorized_invoice' => 'Factura autorizada :number',
+            'ica_payment' => 'Liquidación de ICA :number, cuota :installment de :installments',
+            'agreement_installment' => 'Acuerdo :number, cuota :installment de :installments',
+            'other_collection' => 'Recaudo :number',
+        ],
+
+        'electronic_payment_action' => [
+            'create_transaction' => 'Transacción creada en la pasarela',
+            'update_transaction' => 'Respuesta de la pasarela',
+            'ecollect_agent_notification' => 'Notificación de pago de eCollect',
+            'ecollect_agent_rejection' => 'Notificación rechazada por AMS',
+            'financiero_agreement_installment' => 'Cuota consultada en Financiero',
+            'financiero_other_collection' => 'Recaudo consultado en Financiero',
+            'financiero_voucher' => 'Envío del comprobante a Financiero',
+        ],
+
         'property_tax_rate_setting_type' => [
             'property' => 'Predial',
             'fire_department' => 'Bomberil',

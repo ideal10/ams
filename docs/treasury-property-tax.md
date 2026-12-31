@@ -922,7 +922,7 @@ nothing is booked in Financiero and no AMS `AgreementPayment` is created.
 - Financiero keeps reporting the installment as due until staff book the
   abono, so an installment with a `succeeded` payment is neither offered by
   the query nor accepted again on another ticket (rechecked under a lock).
-- Staff book each one as an abono in Financiero from **Tesorería → Documentos
+- Staff book each one as an abono in Financiero from **Tesorería → Recaudo
   → Cuotas de Acuerdo Pagadas en Línea**
   (`office.treasury.agreement_installment_payments.index`, permission
   `treasury.agreement_installment_payments.view`).

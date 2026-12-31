@@ -126,9 +126,10 @@ Wayfinder rule below.
 
 - **Add a link:** add a `NavigationItem` to its module, a label under
   `navigation.*` in `lang/es_CO/office.php`, and map its route in
-  `RoutePermissionMap`. Put document-producing screens in a group
-  (`Documentos`, `Actos administrativos`, `Procesos`, `Parametrización`) rather
-  than at the top level.
+  `RoutePermissionMap`. In Tesorería each tax has its own menus (`Predial`,
+  `Procesos prediales`); what serves every tax goes in `Recaudo`, and
+  `Parametrización` has a heading per tax. A group inside a group is drawn as a
+  heading of its menu. Never put a screen of one tax in the menu of another.
 - **Add a module:** add a `NavigationModule` with its index route (rendered by
   `ModuleIndexController` as `pages/modules/Index.vue`), list that route in
   `RoutePermissionMap::MODULE_INDEX_ROUTES` and add `modules.{key}` label and

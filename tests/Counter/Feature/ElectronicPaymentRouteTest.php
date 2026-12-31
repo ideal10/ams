@@ -2,11 +2,11 @@
 
 namespace Tests\Counter\Feature;
 
+use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Http\Controllers\Api\EcollectWebhookController;
 use App\Office\Http\Controllers\Api\WompiWebhookController;
-use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use Tests\TestCase;
 
 class ElectronicPaymentRouteTest extends TestCase
@@ -19,7 +19,7 @@ class ElectronicPaymentRouteTest extends TestCase
         );
 
         $this->assertRouteUses(
-            'counter.property-tax.payment.result',
+            'counter.payment.result',
             ElectronicPaymentController::class.'@result'
         );
 

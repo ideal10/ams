@@ -57,28 +57,31 @@ class NavigationBuilderTest extends TenantTestCase
         $this->assertSame([], app(NavigationBuilder::class)->index(null));
     }
 
-    public function test_treasury_navbar_is_grouped_by_job(): void
+    public function test_treasury_navbar_keeps_each_tax_apart(): void
     {
         config(['app.debug' => false]);
 
         $items = $this->treasuryItemsFor(OfficeUser::factory()->create());
 
         $this->assertSame(
-            ['home', 'properties', 'documents', 'administrative_acts', 'processes', 'settings'],
+            ['home', 'property_tax', 'property_tax_processes', 'collections', 'settings'],
             array_column($items, 'key'),
         );
         $this->assertSame('Inicio', $items[0]['label']);
         $this->assertArrayNotHasKey('action', $items[0]);
         $this->assertSame('/office/treasury', $items[0]['href']);
-        $this->assertSame('Actos administrativos', $items[3]['label']);
+        $this->assertSame('Predial', $items[1]['label']);
+        $this->assertSame(['properties', 'documents', 'administrative_acts'], array_column($items[1]['children'], 'key'));
         $this->assertSame(
-            ['invoices', 'account_statements', 'clearance_certificates', 'authorized_invoices', 'divider', 'persuasive_invoices', 'agreements', 'agreement_installment_payments'],
-            array_column($items[2]['children'], 'key'),
+            ['invoices', 'authorized_invoices', 'persuasive_invoices', 'account_statements', 'clearance_certificates', 'agreements'],
+            array_column($items[1]['children'][1]['children'], 'key'),
         );
         $this->assertSame(
-            ['forgiveness', 'exemptions', 'divider', 'property_mutations'],
-            array_column($items[3]['children'], 'key'),
+            ['forgiveness', 'exemptions', 'property_mutations'],
+            array_column($items[1]['children'][2]['children'], 'key'),
         );
+        $this->assertSame(['electronic_payments', 'agreement_installment_payments'], array_column($items[3]['children'], 'key'));
+        $this->assertSame(['property_tax_settings', 'general_settings'], array_column($items[4]['children'], 'key'));
     }
 
     public function test_the_current_module_follows_the_route(): void
@@ -125,15 +128,16 @@ class NavigationBuilderTest extends TenantTestCase
 
     public function test_group_is_pruned_when_no_child_is_reachable_and_dividers_are_trimmed(): void
     {
-        $user = OfficeUser::factory()->withPermissions(Permission::StatutesView, Permission::PropertyTypesView)->create();
+        $user = OfficeUser::factory()->withPermissions(Permission::StatutesView, Permission::PropertyDataImportsView)->create();
 
         $nodes = $this->treasuryItemsFor($user);
         $settings = collect($nodes)->firstWhere('key', 'settings');
 
         $this->assertNotNull($settings);
-        $this->assertSame(['statutes', 'divider', 'property_types'], array_column($settings['children'], 'key'));
-        $this->assertNull(collect($nodes)->firstWhere('key', 'processes'));
-        $this->assertNull(collect($nodes)->firstWhere('key', 'documents'));
+        $this->assertSame(['property_tax_settings'], array_column($settings['children'], 'key'));
+        $this->assertSame(['statutes'], array_column($settings['children'][0]['children'], 'key'));
+        $this->assertSame(['property_data_imports'], array_column(collect($nodes)->firstWhere('key', 'property_tax_processes')['children'], 'key'));
+        $this->assertNull(collect($nodes)->firstWhere('key', 'property_tax'));
     }
 
     public function test_links_to_unknown_routes_are_dropped(): void
@@ -177,7 +181,7 @@ class NavigationBuilderTest extends TenantTestCase
             $entries->keys()->all(),
         );
         $this->assertSame('Tesorería', $entries['treasury.home']['label']);
-        $this->assertSame('Documentos', $entries['treasury.invoices']['group']);
+        $this->assertSame('Predial › Documentos', $entries['treasury.invoices']['group']);
         $this->assertSame('Tesorería', $entries['treasury.invoices']['module']);
         $this->assertNull($entries['administration.roles']['group']);
         $this->assertSame('/office/authorization/roles', $entries['administration.roles']['href']);
@@ -193,8 +197,9 @@ class NavigationBuilderTest extends TenantTestCase
                 ->where('navigation.module.key', 'treasury')
                 ->where('navigation.modules.0.key', 'treasury')
                 ->where('navigation.items.0.key', 'home')
-                ->where('navigation.items.1.key', 'documents')
-                ->where('navigation.items.1.children.0.key', 'invoices')
+                ->where('navigation.items.1.key', 'property_tax')
+                ->where('navigation.items.1.children.0.key', 'documents')
+                ->where('navigation.items.1.children.0.children.0.key', 'invoices')
                 ->has('navigationIndex', 2)
                 ->where('auth.permissions', [Permission::TreasuryAccess->value, Permission::InvoicesView->value])
             );

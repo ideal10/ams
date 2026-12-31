@@ -48,7 +48,7 @@ class AgreementInstallmentPaymentController extends Controller
      */
     private function toRow(ElectronicPayment $payment): array
     {
-        $installment = collect($payment->service_data)->firstWhere('action', 'financiero_agreement_installment')['data'] ?? [];
+        $installment = $payment->serviceDataFor('financiero_agreement_installment');
 
         preg_match('/:(\d+):installment:(\d+)$/', (string) $payment->external_reference, $reference);
 

@@ -103,26 +103,41 @@ class NavigationBuilder
                 continue;
             }
 
-            foreach ($this->items($user, $module) as $node) {
-                foreach ($node['children'] !== [] ? $node['children'] : [$node] as $leaf) {
-                    if ($leaf['href'] === null) {
-                        continue;
-                    }
-
-                    $isHome = $leaf['key'] === 'home';
-                    $entries[] = [
-                        'key' => "{$module->key}.{$leaf['key']}",
-                        'label' => $isHome ? $module->label() : $leaf['label'],
-                        'group' => $node['children'] !== [] ? $node['label'] : null,
-                        'module' => $module->label(),
-                        'module_key' => $module->key,
-                        'href' => $leaf['href'],
-                    ];
-                }
+            foreach ($this->leaves($this->items($user, $module)) as [$leaf, $group]) {
+                $entries[] = [
+                    'key' => "{$module->key}.{$leaf['key']}",
+                    'label' => $leaf['key'] === 'home' ? $module->label() : $leaf['label'],
+                    'group' => $group,
+                    'module' => $module->label(),
+                    'module_key' => $module->key,
+                    'href' => $leaf['href'],
+                ];
             }
         }
 
         return $entries;
+    }
+
+    /**
+     * The links of a navbar at any depth, each with the names of the groups
+     * that hold it.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return list<array{0: array<string, mixed>, 1: ?string}>
+     */
+    private function leaves(array $nodes, ?string $group = null): array
+    {
+        $leaves = [];
+
+        foreach ($nodes as $node) {
+            if ($node['children'] !== []) {
+                array_push($leaves, ...$this->leaves($node['children'], $group === null ? $node['label'] : "{$group} › {$node['label']}"));
+            } elseif ($node['href'] !== null) {
+                $leaves[] = [$node, $group];
+            }
+        }
+
+        return $leaves;
     }
 
     /**

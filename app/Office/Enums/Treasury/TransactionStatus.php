@@ -17,6 +17,11 @@ enum TransactionStatus: string
 
     case AWAITING_PAYMENT = 'awaiting_payment'; // offline/cash channels
 
+    public function label(): string
+    {
+        return __('office.treasury.transaction_status.'.$this->value);
+    }
+
     /**
      * Terminal statuses represent a closed transaction — no retries should be allowed.
      */

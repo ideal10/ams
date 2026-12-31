@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Testing\TestResponse;
@@ -24,12 +25,13 @@ class ElectronicPaymentResultTest extends TenantTestCase
         $response = $this->getResult($payment)
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('property-tax/PaymentResult')
+                ->component('payment/Result')
                 ->where('property', [
                     'registration_number' => $property->registration_number,
                     'cadastral_code' => $property->cadastral_code,
                 ])
                 ->where('payment.id', $payment->id)
+                ->where('payment.amount', MoneyFactory::toDecimalString($payment->amount))
                 ->where('payment.years', [2026])
             );
 
@@ -58,7 +60,7 @@ class ElectronicPaymentResultTest extends TenantTestCase
         $payment = $this->makePayment($this->makeInvoice($property));
 
         $this->get("/predial/{$property->id}/pago/{$payment->id}")
-            ->assertRedirect("/predial/pago/{$payment->id}");
+            ->assertRedirect("/pago/{$payment->id}");
     }
 
     /**
@@ -98,7 +100,7 @@ class ElectronicPaymentResultTest extends TenantTestCase
 
     private function getResult(ElectronicPayment $payment): TestResponse
     {
-        return $this->get(route('counter.property-tax.payment.result', $payment, false));
+        return $this->get(route('counter.payment.result', $payment, false));
     }
 
     private function makeProperty(): Property

@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -61,7 +62,7 @@ class ElectronicPaymentController extends Controller
             'provider' => $validated['service_type'],
         ]);
         $payment->save();
-        $payment->setRedirectUrl(route('counter.property-tax.payment.result', $payment));
+        $payment->setRedirectUrl(route('counter.payment.result', $payment));
 
         $service = $this->paymentService->resolveService($setting);
         $success = $service->createTransaction(payment: $payment);
@@ -80,12 +81,12 @@ class ElectronicPaymentController extends Controller
         // Payments of anything else (ICA, agreements) do not start in this portal.
         abort_unless($payable instanceof Invoice || $payable instanceof AuthorizedInvoice, 404);
 
-        return Inertia::render('property-tax/PaymentResult', [
+        return Inertia::render('payment/Result', [
             'property' => $payable->property?->only(['registration_number', 'cadastral_code']),
             'payment' => [
                 'id' => $electronicPayment->id,
                 'status' => $electronicPayment->status->value,
-                'amount' => $electronicPayment->amount,
+                'amount' => MoneyFactory::toDecimalString($electronicPayment->amount),
                 'currency' => $electronicPayment->currency,
                 'processed_at' => $electronicPayment->processed_at?->toIso8601String(),
                 'years' => $payable->years ?? [],

@@ -31,27 +31,25 @@ class OfficeNavigation
 
         return new NavigationModule('treasury', $treasury.'index', [$treasury], 'bank', [
             NavigationItem::link('home', $treasury.'index'),
-            NavigationItem::link('properties', $treasury.'properties.index'),
 
-            NavigationItem::group('documents', [
-                NavigationItem::link('invoices', $treasury.'invoices.index'),
-                NavigationItem::link('account_statements', $treasury.'account_statements.index'),
-                NavigationItem::link('clearance_certificates', $treasury.'clearance_certificates.index'),
-                NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
-                NavigationItem::link('agreements', $treasury.'agreements.index'),
-                NavigationItem::link('agreement_installment_payments', $treasury.'agreement_installment_payments.index'),
+            NavigationItem::group('property_tax', [
+                NavigationItem::link('properties', $treasury.'properties.index'),
+                NavigationItem::group('documents', [
+                    NavigationItem::link('invoices', $treasury.'invoices.index'),
+                    NavigationItem::link('authorized_invoices', $treasury.'authorized_invoices.index'),
+                    NavigationItem::link('persuasive_invoices', $treasury.'persuasive_invoices.index'),
+                    NavigationItem::link('account_statements', $treasury.'account_statements.index'),
+                    NavigationItem::link('clearance_certificates', $treasury.'clearance_certificates.index'),
+                    NavigationItem::link('agreements', $treasury.'agreements.index'),
+                ]),
+                NavigationItem::group('administrative_acts', [
+                    NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
+                    NavigationItem::link('exemptions', $treasury.'exemptions.index'),
+                    NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
+                ]),
             ]),
 
-            NavigationItem::group('administrative_acts', [
-                NavigationItem::link('forgiveness', $treasury.'forgiveness.index'),
-                NavigationItem::link('exemptions', $treasury.'exemptions.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('property_mutations', $treasury.'property_mutations.index'),
-            ]),
-
-            NavigationItem::group('processes', [
+            NavigationItem::group('property_tax_processes', [
                 ...(self::massPersuasiveInvoiceGenerationEnabled() ? [
                     NavigationItem::link('persuasive_invoice_generations', $treasury.'persuasive_invoice_generations.index'),
                 ] : []),
@@ -61,23 +59,29 @@ class OfficeNavigation
                 NavigationItem::link('notifications', $treasury.'notifications.index'),
             ]),
 
+            // What is not of one tax only.
+            NavigationItem::group('collections', [
+                NavigationItem::link('electronic_payments', $treasury.'electronic_payments.index'),
+                NavigationItem::link('agreement_installment_payments', $treasury.'agreement_installment_payments.index'),
+            ]),
+
             NavigationItem::group('settings', [
-                NavigationItem::link('statutes', $settings.'statutes.index'),
-                NavigationItem::link('concepts', $settings.'concepts.index'),
-                NavigationItem::link('concept_rate_filters', $settings.'concept_rate_filters.index'),
-                NavigationItem::link('concept_caps', $settings.'concept_caps.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('economic_destinations', $settings.'economic_destinations.index'),
-                NavigationItem::link('property_types', $settings.'property_types.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('incentive_discounts', $settings.'incentive_discounts.index'),
-                NavigationItem::link('interest_discounts', $settings.'interest_discounts.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('interest_rates', $treasury.'interest_rates.index'),
-                NavigationItem::link('fiscal_units', $treasury.'fiscal_units.index'),
-                NavigationItem::divider(),
-                NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
-                NavigationItem::link('document_settings', $settings.'document_settings.edit'),
+                NavigationItem::group('property_tax_settings', [
+                    NavigationItem::link('statutes', $settings.'statutes.index'),
+                    NavigationItem::link('concepts', $settings.'concepts.index'),
+                    NavigationItem::link('concept_rate_filters', $settings.'concept_rate_filters.index'),
+                    NavigationItem::link('concept_caps', $settings.'concept_caps.index'),
+                    NavigationItem::link('economic_destinations', $settings.'economic_destinations.index'),
+                    NavigationItem::link('property_types', $settings.'property_types.index'),
+                    NavigationItem::link('incentive_discounts', $settings.'incentive_discounts.index'),
+                    NavigationItem::link('interest_discounts', $settings.'interest_discounts.index'),
+                    NavigationItem::link('persuasive_invoice_template', $settings.'persuasive_invoice_template.edit'),
+                    NavigationItem::link('document_settings', $settings.'document_settings.edit'),
+                ]),
+                NavigationItem::group('general_settings', [
+                    NavigationItem::link('interest_rates', $treasury.'interest_rates.index'),
+                    NavigationItem::link('fiscal_units', $treasury.'fiscal_units.index'),
+                ]),
             ]),
 
             // Developer tools: the routes themselves answer 404 unless `app.debug` is on.

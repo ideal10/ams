@@ -15,9 +15,9 @@ Route::get('/predial', [PropertyTaxController::class, 'index'])->name('property-
 Route::get('/predial/buscar', [PropertyTaxController::class, 'search'])->name('property-tax.search');
 Route::get('/predial/{property}', [PropertyTaxController::class, 'show'])->name('property-tax.show');
 Route::post('/predial/{property}/pagar', [ElectronicPaymentController::class, 'initiate'])->name('property-tax.payment.initiate');
-Route::get('/predial/pago/{electronicPayment}', [ElectronicPaymentController::class, 'result'])->name('property-tax.payment.result');
+Route::get('/pago/{electronicPayment}', [ElectronicPaymentController::class, 'result'])->name('payment.result');
 // Where the gateways return the payments started before the address above.
-Route::get('/predial/{property}/pago/{electronicPayment}', fn (string $property, string $electronicPayment) => to_route('counter.property-tax.payment.result', $electronicPayment));
+Route::get('/predial/{property}/pago/{electronicPayment}', fn (string $property, string $electronicPayment) => to_route('counter.payment.result', $electronicPayment));
 Route::get('/predial/{property}/facturas/{invoice}/descargar', [PropertyTaxController::class, 'downloadInvoice'])->name('property-tax.invoice.download');
 Route::get('/predial/{property}/facturas-autorizadas/{authorized_invoice}/descargar', [PropertyTaxController::class, 'downloadAuthorizedInvoice'])->name('property-tax.authorized-invoice.download');
 Route::get('/predial/{property}/estados/{account_statement}/descargar', [PropertyTaxController::class, 'downloadAccountStatement'])->name('property-tax.account-statement.download');
