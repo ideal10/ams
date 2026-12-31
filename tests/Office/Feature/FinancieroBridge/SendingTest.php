@@ -13,15 +13,19 @@ use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Treasury\Financiero\Handlers\AgreementPaymentVoucherHandler;
 use Closure;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TenantTestCase;
 
 /**
@@ -437,6 +441,152 @@ class SendingTest extends TenantTestCase
 
         $this->assertEqualsCanonicalizing([$posting->id, $waiting->id], FinancieroPosting::needingAttention()->pluck('id')->all());
         $this->assertTrue(FinancieroBridgeState::current()->isStopped());
+    }
+
+    public function test_an_answer_that_comes_after_another_worker_took_over_does_not_undo_its_outcome(): void
+    {
+        $posting = $this->voucher();
+        $this->answer = function () use ($posting) {
+            $posting->fresh()->update(['status' => FinancieroPostingStatus::POSTED, 'attempts' => 2]);
+
+            throw new ConnectionException('timed out');
+        };
+        Queue::fake();
+
+        $this->runJob($posting);
+
+        $this->assertSame([FinancieroPostingStatus::POSTED, null], [$posting->fresh()->status, $posting->fresh()->error_code]);
+        $this->assertSame('temporary.unreachable', $posting->attemptLog()->sole()->error_code);
+        Queue::assertNothingPushed();
+    }
+
+    /**
+     * @param  Closure(): PromiseInterface  $answer
+     */
+    #[DataProvider('unsuccessfulAnswers')]
+    public function test_a_document_withdrawn_while_its_voucher_is_being_sent_leaves_it_to_the_reversal(Closure $answer): void
+    {
+        $posting = $this->voucher();
+        $this->answer = function () use ($posting, $answer) {
+            $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, app(FinancieroPostingRecorder::class)->withdraw($posting->loadPostable())?->operation);
+            Queue::fake();
+
+            return $answer();
+        };
+
+        $this->runJob($posting);
+
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $posting->fresh()->status);
+        $this->assertFalse(FinancieroBridgeState::current()->isPaused());
+
+        // The voucher may still be running in Financiero, so its reversal waits.
+        $next = Queue::pushed(ProcessFinancieroPosting::class)->sole();
+        $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, $next->posting->operation);
+        $this->assertEqualsWithDelta(FinancieroPosting::STALE_AFTER_MINUTES * 60, $next->delay, 5);
+    }
+
+    /**
+     * @return array<string, array{Closure}>
+     */
+    public static function unsuccessfulAnswers(): array
+    {
+        $refusal = fn (string $code, int $status): array => [fn () => Http::response(['ok' => false, 'outcome' => null, 'code' => $code, 'message' => 'No.'], $status)];
+
+        return [
+            'lost' => [fn () => throw new ConnectionException('timed out')],
+            'the reversal got there first' => $refusal('data.booking_reversed', 409),
+            'not set up' => $refusal('config.token_invalid', 403),
+        ];
+    }
+
+    public function test_a_message_has_thirty_seconds_and_five_to_connect(): void
+    {
+        $limits = [];
+        Http::swap(new HttpFactory);
+        Http::fake(function (Request $request, array $options) use (&$limits) {
+            $limits = [$options['connect_timeout'], $options['timeout'], $options['allow_redirects']];
+
+            return Http::response(['ok' => true, 'outcome' => 'booked', 'code' => null]);
+        });
+
+        $this->runJob($this->voucher());
+
+        $this->assertSame([5, 30, false], $limits);
+    }
+
+    public function test_an_error_of_ams_itself_does_not_end_a_pause(): void
+    {
+        $posting = $this->voucher();
+        $this->refuses('config.token_invalid', 403);
+        $this->runJob($posting);
+        Exceptions::fake();
+        $this->mock(AgreementPaymentVoucherHandler::class, function ($mock): void {
+            $mock->shouldReceive('supports')->andReturnTrue();
+            $mock->shouldReceive('message')->andThrow(new RuntimeException('broken'));
+            $mock->shouldReceive('recordOutcome');
+        });
+
+        $this->runJob($posting);
+
+        $this->assertSame('temporary.internal', $posting->fresh()->error_code);
+        $this->assertTrue(FinancieroBridgeState::current()->isPaused());
+    }
+
+    public function test_a_payment_does_not_keep_one_entry_per_failed_try(): void
+    {
+        $payment = $this->electronicPayment();
+        $posting = app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
+        $kept = fn (): array => collect($payment->fresh()->service_data)->pluck('data')->map(fn (array $data): array => [$data['posted'], $data['error'] ?? null])->all();
+
+        $this->refuses('temporary.internal', 500);
+        foreach (range(1, 3) as $try) {
+            $posting->fresh()->update(['next_attempt_at' => null]);
+            $this->runJob($posting);
+        }
+        $this->assertSame([[false, 'No.']], $kept());
+
+        $this->accepts();
+        $posting->fresh()->update(['next_attempt_at' => null]);
+        $this->runJob($posting);
+        $this->assertSame([[false, 'No.'], [true, null]], $kept());
+    }
+
+    public function test_a_voucher_due_again_after_its_document_is_restored_starts_clean(): void
+    {
+        $payment = $this->agreementPayment();
+        $recorder = app(FinancieroPostingRecorder::class);
+        $voucher = $recorder->queue($payment, FinancieroPostingOperation::VOUCHER);
+        $this->refuses('config.accounts_missing', 422);
+        $this->runJob($voucher);
+        $this->assertNull($recorder->withdraw($payment));
+
+        $again = $recorder->queue($payment, FinancieroPostingOperation::VOUCHER)->fresh();
+
+        $this->assertTrue($again->is($voucher));
+        $this->assertSame([FinancieroPostingStatus::PENDING, null, null, null], [$again->status, $again->first_failed_at, $again->error_code, $again->last_error]);
+    }
+
+    public function test_withdrawing_what_a_rebuilt_failure_may_have_booked_takes_a_reversal_even_while_it_is_retried(): void
+    {
+        $payment = $this->agreementPayment();
+        $recorder = app(FinancieroPostingRecorder::class);
+        $voucher = $recorder->adopt($payment, FinancieroPostingOperation::VOUCHER, FinancieroPostingStatus::FAILED, ['last_error' => 'timed out']);
+        $this->assertSame('data.unclassified', $voucher->error_code);
+
+        $this->post(route('office.treasury.financiero_postings.retry', $voucher))->assertSessionHas('office.success');
+        $this->assertSame(FinancieroPostingStatus::PENDING, $voucher->fresh()->status);
+
+        $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, $recorder->withdraw($payment)?->operation);
+    }
+
+    public function test_withdrawing_what_an_old_job_was_still_to_send_takes_a_reversal(): void
+    {
+        $payment = $this->agreementPayment();
+        $recorder = app(FinancieroPostingRecorder::class);
+        $recorder->adopt($payment, FinancieroPostingOperation::VOUCHER, FinancieroPostingStatus::EXTERNAL);
+        $recorder->queueFromLegacyJob($payment, FinancieroPostingOperation::VOUCHER);
+
+        $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, $recorder->withdraw($payment)?->operation);
     }
 
     private function voucher(): FinancieroPosting

@@ -89,14 +89,16 @@ class ProcessFinancieroPosting implements ShouldQueue
             $answer = BridgeAnswer::refused('temporary.internal', 'Error inesperado de AMS al preparar el envío a Financiero.');
         }
 
-        $this->apply($posting, $attempt, $answer, $order, $dispatcher);
+        if (! $this->apply($posting, $attempt, $answer, $order, $dispatcher)) {
+            return;
+        }
 
         if ($handler !== null) {
             $this->mirrorOutcome($handler, $posting, $answer);
         }
 
-        // An answer that sets no pause ends the one this posting caused. Silence says nothing.
-        if (! $answer->isConfig() && $answer->code !== 'temporary.unreachable') {
+        // An answer that sets no pause ends the one this posting caused. Silence, or an error on this side, says nothing.
+        if (! $answer->isConfig() && ! ($answer->isTemporary() && $answer->status === null)) {
             $dispatcher->resumeAfter($posting);
         }
 
@@ -225,12 +227,14 @@ class ProcessFinancieroPosting implements ShouldQueue
     }
 
     /**
-     * Writes on the posting what came of the attempt, under its lock.
+     * Writes on the posting what came of the attempt, under its lock. Nothing
+     * but the attempt when this worker was taken for dead and the posting is no
+     * longer its own: whoever took over says what came of it.
      */
-    private function apply(FinancieroPosting $posting, FinancieroPostingAttempt $attempt, BridgeAnswer $answer, FinancieroPostingOrder $order, FinancieroPostingDispatcher $dispatcher): void
+    private function apply(FinancieroPosting $posting, FinancieroPostingAttempt $attempt, BridgeAnswer $answer, FinancieroPostingOrder $order, FinancieroPostingDispatcher $dispatcher): bool
     {
-        DB::transaction(function () use ($posting, $attempt, $answer, $order, $dispatcher): void {
-            FinancieroPosting::query()->whereKey($posting->getKey())->lockForUpdate()->first();
+        return DB::transaction(function () use ($posting, $attempt, $answer, $order, $dispatcher): bool {
+            $current = FinancieroPosting::query()->whereKey($posting->getKey())->lockForUpdate()->first();
 
             $attempt->update([
                 'finished_at' => now(),
@@ -240,6 +244,10 @@ class ProcessFinancieroPosting implements ShouldQueue
                 'error' => $answer->isDone() ? null : $answer->message,
                 'response' => $answer->body,
             ]);
+
+            if ($current?->status !== FinancieroPostingStatus::PROCESSING || $current->attempts !== $posting->attempts) {
+                return false;
+            }
 
             if ($answer->isDone()) {
                 $posting->update([
@@ -252,7 +260,7 @@ class ProcessFinancieroPosting implements ShouldQueue
                 ]);
                 FinancieroBridgeState::current()->update(['last_success_at' => now()]);
 
-                return;
+                return true;
             }
 
             $posting->fill([
@@ -280,6 +288,8 @@ class ProcessFinancieroPosting implements ShouldQueue
             if ($answer->isConfig() && $posting->status === FinancieroPostingStatus::PENDING) {
                 $dispatcher->pause($posting, $answer);
             }
+
+            return true;
         });
     }
 

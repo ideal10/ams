@@ -181,8 +181,8 @@ row (who triggered it, what was sent, the HTTP status, the answer). The legacy
 entry are still written, so the existing badges keep working.
 
 - **Retries** are driven by the row, not by the queue: 30 s, 2 min, 10 min, 30 min
-  and then every hour, without limit. A `Retry-After` wins. A posting that has not
-  gone through in an hour is shown as needing attention.
+  and then every hour, without limit. A `Retry-After` wins, up to a day. A posting
+  that has not gone through in an hour is shown as needing attention.
 - **The same content is sent again** while an earlier try may have been booked
   (`may_be_booked`): a lost answer, then a refused token, then a success all carry
   the first body. Only an answer that proves nothing was booked lets it be built

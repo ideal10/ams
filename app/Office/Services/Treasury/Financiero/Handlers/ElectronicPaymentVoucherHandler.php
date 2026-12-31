@@ -21,7 +21,7 @@ use App\Office\Services\Treasury\Financiero\FinancieroPostingUser;
  */
 class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
 {
-    /** Key under which each attempt is also kept in the payment's service data. */
+    /** Key under which each outcome is also kept in the payment's service data. */
     public const SERVICE_DATA_ACTION = 'financiero_voucher';
 
     public const REVERSAL_SERVICE_DATA_ACTION = 'financiero_voucher_reversal';
@@ -66,6 +66,11 @@ class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
         }
 
         $action = $isReversal ? self::REVERSAL_SERVICE_DATA_ACTION : self::SERVICE_DATA_ACTION;
+
+        // Tries have no limit, and each one is already on the posting: the payment only keeps what changes.
+        if (! $answer->isDone() && ($payment->serviceDataFor($action)['error'] ?? null) === $answer->message) {
+            return;
+        }
 
         $payment->insertServiceData($action, $answer->isDone()
             ? ['posted' => true, 'attempt' => $posting->attempts]

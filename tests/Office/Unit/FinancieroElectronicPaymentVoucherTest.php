@@ -261,6 +261,10 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         $payment->forceFill(['processed_at' => '2027-01-01 04:30:00'])->save();
         $this->assertSame('2026-12-31', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment->fresh())->paidOn);
 
+        $ica = IcaPayment::factory()->create();
+        $payment->forceFill(['payable_id' => $ica->id, 'payable_type' => $ica->getMorphClass()])->save();
+        $this->assertSame('2026-12-31', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment->fresh())->paidOn);
+
         $payment->forceFill(['processed_at' => null, 'created_at' => '2026-10-02 03:00:00'])->save();
         $this->assertSame('2026-10-01', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment->fresh())->paidOn);
     }

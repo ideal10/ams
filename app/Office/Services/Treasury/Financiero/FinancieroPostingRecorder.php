@@ -66,6 +66,9 @@ class FinancieroPostingRecorder
             $posting->update([
                 'status' => FinancieroPostingStatus::PENDING,
                 'next_attempt_at' => null,
+                'first_failed_at' => null,
+                'error_code' => null,
+                'last_error' => null,
                 'requested_by' => auth('office')->id(),
             ]);
         } elseif (! $posting->wasRecentlyCreated) {
@@ -128,7 +131,7 @@ class FinancieroPostingRecorder
      * A booking asked for by a job queued before the posting log existed. The
      * backfill may have rebuilt its posting meanwhile from columns that did not
      * know the job was still to run; such a posting has no attempts on record,
-     * and is sent whatever status it was given.
+     * and is sent whatever status it was given. The job may have sent it before.
      */
     public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): ?FinancieroPosting
     {
@@ -142,7 +145,7 @@ class FinancieroPostingRecorder
                 return null;
             }
 
-            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null]);
+            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null, 'may_be_booked' => true]);
 
             return $posting;
         });
@@ -198,13 +201,18 @@ class FinancieroPostingRecorder
 
     /**
      * A posting whose outcome is already known, for postings rebuilt from
-     * the sync columns AMS kept before the posting log. Nothing is queued.
+     * the sync columns AMS kept before the posting log. Nothing is queued. A
+     * failure of back then says neither its kind nor whether it was booked.
      *
      * @param  array<string, mixed>  $attributes
      */
     public function adopt(Model $postable, FinancieroPostingOperation $operation, FinancieroPostingStatus $status, array $attributes = []): FinancieroPosting
     {
-        return $this->firstOrCreate($postable, $operation, $this->nextCycle($postable, $operation), ['status' => $status, ...$attributes]);
+        return $this->firstOrCreate($postable, $operation, $this->nextCycle($postable, $operation), [
+            'status' => $status,
+            ...($status === FinancieroPostingStatus::FAILED ? ['error_code' => 'data.unclassified', 'may_be_booked' => true] : []),
+            ...$attributes,
+        ]);
     }
 
     /**

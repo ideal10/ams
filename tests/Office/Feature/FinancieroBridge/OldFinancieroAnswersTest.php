@@ -141,6 +141,11 @@ class OldFinancieroAnswersTest extends TestCase
         $this->assertSame(120, $this->read(503, '', headers: ['Retry-After' => 'Thu, 31 Dec 2026 12:02:00 GMT'])->retryAfter);
         $this->assertNull($this->read(429, '', headers: ['Retry-After' => 'soon-ish'])->retryAfter);
         $this->assertNull($this->read(429, '')->retryAfter);
+
+        // Neither right away, over and over, nor in a time nobody would see.
+        $this->assertNull($this->read(429, '', headers: ['Retry-After' => '0'])->retryAfter);
+        $this->assertNull($this->read(503, '', headers: ['Retry-After' => 'Thu, 31 Dec 2026 11:00:00 GMT'])->retryAfter);
+        $this->assertSame(86400, $this->read(429, '', headers: ['Retry-After' => '99999999999999999999'])->retryAfter);
     }
 
     /**

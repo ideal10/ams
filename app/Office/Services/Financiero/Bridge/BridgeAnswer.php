@@ -22,6 +22,9 @@ final readonly class BridgeAnswer
 {
     private const array KINDS = ['temporary', 'config', 'data'];
 
+    /** Longest wait taken from a `Retry-After`: a day. */
+    private const int MAX_RETRY_AFTER_SECONDS = 86400;
+
     /** Keys with which an old Financiero reports a reversal, whatever their value. */
     private const array OLD_REVERSAL_KEYS = ['reversed', 'nothing_to_reverse', 'already_reversed'];
 
@@ -183,18 +186,23 @@ final readonly class BridgeAnswer
         return is_string($text) && trim($text) !== '' ? $text : null;
     }
 
+    /**
+     * Null when it names no time to come, so AMS's own waiting times apply.
+     */
     private static function retryAfter(Response $response): ?int
     {
         $value = trim($response->header('Retry-After'));
 
-        if ($value === '' || ctype_digit($value)) {
-            return $value === '' ? null : (int) $value;
+        if ($value === '') {
+            return null;
         }
 
         try {
-            return (int) max(0, ceil(now()->diffInSeconds(CarbonImmutable::parse($value), false)));
+            $seconds = ctype_digit($value) ? (int) $value : (int) ceil(now()->diffInSeconds(CarbonImmutable::parse($value), false));
         } catch (Throwable) {
             return null;
         }
+
+        return $seconds > 0 ? min($seconds, self::MAX_RETRY_AFTER_SECONDS) : null;
     }
 }

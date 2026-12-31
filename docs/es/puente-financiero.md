@@ -189,8 +189,8 @@ siguiente.
 columnas `financiero_*`.
 
 - **Reintentos**: los lleva la fila, no la cola: 30 s, 2 min, 10 min, 30 min y luego
-  cada hora, sin límite. Un `Retry-After` manda. La que no ha salido en una hora se
-  muestra como pendiente de atención.
+  cada hora, sin límite. Un `Retry-After` manda, hasta un día. La que no ha salido en
+  una hora se muestra como pendiente de atención.
 - **Se reenvía el mismo contenido** mientras un intento anterior pueda haber quedado
   registrado (`may_be_booked`). Solo una respuesta que prueba que no quedó nada permite
   armarlo de nuevo. El contrato 0 no compara, así que allí siempre se arma de nuevo.
