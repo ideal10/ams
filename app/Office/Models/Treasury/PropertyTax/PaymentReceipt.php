@@ -65,8 +65,7 @@ class PaymentReceipt extends Model
     }
 
     /**
-     * Tried again when the worker that sends the payable's copy to Financiero
-     * writes on that copy's posting meanwhile, as right after it is issued.
+     * Tried again when the database breaks a deadlock with it.
      *
      * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation  how Financiero split the money, when it said so; it must settle the document
      */

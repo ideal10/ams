@@ -4,7 +4,9 @@ namespace Tests\Office\Feature\FinancieroBridge;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
+use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyRecord;
@@ -539,19 +541,31 @@ class InvoiceSyncTest extends TenantTestCase
         $this->assertSame('P', $this->received[0][1]['state']);
     }
 
+    public function test_a_locking_read_gives_the_current_row_on_every_connection(): void
+    {
+        foreach (['mysql', DB::getDefaultConnection()] as $connection) {
+            $setting = DB::connection($connection)->selectOne("show session variables like 'innodb_snapshot_isolation'");
+
+            $this->assertNotSame('ON', $setting?->Value, $connection);
+        }
+    }
+
     /**
-     * MariaDB refuses to lock a row that changed since the transaction started
-     * reading, as the worker's do while an invoice just issued is paid or
-     * annulled at once.
+     * A newer MariaDB refuses to lock a row that changed since the transaction
+     * started reading unless the connection asks it not to, and the worker's
+     * rows change while an invoice just issued is paid or annulled at once.
      *
      * @param  class-string<Model>  $written  what is saved right before the copy is asked for
      * @param  callable(Invoice): mixed  $change
+     * @param  callable(Invoice): Model|null  $before  what stands before the change, which is made on it instead
      */
     #[DataProvider('changesThatMeetTheWorker')]
-    public function test_a_change_that_meets_the_worker_on_the_copys_row_is_recorded(string $written, callable $change, string $state): void
+    public function test_a_change_that_meets_the_worker_on_the_copys_row_is_recorded(string $written, callable $change, string $state, ?callable $before = null): void
     {
         $invoice = $this->invoice();
+        $subject = $before === null ? $invoice : $before($invoice);
         $posting = $this->recorder()->sync($invoice);
+        $revision = $posting->booking_cycle;
         config(['database.connections.worker' => config('database.connections.'.DB::getDefaultConnection())]);
         $hasMet = false;
         $written::updated(function () use ($posting, &$hasMet): void {
@@ -562,23 +576,39 @@ class InvoiceSyncTest extends TenantTestCase
         });
 
         try {
-            $change($invoice);
+            $change($subject);
         } finally {
             DB::purge('worker');
         }
 
         $this->assertTrue($hasMet);
-        $this->assertSame(2, FinancieroPosting::where('operation', FinancieroPostingOperation::SYNC)->max('booking_cycle'));
+        $this->assertSame($revision + 1, FinancieroPosting::where('operation', FinancieroPostingOperation::SYNC)->max('booking_cycle'));
         $this->runPending();
         $this->assertSame($state, last($this->received)[1]['state']);
     }
 
     /**
-     * @return array<string, array{class-string<Model>, callable(Invoice): mixed, string}>
+     * @return array<string, array{0: class-string<Model>, 1: callable(Model): mixed, 2: string, 3?: callable(Invoice): Model}>
      */
     public static function changesThatMeetTheWorker(): array
     {
+        $payment = function (Invoice $invoice): ElectronicPayment {
+            $payment = ElectronicPayment::fromPayable($invoice, ['provider' => 'ecollect', 'currency' => 'COP']);
+            $payment->save();
+
+            return $payment;
+        };
+        $succeeded = function (Invoice $invoice) use ($payment): ElectronicPayment {
+            $payment = $payment($invoice);
+            $payment->updateStatus(TransactionStatus::SUCCEEDED);
+
+            return $payment;
+        };
+
         return [
+            'gateway payment' => [PropertyRecord::class, fn (ElectronicPayment $payment) => $payment->updateStatus(TransactionStatus::SUCCEEDED), 'P', $payment],
+            'gateway payment undone' => [PropertyRecord::class, fn (ElectronicPayment $payment) => $payment->updateStatus(TransactionStatus::DECLINED), 'S', $succeeded],
+            'cash receipt reversed' => [PropertyRecord::class, fn (PaymentReceipt $receipt) => $receipt->reverse(), 'S', fn (Invoice $invoice) => PaymentReceipt::record($invoice, 1000)],
             'cash receipt' => [PropertyRecord::class, fn (Invoice $invoice) => PaymentReceipt::record($invoice, 1000), 'P'],
             'annulment' => [Invoice::class, fn (Invoice $invoice) => $invoice->annul(), 'N'],
         ];

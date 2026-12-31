@@ -52,6 +52,10 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (class_exists(Mysql::class) ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                // From 11.6.2 on, MariaDB fails a locking read of a row that changed since the transaction
+                // began (error 1020) instead of reading its current values, which is what locks are taken for
+                // here. Older servers, and MySQL, take the version comment for one and only run the harmless SET.
+                (class_exists(Mysql::class) ? Mysql::ATTR_INIT_COMMAND : PDO::MYSQL_ATTR_INIT_COMMAND) => 'SET @ams = NULL /*M!110602 , SESSION innodb_snapshot_isolation = OFF */',
             ]) : [],
         ],
 
