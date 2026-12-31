@@ -39,12 +39,16 @@ class InvoiceSyncHandler implements FinancieroPostingHandler
             );
     }
 
+    public function recordOutcome(FinancieroPosting $posting, BridgeAnswer $answer): void {}
+
     /**
      * Financiero holding this revision or a later one with other content means
      * AMS was restored from a backup and is counting again: the invoice goes
-     * out once more, above what Financiero holds.
+     * out once more, above what Financiero holds. Called before the answer is
+     * written on the posting, so a worker that dies in between leaves it to
+     * the sweep instead of done with nothing after it.
      */
-    public function recordOutcome(FinancieroPosting $posting, BridgeAnswer $answer): void
+    public function catchUp(FinancieroPosting $posting, BridgeAnswer $answer): void
     {
         $held = $answer->outcome === 'superseded' ? (int) ($answer->body['revision'] ?? 0) : 0;
 

@@ -16,6 +16,7 @@ use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingHandlers;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingOrder;
 use App\Office\Services\Treasury\Financiero\Handlers\FinancieroPostingHandler;
+use App\Office\Services\Treasury\Financiero\Handlers\InvoiceSyncHandler;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -96,6 +97,10 @@ class ProcessFinancieroPosting implements ShouldQueue
         } catch (Throwable $e) {
             report($e);
             $answer = BridgeAnswer::refused('temporary.internal', 'Error inesperado de AMS al preparar el envío a Financiero.');
+        }
+
+        if ($handler instanceof InvoiceSyncHandler) {
+            $handler->catchUp($posting, $answer);
         }
 
         if (! $this->apply($posting, $attempt, $answer, $order, $dispatcher)) {

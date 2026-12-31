@@ -33,8 +33,9 @@ class FinancieroPropertyTaxLiquidation
     public function __construct(private YearAmounts $yearAmounts) {}
 
     /**
-     * The invoice as it is now. One whose property has no main owner goes out
-     * too, without a payer, so that what is missing reaches staff.
+     * The invoice as it is now. One whose property has no main owner, or one
+     * without an identification, goes out too, without a payer, so that what is
+     * missing reaches staff.
      *
      * @param  int  $revision  counts the changes of the invoice Financiero is told about, so an old copy cannot replace a newer one
      */
@@ -52,7 +53,7 @@ class FinancieroPropertyTaxLiquidation
             revision: $revision,
             state: $this->stateFor($invoice),
             cadastralCode: $property?->cadastral_code,
-            payerIdentification: $mainOwner?->identification_number,
+            payerIdentification: blank($mainOwner?->identification_number) ? null : $mainOwner->identification_number,
             ownerOrder: $mainOwner === null ? null : (int) $mainOwner->order,
             ownerTotal: $mainOwner === null
                 ? 0

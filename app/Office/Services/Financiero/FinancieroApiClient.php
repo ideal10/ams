@@ -73,7 +73,8 @@ class FinancieroApiClient
      */
     public function send(BridgeMessage $message, ?FinancieroPosting $posting = null): BridgeAnswer
     {
-        $contract = FinancieroBridgeState::current()->contract ?? 0;
+        $state = FinancieroBridgeState::current();
+        $contract = $state->contract ?? 0;
         $body = $posting->payload ?? $message->body();
 
         $call = function (string $endpoint, array $body) use ($message, $posting, $contract): BridgeAnswer {
@@ -91,7 +92,7 @@ class FinancieroApiClient
             return BridgeAnswer::read($response, $message::OUTCOMES, $contract);
         };
 
-        return $contract < Contract::VERSION && ($message instanceof InvoiceSync || $message instanceof InvoiceSyncDeleted)
+        return ($message instanceof InvoiceSync || $message instanceof InvoiceSyncDeleted) && ! $state->supports(OldInvoiceSync::CAPABILITY)
             ? OldInvoiceSync::send($call, $body)
             : $call($message::ENDPOINT, $body);
     }

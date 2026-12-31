@@ -413,11 +413,13 @@ sigue en Financiero, en los códigos de barras y en la pasarela.
 - Financiero conserva la revisión más alta. Si responde `superseded` con una a la que AMS
   nunca llegó, AMS se restauró de una copia de seguridad: la factura sale otra vez por
   encima de ella.
-- Una factura cuyo predio no tiene propietario principal se rechaza (`data.payer_missing`)
-  y sale otra vez cuando se guarda un propietario del predio.
-- Un Financiero anterior la recibe en dos llamadas, contenido y luego estado
-  (`OldInvoiceSync`). El estado de una factura pagada o anulada se envía aunque rechace el
-  contenido.
+- Una factura cuyo predio no tiene propietario principal, o lo tiene sin identificación,
+  se rechaza (`data.payer_missing`) y sale otra vez cuando se guarda un propietario del
+  predio.
+- Un Financiero que no reporta `invoice_state` (uno anterior, o uno que ya habla el
+  contrato pero todavía escribe toda copia como abierta) la recibe en dos llamadas,
+  contenido y luego estado (`OldInvoiceSync`). El estado de una factura pagada o anulada se
+  envía aunque rechace el contenido.
 
 Se reflejan `Invoice` y `AuthorizedInvoice`:
 comparten una serie de consecutivos, así que no colisionan en `idpredial`; los

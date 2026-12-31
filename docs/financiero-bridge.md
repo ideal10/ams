@@ -442,10 +442,12 @@ barcodes and at the gateway.
   gets the next one and calls the earlier ones off (`skipped`).
 - Financiero keeps the highest revision. If it answers `superseded` with one AMS never
   reached, AMS was restored from a backup: the invoice goes out again above it.
-- An invoice whose property has no main owner is refused (`data.payer_missing`). It goes
-  out again when an owner of the property is saved.
-- An old Financiero takes it in two calls, content and then state (`OldInvoiceSync`). The
-  state of a paid or annulled invoice is sent even when the content is refused.
+- An invoice whose property has no main owner, or one without an identification, is
+  refused (`data.payer_missing`). It goes out again when an owner of the property is saved.
+- A Financiero that does not report `invoice_state` (an old one, or one that speaks the
+  contract but still writes every copy as open) takes it in two calls, content and then
+  state (`OldInvoiceSync`). The state of a paid or annulled invoice is sent even when the
+  content is refused.
 
 `Invoice` and `AuthorizedInvoice` are both
 mirrored: they share one consecutive series (see `HasConsecutive::nextConsecutive()`'s

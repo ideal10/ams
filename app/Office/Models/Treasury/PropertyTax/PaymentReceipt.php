@@ -65,6 +65,9 @@ class PaymentReceipt extends Model
     }
 
     /**
+     * Tried again when the worker that sends the payable's copy to Financiero
+     * writes on that copy's posting meanwhile, as right after it is issued.
+     *
      * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation  how Financiero split the money, when it said so; it must settle the document
      */
     public static function record(Model $payable, float $amount, ?string $ip = null, ?string $officeUserId = null, ?int $financieroReceiptNumber = null, ?array $allocation = null): self
@@ -91,7 +94,7 @@ class PaymentReceipt extends Model
             }
 
             return $receipt;
-        });
+        }, attempts: 3);
     }
 
     public function reverse(): void

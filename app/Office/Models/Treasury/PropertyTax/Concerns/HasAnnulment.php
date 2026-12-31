@@ -46,6 +46,8 @@ trait HasAnnulment
     /**
      * Annul the document. The row is locked first, so a payment that is being
      * recorded at the same moment is either seen here or finds it annulled.
+     * Tried again when the worker that sends its copy to Financiero writes on
+     * that copy's posting meanwhile.
      *
      * @return bool Whether it was annulled now; false when it already was.
      *
@@ -67,7 +69,7 @@ trait HasAnnulment
             $this->annulmentChanged();
 
             return true;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -81,7 +83,7 @@ trait HasAnnulment
             $this->annulled_at = null;
             $this->save();
             $this->annulmentChanged();
-        });
+        }, attempts: 3);
     }
 
     /**

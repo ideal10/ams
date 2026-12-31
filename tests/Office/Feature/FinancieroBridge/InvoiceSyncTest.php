@@ -7,11 +7,13 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\PaymentReconciliationService;
@@ -22,6 +24,8 @@ use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -155,12 +159,14 @@ class InvoiceSyncTest extends TenantTestCase
         $invoice = $this->invoice();
         $first = $this->recorder()->sync($invoice);
         $second = null;
-        $this->answer = function () use ($invoice, &$second) {
+        $meanwhile = null;
+        $this->answer = function () use ($invoice, &$second, &$meanwhile) {
             if ($second === null) {
                 app(PaymentReconciliationService::class)->markPaid($invoice);
                 $second = FinancieroPosting::where('booking_cycle', 2)->sole();
                 $this->runJob($second);
-                $this->assertSame([FinancieroPostingStatus::PENDING, 0], [$second->fresh()->status, $second->fresh()->attempts]);
+                // Checked below: the job would take a failure in here for one of its own.
+                $meanwhile = [$second->fresh()->status, $second->fresh()->attempts];
                 Queue::fake();
             }
 
@@ -169,6 +175,8 @@ class InvoiceSyncTest extends TenantTestCase
 
         $this->runJob($first);
 
+        $this->assertSame([FinancieroPostingStatus::PENDING, 0], $meanwhile);
+        $this->assertSame(FinancieroPostingStatus::POSTED, $first->fresh()->status);
         Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->is($second));
         $this->runJob($second);
         $this->assertSame([[1, 'S'], [2, 'P']], array_map(fn (array $message): array => [$message[1]['revision'], $message[1]['state']], $this->received));
@@ -331,6 +339,21 @@ class InvoiceSyncTest extends TenantTestCase
         $this->assertSame(2, FinancieroPosting::count());
     }
 
+    public function test_an_owner_without_an_identification_is_nobody_to_pay_it(): void
+    {
+        $property = $this->property(withOwner: false);
+        $owner = PropertyOwnerFactory::new()->create(['property_id' => $property->id, 'fiscal_year' => 2024, 'is_main' => true, 'identification_number' => '', 'order' => '1']);
+        $posting = $this->recorder()->sync($this->invoice(property: $property));
+        $this->answer = fn () => Http::response(['ok' => false, 'outcome' => null, 'code' => 'data.payer_missing'], 422);
+        $this->runJob($posting);
+
+        $owner->update(['identification_number' => '900100']);
+        $this->answer = fn () => Http::response(['ok' => true, 'outcome' => 'synced', 'code' => null]);
+        $this->runPending();
+
+        $this->assertSame([null, '900100'], array_column(array_column($this->received, 1), 'payer_identification'));
+    }
+
     public function test_deleting_an_invoice_annuls_it(): void
     {
         $invoice = $this->invoice();
@@ -427,11 +450,138 @@ class InvoiceSyncTest extends TenantTestCase
     {
         $this->financieroSpeaks(contract: 0);
         $posting = $this->recorder()->sync($this->invoice());
+        $this->answer = fn () => Http::response(self::example('invoice_sync')['answers'][0]['body']);
 
         $this->runJob($posting);
 
         $this->assertSame([self::CONTENT], array_values(array_diff(array_column($this->received, 0), ['/api/health'])));
         $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+    }
+
+    public function test_a_financiero_that_does_not_take_the_state_yet_gets_it_apart(): void
+    {
+        // It speaks the contract, but writes every copy as open and says so.
+        $this->financieroSpeaks(capabilities: ['electronic_reversal']);
+        $invoice = $this->invoice();
+        $invoice->forceFill(['paid_at' => now()])->saveQuietly();
+        $this->answer = fn (Request $request) => Http::response(['ok' => true, 'outcome' => 'synced', 'code' => null, 'state' => str_ends_with($request->url(), self::STATE) ? $request['state'] : 'S']);
+
+        $posting = $this->recorder()->sync($invoice);
+        $this->runJob($posting);
+
+        $this->assertSame([self::CONTENT, self::STATE], array_column($this->received, 0));
+        $this->assertSame(['consecutive' => 7, 'state' => 'P'], $this->received[1][1]);
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+
+        // Neither does it when its health is not known yet.
+        $this->financieroSpeaks(contract: 0);
+        $this->received = [];
+        $this->runJob($this->recorder()->sync($invoice));
+        $this->assertSame([self::CONTENT, self::STATE], array_slice(array_column($this->received, 0), 0, 2));
+
+        $this->financieroSpeaks(capabilities: ['electronic_reversal']);
+        $this->received = [];
+        $this->runJob($this->recorder()->syncNumber(99));
+        $this->assertSame([[self::STATE, ['consecutive' => 99, 'state' => 'N']]], $this->received);
+    }
+
+    public function test_a_worker_that_dies_before_recording_what_follows_a_restored_backup_leaves_it_to_the_sweep(): void
+    {
+        $first = $this->recorder()->sync($this->invoice());
+        $this->answer = fn () => Http::response(['ok' => true, 'outcome' => 'superseded', 'code' => null, 'revision' => 5, 'skipped' => true]);
+        $isBroken = true;
+        FinancieroPosting::creating(function () use (&$isBroken): void {
+            if ($isBroken) {
+                throw new RuntimeException('the database went away');
+            }
+        });
+
+        try {
+            $this->runJob($first);
+        } catch (RuntimeException) {
+        }
+
+        $isBroken = false;
+        $this->assertNotSame(FinancieroPostingStatus::POSTED, $first->fresh()->status);
+
+        $this->travel(FinancieroPosting::STALE_AFTER_MINUTES + 1)->minutes();
+        $this->runJob($first);
+
+        $this->assertSame(6, FinancieroPosting::where('status', FinancieroPostingStatus::PENDING)->sole()->booking_cycle);
+    }
+
+    public function test_a_copy_does_not_leave_while_a_change_of_its_invoice_is_being_recorded(): void
+    {
+        $invoice = $this->invoice();
+        $posting = $this->recorder()->sync($invoice);
+        $connection = DB::getDefaultConnection();
+        config(['database.connections.worker' => config("database.connections.{$connection}")]);
+        DB::connection('worker')->statement('set innodb_lock_wait_timeout = 1');
+
+        DB::transaction(function () use ($invoice, $posting, $connection): void {
+            app(PaymentReconciliationService::class)->markPaid($invoice);
+            $this->assertSame(1, FinancieroPosting::count());
+
+            try {
+                DB::setDefaultConnection('worker');
+                $this->runJob($posting);
+                $this->fail('The worker took the copy before the change was committed.');
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('Lock wait timeout', $e->getMessage());
+            } finally {
+                DB::setDefaultConnection($connection);
+                DB::purge('worker');
+            }
+        });
+
+        $this->assertSame([], $this->received);
+        $this->runJob($posting);
+        $this->assertSame('P', $this->received[0][1]['state']);
+    }
+
+    /**
+     * MariaDB refuses to lock a row that changed since the transaction started
+     * reading, as the worker's do while an invoice just issued is paid or
+     * annulled at once.
+     *
+     * @param  class-string<Model>  $written  what is saved right before the copy is asked for
+     * @param  callable(Invoice): mixed  $change
+     */
+    #[DataProvider('changesThatMeetTheWorker')]
+    public function test_a_change_that_meets_the_worker_on_the_copys_row_is_recorded(string $written, callable $change, string $state): void
+    {
+        $invoice = $this->invoice();
+        $posting = $this->recorder()->sync($invoice);
+        config(['database.connections.worker' => config('database.connections.'.DB::getDefaultConnection())]);
+        $hasMet = false;
+        $written::updated(function () use ($posting, &$hasMet): void {
+            if (! $hasMet) {
+                $hasMet = true;
+                DB::connection('worker')->table('financiero_postings')->where('id', $posting->id)->update(['status' => 'posted', 'attempts' => 1]);
+            }
+        });
+
+        try {
+            $change($invoice);
+        } finally {
+            DB::purge('worker');
+        }
+
+        $this->assertTrue($hasMet);
+        $this->assertSame(2, FinancieroPosting::where('operation', FinancieroPostingOperation::SYNC)->max('booking_cycle'));
+        $this->runPending();
+        $this->assertSame($state, last($this->received)[1]['state']);
+    }
+
+    /**
+     * @return array<string, array{class-string<Model>, callable(Invoice): mixed, string}>
+     */
+    public static function changesThatMeetTheWorker(): array
+    {
+        return [
+            'cash receipt' => [PropertyRecord::class, fn (Invoice $invoice) => PaymentReceipt::record($invoice, 1000), 'P'],
+            'annulment' => [Invoice::class, fn (Invoice $invoice) => $invoice->annul(), 'N'],
+        ];
     }
 
     /**

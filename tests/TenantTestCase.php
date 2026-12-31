@@ -150,7 +150,7 @@ class TenantTestCase extends TestCase
      *
      * @param  list<string>  $capabilities
      */
-    protected function financieroSpeaks(?int $contract = Contract::VERSION, array $capabilities = ['booking_cycles', 'electronic_reversal']): void
+    protected function financieroSpeaks(?int $contract = Contract::VERSION, array $capabilities = ['booking_cycles', 'electronic_reversal', 'invoice_state']): void
     {
         FinancieroBridgeState::current()->update([
             'contract' => $contract,
