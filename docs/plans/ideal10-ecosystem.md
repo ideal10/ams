@@ -49,33 +49,35 @@ Entity-portals goes first because Financiero's `main` calls AMS under `/office`,
 ledger's migrations (2026-12-03) accept a database with `private_users` or one already renamed to `office_users`, so
 they run in either order.
 
-### Financiero companion branches
+### The Financiero branch
 
-Financiero (the `financiero` submodule, `github.com/ideal10/financiero`) carries companion branches with the same names, based on financiero's `main` (its modernized line, which contains `master`):
+Financiero (the `financiero` submodule, `github.com/ideal10/financiero`) carries everything this stack needs in one
+branch, `feature/ams-integration`, on top of its `main`. Since 2026-12-30 it replaces the companion branches that had
+the names of the AMS ones; older notes still mention them. What it delivers for each AMS branch:
 
-| AMS branch | Financiero branch | Delivers on the financiero side |
-|---|---|---|
-| `feature/entity-portals` | `feature/entity-portals`, no commits of its own: `main` already calls `/office` | |
-| `feature/treasury-transaction-interim-log` | `feature/treasury-transaction-interim-log`, on `main` | Booking cycles and reversal of electronic payments (`modules/Tesoreria/PagoElectronico/`), their closed-period check, database tests in CI |
-| `feature/ideal10-site-merge` | `feature/ideal10-site-merge`, on the ledger companion | `AMS\Content`: the help and the general publications of the home page are read through the bridge instead of ideal-10.com's own API; `App\Ideal10` and `IDEAL10_API_*` are gone |
-| `feature/ideal10-oauth-sso` | `feature/ideal10-oauth-sso`, on the site-merge companion | `App\Identity`: the `usuarios` inventory and guard, `UserDirectory`, `LoginSession`, `IDENTITY_MODE`; sign-in through the central AMS issuer (`App\Identity\Oidc`, `IDENTITY_MODE=idp`) |
-| `feature/parties` | `feature/parties`, on the oauth-sso companion | `api/terceros-save.php`, `api/terceros-records.php`, `api/terceros-fingerprints.php` |
-| `feature/ica-tax` | `feature/ica-tax`, on the parties companion | `api/ica-tax-posting.php` and the ICA posting rules |
-| `feature/document-management` | none; its endpoints are on `main` | `api/organization.php` |
+| AMS branch | On the financiero side |
+|---|---|
+| `feature/entity-portals` | Nothing: `main` already calls `/office` |
+| `feature/treasury-transaction-interim-log` | Booking cycles and reversal of electronic payments (`modules/Tesoreria/PagoElectronico/`), their closed-period check, database tests in CI |
+| `feature/ideal10-site-merge` | `AMS\Content`: the help, the general publications and the payroll norms are read through the bridge instead of ideal-10.com's own API; `App\Ideal10` and `IDEAL10_API_*` are gone. AMS does not serve the norms yet |
+| `feature/ideal10-oauth-sso` | `App\Identity`: the `usuarios` inventory and guard, `UserDirectory`, `LoginSession`, `IDENTITY_MODE`; sign-in through the central AMS issuer (`App\Identity\Oidc`, `IDENTITY_MODE=idp`) |
+| `feature/parties` | `api/terceros-save.php`, `api/terceros-records.php`, `api/terceros-fingerprints.php` |
+| `feature/ica-tax` | `api/ica-tax-posting.php` and the ICA posting rules |
+| `feature/document-management` | Nothing: `api/organization.php` is on `main` |
 
-**Submodule pointer:** AMS `main` and entity-portals pin Financiero `main`. The last commit of the ledger branch pins the
-top companion, `feature/ica-tax`, which contains the others, and the branches above inherit that pin.
+**Submodule pointer:** entity-portals pins Financiero `main`. The last commit of the ledger branch pins
+`feature/ams-integration`, and the branches above inherit that pin.
 
 Rules:
 
 - **Deploy Financiero before AMS**, with two exceptions. The first: any Financiero from its `main` line calls
   `/office/api/financiero`, so it needs an AMS that already has entity-portals. Until then production Financiero stays on
   the line that calls `/private/api`, which entity-portals keeps answering.
-- **Second exception, the help and the general publications:** AMS goes first there. The companion `feature/ideal10-site-merge` reads them from bridge routes that only AMS's `feature/ideal10-site-merge` serves; the other way around, Financiero shows neither until AMS is deployed.
-- **Rebase them together.** When an AMS branch with a companion is rewritten, rebase the financiero branch the same way, bottom-up, and push both with `--force-with-lease`, Financiero first. If a pinned companion is rewritten, move the AMS pointer to the new commit (an old pointer would stop resolving on the remote).
-- **When financiero's `main` moves,** rebase its companions onto it bottom-up, and regenerate the `usuarios` allowlist and inventory on `feature/ideal10-oauth-sso` (`php tools/identity/user-table-inventory.php --allowlist`, then `--docs`) because new `main` code may query `usuarios`.
+- **Second exception, the help and the general publications:** AMS goes first there. `feature/ams-integration` reads them from bridge routes that only AMS's `feature/ideal10-site-merge` serves; the other way around, Financiero shows neither until AMS is deployed.
+- **`feature/ams-integration` only receives new commits.** It is not rewritten: when Financiero's `main` moves, merge it in, so the commits AMS pins stay on the remote. After such a merge, regenerate the `usuarios` allowlist and inventory (`php tools/identity/user-table-inventory.php --allowlist`, then `--docs`), because new `main` code may query `usuarios`.
+- **Small fixes that `main` needs by itself** go straight to `main` and reach the branch with the next merge.
 - **Plans stay in AMS.** Financiero's `docs/identity.md` links to `docs/plans/ideal10-oauth-sso.md` and this roadmap; it records only financiero-side status.
-- Financiero is checked out as the submodule of the matching AMS worktree (`.claude/worktrees/<name>/financiero`). The main checkout's `financiero` folder is the user's own; leave it alone.
+- The submodule of the main checkout is the only one in use, on `feature/ams-integration`.
 
 Each branch is its own PR and production release. The next one starts its rollout only after the previous one is deployed and smoke-tested.
 
