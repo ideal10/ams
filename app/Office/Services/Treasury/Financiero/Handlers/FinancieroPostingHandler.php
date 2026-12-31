@@ -10,7 +10,8 @@ use App\Office\Services\Financiero\Bridge\BridgeMessage;
 
 /**
  * Builds the messages of one kind of posting (the vouchers of one kind of
- * payment or settlement). `ProcessFinancieroPosting` sends them all.
+ * payment or settlement, an invoice's copy, a payroll sheet's audit line).
+ * `ProcessFinancieroPosting` sends them all.
  */
 interface FinancieroPostingHandler
 {

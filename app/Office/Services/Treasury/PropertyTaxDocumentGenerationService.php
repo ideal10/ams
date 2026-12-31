@@ -9,7 +9,6 @@ use App\Office\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Office\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Office\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
@@ -23,6 +22,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
@@ -41,6 +41,7 @@ class PropertyTaxDocumentGenerationService
         protected PropertyTaxCalculationService $calculation_service,
         protected PropertyTaxDueDateResolver $due_date_resolver,
         protected PropertyTaxBarcodeService $barcode_service,
+        protected FinancieroPostingRecorder $postings,
     ) {}
 
     protected function calculateAssessments(
@@ -258,7 +259,7 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        $invoice = DB::transaction(function () use ($property, $amount, $adminCharge, $years, $dueDate, $now, $skip_pending_overlap_check) {
+        return DB::transaction(function () use ($property, $assessments, $amount, $adminCharge, $years, $dueDate, $now, $skip_pending_overlap_check): Invoice {
             if (! $skip_pending_overlap_check) {
                 // Serialize concurrent generations for the same property so the
                 // overlap check and the insert cannot interleave.
@@ -271,7 +272,7 @@ class PropertyTaxDocumentGenerationService
             $total = $amount->add($adminCharge);
             $barcode = $this->barcode_service->generate($consecutive, $total, $dueDate);
 
-            return Invoice::create([
+            $invoice = Invoice::create([
                 'property_id' => $property->id,
                 'consecutive' => $consecutive,
                 'amount' => $total,
@@ -282,13 +283,12 @@ class PropertyTaxDocumentGenerationService
                 'barcode_bytes' => $barcode['raw'] ?? null,
                 'ip' => request()?->ip(),
             ]);
+
+            $invoice->assessments()->attach($assessments);
+            $this->postings->sync($invoice);
+
+            return $invoice;
         });
-
-        $invoice->assessments()->attach($assessments);
-
-        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
-
-        return $invoice;
     }
 
     public function generateAndPersistInvoiceForProperty(
@@ -554,7 +554,7 @@ class PropertyTaxDocumentGenerationService
      * attached to the account statement (optionally a subset of them).
      *
      * Otherwise it is an invoice like any other: the same pending-invoice
-     * overlap rule applies and it is mirrored to Financiero.
+     * overlap rule applies and Financiero gets a copy of it.
      *
      * @param  array<string>|null  $assessmentIds  Subset of the statement's assessment IDs to invoice; null invoices all of them.
      *
@@ -591,7 +591,7 @@ class PropertyTaxDocumentGenerationService
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
 
-        $authorizedInvoice = DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments, $now) {
+        return DB::transaction(function () use ($accountStatement, $amount, $adminCharge, $years, $dueDate, $assessments, $now): AuthorizedInvoice {
             // Same pending-invoice rule as regular invoices: serialize generations
             // for the property so the overlap check and the insert cannot interleave.
             $property = Property::query()->whereKey($accountStatement->property_id)->lockForUpdate()->firstOrFail();
@@ -615,13 +615,10 @@ class PropertyTaxDocumentGenerationService
             ]);
 
             $authorizedInvoice->assessments()->attach($assessments);
+            $this->postings->sync($authorizedInvoice);
 
             return $authorizedInvoice;
         });
-
-        SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();
-
-        return $authorizedInvoice;
     }
 
     /**

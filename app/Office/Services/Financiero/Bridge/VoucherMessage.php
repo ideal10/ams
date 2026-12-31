@@ -10,7 +10,7 @@ abstract readonly class VoucherMessage extends BridgeMessage
 {
     public const array OUTCOMES = ['booked'];
 
-    public static function capability(int $bookingCycle): ?string
+    public static function capability(int $bookingCycle, bool $mayBeBooked = false): ?string
     {
         return static::CAPABILITY ?? ($bookingCycle > 0 ? 'booking_cycles' : null);
     }

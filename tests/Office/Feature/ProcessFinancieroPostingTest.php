@@ -4,6 +4,7 @@ namespace Tests\Office\Feature;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Jobs\Treasury\BridgeMaintenance;
 use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
@@ -127,7 +128,7 @@ class ProcessFinancieroPostingTest extends TenantTestCase
         FinancieroPosting::query()->whereKey($posting->id)->toBase()->update(['updated_at' => now()->subMinutes(30)]);
         Queue::fake();
 
-        $this->artisan('treasury:dispatch-stalled-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
+        app()->call([new BridgeMaintenance($this->tenant->id), 'handle']);
 
         Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($posting));
         Queue::assertNotPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($fresh));

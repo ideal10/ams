@@ -47,12 +47,21 @@ class ProcessFinancieroPosting implements ShouldQueue
     /** Seconds before each new try after a temporary problem; the last one repeats, without limit. */
     public const BACKOFF = [30, 120, 600, 1800, 3600];
 
+    /** Its own queue and worker: long exports on the default one must not hold bookings back. */
+    public const string QUEUE = 'financiero';
+
     public int $tries = 1;
+
+    /** An invoice's copy takes two calls on a Financiero from before the contract. */
+    public int $timeout = 90;
 
     /**
      * @param  string|null  $triggeredBy  the user who asked for a retry
      */
-    public function __construct(public FinancieroPosting $posting, public ?string $triggeredBy = null) {}
+    public function __construct(public FinancieroPosting $posting, public ?string $triggeredBy = null)
+    {
+        $this->onQueue(self::QUEUE);
+    }
 
     public function handle(
         FinancieroPostingHandlers $handlers,
@@ -158,7 +167,7 @@ class ProcessFinancieroPosting implements ShouldQueue
             }
 
             $message = Contract::message($posting->type);
-            $capability = $message === null ? null : $message::capability($posting->booking_cycle);
+            $capability = $message === null ? null : $message::capability($posting->booking_cycle, $posting->may_be_booked);
 
             if (! $state->supports($capability)) {
                 $posting->update(['status' => FinancieroPostingStatus::WAITING, 'capability' => $capability]);

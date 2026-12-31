@@ -2,20 +2,14 @@
 
 namespace Tests\Office\Unit;
 
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
-use App\Office\Services\Treasury\PaymentReconciliationService;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
@@ -24,7 +18,7 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
     {
         $invoice = $this->invoiceWithTwoYears(administrativeCharge: 500);
 
-        $payload = app(FinancieroPropertyTaxLiquidation::class)->buildPayload($invoice);
+        $payload = app(FinancieroPropertyTaxLiquidation::class)->message($invoice, revision: 1)->body();
 
         $this->assertSame(7, $payload['consecutive']);
         $this->assertSame('01-02-03', $payload['cadastral_code']);
@@ -52,31 +46,29 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
     {
         $invoice = $this->invoiceWithTwoYears(administrativeCharge: 500);
 
-        $years = app(FinancieroPropertyTaxLiquidation::class)->buildPayload($invoice)['years'];
+        $years = app(FinancieroPropertyTaxLiquidation::class)->message($invoice, revision: 1)->body()['years'];
 
         $this->assertSame('500', $years[1]['administrative_charge']);
         $this->assertSame('1810', number_format(array_sum(array_column($years, 'total')), 0, '.', ''));
     }
 
-    public function test_upsert_posts_to_the_liquidation_endpoint(): void
+    public function test_an_authorized_invoice_is_copied_like_a_regular_one(): void
     {
-        Http::fake();
+        $body = app(FinancieroPropertyTaxLiquidation::class)->message($this->authorizedInvoiceWithTwoYears(), revision: 3)->body();
 
-        app(FinancieroPropertyTaxLiquidation::class)->upsert($this->invoiceWithTwoYears());
-
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidations')
-            && $request['consecutive'] === 7);
+        $this->assertSame(['authorized_invoice', 7, 3, 'S', '1310'], [$body['document_type'], $body['consecutive'], $body['revision'], $body['state'], $body['total']]);
+        $this->assertCount(2, $body['years']);
     }
 
-    public function test_set_state_posts_the_consecutive_and_state(): void
+    public function test_an_invoice_of_a_deleted_property_without_its_own_years_is_still_copied(): void
     {
-        Http::fake();
+        $invoice = $this->invoiceWithTwoYears();
+        $invoice->forceFill(['years' => []])->saveQuietly();
+        $invoice->property->delete();
 
-        app(FinancieroPropertyTaxLiquidation::class)->setState($this->invoiceWithTwoYears(), FinancieroPropertyTaxLiquidation::STATE_PAID);
+        $body = app(FinancieroPropertyTaxLiquidation::class)->message($invoice->fresh(), revision: 1)->body();
 
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state')
-            && $request['consecutive'] === 7
-            && $request['state'] === 'P');
+        $this->assertSame(['01-02-03', '900123', 1, 1], [$body['cadastral_code'], $body['payer_identification'], $body['owner_order'], $body['owner_total']]);
     }
 
     public function test_the_state_follows_the_invoice(): void
@@ -94,120 +86,12 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         $this->assertSame('N', $service->stateFor($invoice));
     }
 
-    public function test_throws_when_financiero_rejects_the_call(): void
-    {
-        Http::fake(['*' => Http::response(null, 500)]);
-
-        $this->expectException(RequestException::class);
-
-        app(FinancieroPropertyTaxLiquidation::class)->upsert($this->invoiceWithTwoYears());
-    }
-
-    public function test_the_job_upserts_then_sets_the_state_the_invoice_is_in(): void
-    {
-        Http::fake();
-        $invoice = $this->invoiceWithTwoYears();
-        $invoice->forceFill(['paid_at' => now()])->save();
-
-        SyncPropertyTaxLiquidation::dispatchSync($invoice->consecutive);
-
-        Http::assertSentCount(2);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidations'));
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'P');
-    }
-
-    public function test_the_job_logs_and_does_not_retry_a_permanent_financiero_rejection(): void
-    {
-        Http::fake(['*/property-tax-liquidations' => Http::response(['error' => 'Missing field: payer_identification'], 422)]);
-        Log::spy();
-
-        $invoice = $this->invoiceWithTwoYears();
-
-        SyncPropertyTaxLiquidation::dispatchSync($invoice->consecutive);
-
-        Http::assertSentCount(1);
-        Log::shouldHaveReceived('warning')->once();
-        Log::shouldNotHaveReceived('error');
-    }
-
-    public function test_the_job_annuls_an_annulled_invoice(): void
-    {
-        Http::fake();
-        $invoice = $this->invoiceWithTwoYears();
-        $invoice->annul();
-
-        SyncPropertyTaxLiquidation::dispatchSync($invoice->consecutive);
-
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'N');
-    }
-
-    public function test_the_job_annuls_a_force_deleted_invoice_and_ignores_a_liquidation_that_was_never_sent(): void
-    {
-        Http::fake(['*' => Http::response(['error' => 'No liquidation 7.'], 404)]);
-        $invoice = $this->invoiceWithTwoYears();
-        $consecutive = $invoice->consecutive;
-        $invoice->forceDelete();
-
-        SyncPropertyTaxLiquidation::dispatchSync($consecutive);
-
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'N');
-    }
-
-    public function test_marking_an_invoice_paid_or_unpaid_syncs_its_liquidation(): void
-    {
-        Queue::fake();
-        $invoice = $this->invoiceWithTwoYears();
-
-        app(PaymentReconciliationService::class)->markPaid($invoice);
-        app(PaymentReconciliationService::class)->markUnpaid($invoice);
-
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
-    }
-
-    public function test_marking_an_authorized_invoice_paid_or_unpaid_syncs_its_liquidation(): void
-    {
-        Queue::fake();
-        $authorized = $this->authorizedInvoiceWithTwoYears();
-
-        app(PaymentReconciliationService::class)->markPaid($authorized);
-        app(PaymentReconciliationService::class)->markUnpaid($authorized);
-
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
-    }
-
-    public function test_the_job_mirrors_an_authorized_invoice_like_a_regular_one(): void
-    {
-        Http::fake();
-        $authorized = $this->authorizedInvoiceWithTwoYears();
-
-        SyncPropertyTaxLiquidation::dispatchSync($authorized->consecutive);
-
-        Http::assertSentCount(2);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidations')
-            && $request['consecutive'] === 7
-            && $request['total'] === '1310'
-            && count($request['years']) === 2);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'S');
-    }
-
-    public function test_the_job_annuls_an_annulled_authorized_invoice(): void
-    {
-        Http::fake();
-        $authorized = $this->authorizedInvoiceWithTwoYears();
-        $authorized->annul();
-
-        SyncPropertyTaxLiquidation::dispatchSync($authorized->consecutive);
-
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'N');
-    }
-
     public function test_amounts_are_rounded_up_to_whole_pesos_and_the_latest_year_absorbs_the_drift(): void
     {
         $invoice = $this->invoiceWithTwoYears();
         $invoice->forceFill(['amount' => '1310.60'])->save();
 
-        $payload = app(FinancieroPropertyTaxLiquidation::class)->buildPayload($invoice->refresh());
+        $payload = app(FinancieroPropertyTaxLiquidation::class)->message($invoice->refresh(), revision: 1)->body();
 
         $this->assertSame('1311', $payload['total']);
         $this->assertSame('1311', number_format(array_sum(array_column($payload['years'], 'total')), 0, '.', ''));

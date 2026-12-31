@@ -402,7 +402,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
     public function test_update_status_posts_the_financiero_voucher_once_on_succeeded_transition(): void
     {
-        Http::fake();
+        Http::fake(['*' => Http::response(['ok' => true])]);
 
         $property = PropertyFactory::new()->create();
         $invoice = Invoice::create([

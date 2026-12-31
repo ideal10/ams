@@ -7,8 +7,10 @@ use App\Office\Enums\HumanResources\PayrollSheetFormat;
 use App\Office\Helpers\HumanResources\PayrollSheetFileParser;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\HumanResources\PayrollSheet;
-use App\Office\Services\Financiero\HumanResources\FinancieroPayrollSheetAudit;
+use App\Office\Services\Financiero\Bridge\Messages\PayrollSheetAudit;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PayrollSheetController extends Controller
@@ -17,7 +19,7 @@ class PayrollSheetController extends Controller
 
     protected const ROUTE_PREFIX = 'office.payroll_sheets';
 
-    public function __construct(private FinancieroPayrollSheetAudit $auditoria) {}
+    public function __construct(private FinancieroPostingRecorder $postings) {}
 
     public function index()
     {
@@ -57,24 +59,24 @@ class PayrollSheetController extends Controller
         $path = $data['file']->store('payroll-sheets');
         $format = PayrollSheetFormat::tryFrom(EntitySetting::current()->payroll_operator) ?? PayrollSheetFormat::SOI;
 
-        $payrollSheet = PayrollSheet::create([
-            'filename' => $filename,
-            'path' => $path,
-            'fiscal_year' => $data['fiscal_year'],
-            'month' => $data['month'],
-            'operator' => $format,
-            'office_user_id' => $request->user()?->id,
-        ]);
-
         try {
-            $parser = new PayrollSheetFileParser($path, $payrollSheet);
-            $parser->resolveAndParse();
+            DB::transaction(function () use ($request, $data, $filename, $path, $format): void {
+                $payrollSheet = PayrollSheet::create([
+                    'filename' => $filename,
+                    'path' => $path,
+                    'fiscal_year' => $data['fiscal_year'],
+                    'month' => $data['month'],
+                    'operator' => $format,
+                    'office_user_id' => $request->user()?->id,
+                ]);
 
-            $this->auditoria->post($request, 'Create', $payrollSheet);
+                $parser = new PayrollSheetFileParser($path, $payrollSheet);
+                $parser->resolveAndParse();
+
+                $this->postings->audit($payrollSheet, PayrollSheetAudit::CREATE, $request->user()?->username, $request->ip());
+            });
         } catch (\Exception $e) {
             Storage::delete($path);
-            $payrollSheet->entries()->delete();
-            $payrollSheet->forceDelete();
 
             return redirect()->back()->withErrors(['parse' => 'Error processing payroll sheet: '.$e->getMessage()]);
         }
@@ -95,10 +97,12 @@ class PayrollSheetController extends Controller
             return redirect()->back()->withErrors(['delete' => 'This payroll sheet cannot be voided because it has already been approved.']);
         }
 
-        $this->auditoria->post($request, 'Void', $payrollSheet);
+        DB::transaction(function () use ($request, $payrollSheet): void {
+            $this->postings->audit($payrollSheet, PayrollSheetAudit::VOID, $request->user()?->username, $request->ip());
+            $payrollSheet->delete();
+        });
 
         Storage::delete($payrollSheet->path);
-        $payrollSheet->delete();
 
         return to_route(static::ROUTE_PREFIX.'.index')->with('office.success', 'Payroll sheet voided successfully.');
     }

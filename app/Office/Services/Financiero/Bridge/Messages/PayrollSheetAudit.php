@@ -15,8 +15,12 @@ final readonly class PayrollSheetAudit extends BridgeMessage
 
     public const array OUTCOMES = ['recorded'];
 
+    public const string CREATE = 'Create';
+
+    public const string VOID = 'Void';
+
     /**
-     * @param  string  $accion  `Create` or `Void`
+     * @param  self::CREATE|self::VOID  $accion
      */
     public function __construct(
         public string $accion,
@@ -25,4 +29,13 @@ final readonly class PayrollSheetAudit extends BridgeMessage
         public string $ip,
         public string $occurredAt,
     ) {}
+
+    /**
+     * A Financiero from before the contract adds a line on every call, so one
+     * that may already be there waits for a Financiero that would notice.
+     */
+    public static function capability(int $bookingCycle, bool $mayBeBooked = false): ?string
+    {
+        return $mayBeBooked ? 'booking_cycles' : parent::capability($bookingCycle, $mayBeBooked);
+    }
 }

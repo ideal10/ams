@@ -2,7 +2,7 @@ import type { Option } from '@/office/types/treasury/PropertyMutation';
 
 export type FinancieroPostingStatus = 'pending' | 'processing' | 'waiting' | 'posted' | 'failed' | 'external' | 'manual_required' | 'resolved' | 'skipped';
 
-export type FinancieroPostingOperation = 'voucher' | 'voucher_reversal' | 'manual_booking';
+export type FinancieroPostingOperation = 'voucher' | 'voucher_reversal' | 'manual_booking' | 'sync' | 'audit';
 
 /** A decimal amount as the backend sends it, e.g. "1250.00". */
 export type DecimalString = `${number}`;

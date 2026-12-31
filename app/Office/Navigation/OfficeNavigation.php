@@ -66,9 +66,7 @@ class OfficeNavigation
                 ...(self::featureActive(TenantFeature::TreasuryLedger) ? [
                     NavigationItem::link('taxpayer_accounts', $treasury.'taxpayer_accounts.index'),
                 ] : []),
-                ...(self::featureActive(TenantFeature::FinancieroPostingLog) ? [
-                    NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
-                ] : []),
+                NavigationItem::link('financiero_postings', $treasury.'financiero_postings.index'),
             ]),
 
             NavigationItem::group('settings', [

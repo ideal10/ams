@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Builder;
  * still be on its way would find nothing to undo and leave the booking behind,
  * and a voucher sent before the previous reversal would be taken for the
  * booking about to be undone.
+ *
+ * Of an invoice's copies only the latest revision matters, and a payroll
+ * sheet's audit lines go in the order things happened.
  */
 class FinancieroPostingOrder
 {
@@ -26,16 +29,21 @@ class FinancieroPostingOrder
     private const UNDONE = [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::RESOLVED, FinancieroPostingStatus::EXTERNAL];
 
     /**
-     * Whether it is a voucher whose reversal was already asked for, which must
-     * not go out any more.
+     * Whether it must not go out any more: a voucher whose reversal was already
+     * asked for, or a copy of an invoice that has a later revision.
      */
     public function isSuperseded(FinancieroPosting $posting): bool
     {
-        return $posting->operation === FinancieroPostingOperation::VOUCHER
-            && $this->siblings($posting)
+        return match ($posting->operation) {
+            FinancieroPostingOperation::VOUCHER => $this->siblings($posting)
                 ->where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)
                 ->where('booking_cycle', '>=', $posting->booking_cycle)
-                ->exists();
+                ->exists(),
+            FinancieroPostingOperation::SYNC => $this->siblings($posting)
+                ->where('booking_cycle', '>', $posting->booking_cycle)
+                ->exists(),
+            default => false,
+        };
     }
 
     /**
@@ -44,6 +52,17 @@ class FinancieroPostingOrder
      */
     public function secondsToWait(FinancieroPosting $posting): ?int
     {
+        if ($posting->operation === FinancieroPostingOperation::SYNC || $posting->operation === FinancieroPostingOperation::AUDIT) {
+            $earlier = $this->siblings($posting)->where('booking_cycle', '<', $posting->booking_cycle)->pluck('status');
+
+            // An earlier copy only has to be out of the way; an earlier audit line, written.
+            $isInTheWay = fn (FinancieroPostingStatus $status): bool => $posting->operation === FinancieroPostingOperation::SYNC
+                ? $status === FinancieroPostingStatus::PROCESSING
+                : ! $status->isDone();
+
+            return $earlier->contains($isInTheWay) ? null : 0;
+        }
+
         if ($posting->operation === FinancieroPostingOperation::VOUCHER) {
             $reversal = $this->siblings($posting)
                 ->where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)
@@ -71,6 +90,14 @@ class FinancieroPostingOrder
      */
     public function next(FinancieroPosting $posting): ?FinancieroPosting
     {
+        if ($posting->operation === FinancieroPostingOperation::SYNC || $posting->operation === FinancieroPostingOperation::AUDIT) {
+            return $this->siblings($posting)
+                ->where('booking_cycle', '>', $posting->booking_cycle)
+                ->where('status', FinancieroPostingStatus::PENDING)
+                ->orderBy('booking_cycle')
+                ->first();
+        }
+
         $isVoucher = $posting->operation === FinancieroPostingOperation::VOUCHER;
 
         return $this->siblings($posting)
@@ -81,10 +108,17 @@ class FinancieroPostingOrder
     }
 
     /**
+     * The other postings of its document. An invoice's copies go by its number,
+     * which regular and authorized invoices share and which outlives its row.
+     *
      * @return Builder<FinancieroPosting>
      */
     private function siblings(FinancieroPosting $posting): Builder
     {
+        if ($posting->operation === FinancieroPostingOperation::SYNC) {
+            return FinancieroPosting::query()->syncsOf((string) $posting->document_number)->whereKeyNot($posting->getKey());
+        }
+
         return FinancieroPosting::query()
             ->where('postable_type', $posting->postable_type)
             ->where('postable_id', $posting->postable_id)

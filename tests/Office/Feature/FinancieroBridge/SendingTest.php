@@ -4,6 +4,7 @@ namespace Tests\Office\Feature\FinancieroBridge;
 
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Jobs\Treasury\BridgeMaintenance;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
@@ -213,8 +214,7 @@ class SendingTest extends TenantTestCase
         $this->travel(16)->minutes();
         Queue::fake();
 
-        $this->artisan('treasury:dispatch-stalled-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
-        tenancy()->initialize($this->tenant);
+        app()->call([new BridgeMaintenance($this->tenant->id), 'handle']);
         Queue::assertPushed(ProcessFinancieroPosting::class, 1);
         $this->runJob($posting);
 
@@ -309,8 +309,7 @@ class SendingTest extends TenantTestCase
         // The sweep notices the update by itself.
         $this->travel(6)->minutes();
         Queue::fake();
-        $this->artisan('treasury:dispatch-stalled-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);
-        tenancy()->initialize($this->tenant);
+        app()->call([new BridgeMaintenance($this->tenant->id), 'handle']);
 
         $this->assertSame(1, FinancieroBridgeState::current()->contract);
         Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($reversal));

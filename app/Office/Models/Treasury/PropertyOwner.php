@@ -6,6 +6,7 @@ use App\Contracts\HasPiiFields;
 use App\Enums\IdType;
 use App\Enums\PiiMaskType;
 use App\Models\Concerns\AuditsChanges;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +36,15 @@ use Illuminate\Support\Facades\Log;
 class PropertyOwner extends Model implements HasPiiFields
 {
     use AuditsChanges, HasFactory, HasUlids, SoftDeletes;
+
+    /**
+     * Financiero refuses an invoice whose property has nobody to pay it, so it
+     * is sent again when an owner is saved.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn (self $owner) => app(FinancieroPostingRecorder::class)->syncRefusedForNoPayer($owner->property_id));
+    }
 
     public function piiFields(): array
     {

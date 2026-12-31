@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\Queue;
@@ -89,6 +89,6 @@ class InvoiceControllerTest extends TenantTestCase
         $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 42))->assertOk();
 
         $this->assertTrue($authorized->fresh()->isAnnulled());
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === 42);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === 'invoice:42:sync:1');
     }
 }

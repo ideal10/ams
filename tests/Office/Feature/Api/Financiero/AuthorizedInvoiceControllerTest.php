@@ -2,7 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -83,7 +83,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $this->assertNotNull($records[2022]->fresh()->paid_at);
         $this->assertNotNull($records[2023]->fresh()->paid_at);
         $this->assertNull($records[2024]->fresh()->paid_at);
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn (SyncPropertyTaxLiquidation $job) => $job->invoiceConsecutive === $consecutive);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === "invoice:{$consecutive}:sync:1");
 
         $this->getJson(route('office.api.financiero.property-tax.documents.show', $consecutive))
             ->assertOk()

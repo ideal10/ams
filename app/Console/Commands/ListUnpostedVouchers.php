@@ -44,7 +44,9 @@ class ListUnpostedVouchers extends Command
                     ->each(function (FinancieroPosting $posting) use ($tenant, &$rows): void {
                         $rows[] = [
                             $tenant->id,
-                            class_basename(Model::getActualClassNameForMorph($posting->postable_type)).' '.$posting->postable_id,
+                            $posting->postable_type === null
+                                ? "{$posting->type} {$posting->document_number}"
+                                : class_basename(Model::getActualClassNameForMorph($posting->postable_type)).' '.$posting->postable_id,
                             $posting->operation->value,
                             $posting->status->value.($posting->last_error ? ': '.$posting->last_error : ''),
                         ];

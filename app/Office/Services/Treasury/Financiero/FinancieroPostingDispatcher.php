@@ -24,11 +24,15 @@ class FinancieroPostingDispatcher
     /** Minutes between two tries of the message that caused a pause. */
     public const PROBE_MINUTES = 5;
 
+    /** Postings queued at once, so that a long stop does not flood the queue when it ends. */
+    public const int DISPATCH_LIMIT = 200;
+
     public function __construct(private FinancieroPostingOrder $order) {}
 
     /**
-     * Queues what should already have gone out. Nothing while the entity is
-     * paused, since only the message that caused it may leave (`probe()`).
+     * Queues what should already have gone out, oldest first. Nothing while the
+     * entity is paused, since only the message that caused it may leave
+     * (`probe()`).
      *
      * @param  int  $minutes  how long a pending posting may be past its time before its job is taken for lost
      */
@@ -40,7 +44,10 @@ class FinancieroPostingDispatcher
             return $dispatched;
         }
 
-        foreach (FinancieroPosting::query()->stalled($minutes)->lazyById() as $posting) {
+        foreach (FinancieroPosting::query()->stalled($minutes)->oldest()->orderBy('id')->limit(self::DISPATCH_LIMIT)->get() as $posting) {
+            // Its time starts again, so that the next run does not queue it twice while its job waits its turn.
+            FinancieroPosting::query()->whereKey($posting->id)->where('status', FinancieroPostingStatus::PENDING)->update(['next_attempt_at' => now()]);
+
             ProcessFinancieroPosting::dispatch($posting);
             $dispatched++;
         }

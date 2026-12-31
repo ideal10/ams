@@ -80,7 +80,7 @@ class NavigationBuilderTest extends TenantTestCase
             ['forgiveness', 'exemptions', 'property_mutations'],
             array_column($items[1]['children'][2]['children'], 'key'),
         );
-        $this->assertSame(['electronic_payments', 'agreement_installment_payments'], array_column($items[3]['children'], 'key'));
+        $this->assertSame(['electronic_payments', 'agreement_installment_payments', 'financiero_postings'], array_column($items[3]['children'], 'key'));
         $this->assertSame(['property_tax_settings', 'general_settings'], array_column($items[4]['children'], 'key'));
     }
 

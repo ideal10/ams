@@ -2,6 +2,7 @@
 
 namespace Tests\Office\Feature\Api\Financiero;
 
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
@@ -66,7 +67,7 @@ class PaymentReceiptControllerTest extends TenantTestCase
         $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), ['invoice_consecutive' => 7, 'amount' => 1310])->assertCreated();
 
         $this->assertNotNull($invoice->fresh()->paid_at);
-        $this->assertSame(FinancieroPostingStatus::EXTERNAL, FinancieroPosting::sole()->status);
+        $this->assertSame(FinancieroPostingStatus::EXTERNAL, FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->status);
 
         $this->deleteJson(route('office.api.financiero.property-tax.payment-receipts.destroy_for_invoice', 7))->assertOk();
 
@@ -79,7 +80,7 @@ class PaymentReceiptControllerTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
         $this->assertSame(['charge', 'payment', 'reversal', 'reversal'], Transaction::orderBy('consecutive')->get()->map(fn (Transaction $transaction) => $transaction->kind->value)->all());
-        $this->assertSame(Transaction::where('kind', 'payment')->sole()->id, FinancieroPosting::sole()->transaction_id);
+        $this->assertSame(Transaction::where('kind', 'payment')->sole()->id, FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->transaction_id);
     }
 
     public function test_receipts_get_consecutive_numbers_in_sequence(): void

@@ -4,7 +4,7 @@ namespace Tests\Office\Feature;
 
 use App\Models\Tenant;
 use App\Office\Enums\Treasury\TransactionStatus;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
@@ -51,7 +51,7 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
         Carbon::setTestNow();
     }
 
-    public function test_annulled_invoices_are_queued_to_annul_their_financiero_liquidation(): void
+    public function test_annulled_invoices_bring_their_financiero_copy_in_line(): void
     {
         Queue::fake();
 
@@ -60,8 +60,8 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 1);
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === $expired->consecutive);
+        Queue::assertPushed(ProcessFinancieroPosting::class, 1);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === "invoice:{$expired->consecutive}:sync:1");
     }
 
     public function test_invoice_with_a_recent_open_electronic_payment_is_kept(): void
@@ -111,8 +111,8 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
         $this->assertTrue($expired->fresh()->isAnnulled());
         $this->assertNull($current->fresh()->annulled_at);
         $this->assertNull($paid->fresh()->annulled_at);
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 1);
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === $expired->consecutive);
+        Queue::assertPushed(ProcessFinancieroPosting::class, 1);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === "invoice:{$expired->consecutive}:sync:1");
     }
 
     public function test_authorized_invoice_with_a_recent_open_electronic_payment_is_kept(): void

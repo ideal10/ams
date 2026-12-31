@@ -24,8 +24,10 @@ abstract readonly class BridgeMessage
 
     /**
      * The capability a message of a booking cycle needs.
+     *
+     * @param  bool  $mayBeBooked  whether an earlier try of it may have got through
      */
-    public static function capability(int $bookingCycle): ?string
+    public static function capability(int $bookingCycle, bool $mayBeBooked = false): ?string
     {
         return static::CAPABILITY;
     }

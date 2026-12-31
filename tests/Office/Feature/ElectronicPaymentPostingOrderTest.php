@@ -19,6 +19,7 @@ use Closure;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -111,7 +112,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
         $this->assertSame(['voucher:0', 'reversal:0', 'voucher:1'], $this->calls);
         $this->assertBooked(1);
-        $this->assertSame([FinancieroPostingStatus::POSTED], FinancieroPosting::pluck('status')->unique()->all());
+        $this->assertSame([FinancieroPostingStatus::POSTED], $this->bookings()->pluck('status')->unique()->all());
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/electronic-payment-voucher-reversal')
             && $request->data() === ['electronic_payment_id' => $payment->id, 'booking_cycle' => 0]);
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), $kind === 'ica' ? '/api/ica-electronic-payment-voucher' : '/api/electronic-payment-voucher')
@@ -134,7 +135,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->runPending();
 
         $this->assertSame([], $this->calls);
-        $this->assertSame(FinancieroPostingStatus::SKIPPED, FinancieroPosting::sole()->status);
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $this->bookings()->sole()->status);
 
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
         $this->runPending();
@@ -147,7 +148,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     {
         $payment = $this->payment();
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
-        $voucher = FinancieroPosting::sole();
+        $voucher = $this->bookings()->sole();
 
         $this->duringCall = function () use ($payment): void {
             $payment->updateStatus(TransactionStatus::CANCELLED);
@@ -370,12 +371,12 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $payment->updateStatus(TransactionStatus::CANCELLED);
         $this->runPending();
 
-        foreach (FinancieroPosting::all() as $posting) {
+        foreach ($this->bookings()->get() as $posting) {
             $this->runJob($posting);
         }
 
         $this->assertSame(['voucher:0', 'reversal:0'], $this->calls);
-        $this->assertSame(2, FinancieroPosting::count());
+        $this->assertSame(2, $this->bookings()->count());
         $this->assertNotBooked();
     }
 
@@ -610,6 +611,16 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
             $before = count($this->calls);
             FinancieroPosting::where('status', FinancieroPostingStatus::PENDING)->get()->each(fn (FinancieroPosting $posting) => $this->runJob($posting));
         } while (count($this->calls) > $before);
+    }
+
+    /**
+     * The payment's own postings, without the copies of its invoice.
+     *
+     * @return Builder<FinancieroPosting>
+     */
+    private function bookings(): Builder
+    {
+        return FinancieroPosting::query()->where('operation', '!=', FinancieroPostingOperation::SYNC);
     }
 
     private function voucher(int $cycle): FinancieroPosting

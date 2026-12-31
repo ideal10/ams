@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $postable_id
  * @property string|null $document_number Survives the document's row
  * @property FinancieroPostingOperation $operation
- * @property int $booking_cycle How many times the document was booked and reversed before; a voucher and its reversal share it
+ * @property int $booking_cycle How many times the document was booked and reversed before; a voucher and its reversal share it. An invoice's copy keeps its revision here, and a payroll sheet's audit line 0 for its upload and 1 for its void
  * @property FinancieroPostingStatus $status
  * @property string|null $capability What a waiting one needs of Financiero
  * @property string $idempotency_key
@@ -123,6 +123,16 @@ class FinancieroPosting extends Model
         $model = new (self::getActualClassNameForMorph($this->postable_type));
 
         return $model->newQueryWithoutScopes()->find($this->postable_id);
+    }
+
+    /**
+     * Every revision of the copy Financiero keeps of an invoice, by its number.
+     *
+     * @param  Builder<FinancieroPosting>  $query
+     */
+    public function scopeSyncsOf(Builder $query, string $documentNumber): void
+    {
+        $query->where('document_number', $documentNumber)->where('operation', FinancieroPostingOperation::SYNC);
     }
 
     /**

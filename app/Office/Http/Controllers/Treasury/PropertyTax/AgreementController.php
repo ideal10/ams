@@ -154,7 +154,7 @@ class AgreementController extends Controller
                 'paid' => MoneyFactory::toDecimalString($row['paid']),
                 'outstanding' => MoneyFactory::toDecimalString($row['outstanding']),
             ], app(AgreementLedger::class)->progress($agreement)),
-            'postings' => TenantFeature::FinancieroPostingLog->active() ? $this->latestPostings($agreement) : [],
+            'postings' => $this->latestPostings($agreement),
         ]);
     }
 

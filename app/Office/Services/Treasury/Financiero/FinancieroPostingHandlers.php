@@ -7,6 +7,8 @@ use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Treasury\Financiero\Handlers\AgreementPaymentVoucherHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\FinancieroPostingHandler;
+use App\Office\Services\Treasury\Financiero\Handlers\InvoiceSyncHandler;
+use App\Office\Services\Treasury\Financiero\Handlers\PayrollSheetAuditHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\SettlementVoucherHandler;
 
 /**
@@ -21,8 +23,10 @@ class FinancieroPostingHandlers
         AgreementPaymentVoucherHandler $agreementPayments,
         ElectronicPaymentVoucherHandler $electronicPayments,
         SettlementVoucherHandler $settlements,
+        InvoiceSyncHandler $invoices,
+        PayrollSheetAuditHandler $payrollSheets,
     ) {
-        $this->handlers = [$agreementPayments, $electronicPayments, $settlements];
+        $this->handlers = [$agreementPayments, $electronicPayments, $settlements, $invoices, $payrollSheets];
     }
 
     public function for(FinancieroPosting $posting): FinancieroPostingHandler

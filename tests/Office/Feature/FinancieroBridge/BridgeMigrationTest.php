@@ -111,15 +111,17 @@ class BridgeMigrationTest extends TenantTestCase
         $this->assertSame('manual_required', $status, 'The release before does not know that a posting waits.');
     }
 
-    public function test_the_hand_made_switch_is_forgotten_and_the_others_are_kept(): void
+    public function test_the_removed_switches_are_forgotten_and_the_others_are_kept(): void
     {
         $scope = Feature::serializeScope($this->tenant);
         $rows = fn () => DB::connection(config('tenancy.database.central_connection'))->table('features');
-        foreach (['financiero-main-line', 'treasury-ledger'] as $name) {
+        foreach (['financiero-main-line', 'financiero-posting-log', 'treasury-ledger'] as $name) {
             $rows()->insert(['name' => $name, 'scope' => $scope, 'value' => 'true', 'created_at' => now(), 'updated_at' => now()]);
         }
 
-        tenancy()->central(fn (?Tenant $tenant) => (require database_path('migrations/2027_01_02_100000_remove_the_financiero_main_line_feature.php'))->up());
+        foreach (['2027_01_02_100000_remove_the_financiero_main_line_feature', '2027_01_02_110000_remove_the_financiero_posting_log_feature'] as $migration) {
+            tenancy()->central(fn (?Tenant $tenant) => (require database_path("migrations/{$migration}.php"))->up());
+        }
 
         $this->assertSame(['treasury-ledger'], $rows()->pluck('name')->all());
     }

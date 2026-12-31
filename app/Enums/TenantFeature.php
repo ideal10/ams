@@ -21,9 +21,6 @@ enum TenantFeature: string
     /** Writes the taxpayer account ledger and shows its screens. */
     case TreasuryLedger = 'treasury-ledger';
 
-    /** Sends Financiero bookings through the posting log (outbox, retries, reversals) instead of the per-document jobs. */
-    case FinancieroPostingLog = 'financiero-posting-log';
-
     /**
      * Reads the entity's business data and payment settings from its tenant
      * database and lets its staff edit them in Office. Off, they are read
@@ -36,7 +33,6 @@ enum TenantFeature: string
     {
         return match ($this) {
             self::TreasuryLedger => 'Registro de cuenta del contribuyente',
-            self::FinancieroPostingLog => 'Registro de contabilizaciones en Financiero',
             self::TenantSettings => 'Datos de la entidad en su propia base de datos',
         };
     }

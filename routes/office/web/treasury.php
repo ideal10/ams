@@ -98,16 +98,14 @@ Route::name('treasury.')->prefix('treasury')
         Route::get('agreement_installment_payments', [PropertyTax\AgreementInstallmentPaymentController::class, 'index'])
             ->name('agreement_installment_payments.index');
 
-        Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::FinancieroPostingLog->value)->group(function () {
-            Route::get('financiero_postings', [Treasury\FinancieroPostingController::class, 'index'])
-                ->name('financiero_postings.index');
-            Route::get('financiero_postings/{financiero_posting}', [Treasury\FinancieroPostingController::class, 'show'])
-                ->name('financiero_postings.show');
-            Route::post('financiero_postings/{financiero_posting}/retry', [Treasury\FinancieroPostingController::class, 'retry'])
-                ->name('financiero_postings.retry');
-            Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
-                ->name('financiero_postings.resolve');
-        });
+        Route::get('financiero_postings', [Treasury\FinancieroPostingController::class, 'index'])
+            ->name('financiero_postings.index');
+        Route::get('financiero_postings/{financiero_posting}', [Treasury\FinancieroPostingController::class, 'show'])
+            ->name('financiero_postings.show');
+        Route::post('financiero_postings/{financiero_posting}/retry', [Treasury\FinancieroPostingController::class, 'retry'])
+            ->name('financiero_postings.retry');
+        Route::post('financiero_postings/{financiero_posting}/resolve', [Treasury\FinancieroPostingController::class, 'resolve'])
+            ->name('financiero_postings.resolve');
 
         Route::middleware(EnsureTenantFeature::class.':'.TenantFeature::TreasuryLedger->value)->group(function () {
             Route::get('taxpayer_accounts', [Treasury\TaxpayerAccountController::class, 'index'])

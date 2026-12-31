@@ -124,6 +124,14 @@ final readonly class BridgeAnswer
         return new self(null, null, null, $code, $message);
     }
 
+    /**
+     * The same answer, taken for done: what the message asks for is already so.
+     */
+    public function asDone(string $outcome): self
+    {
+        return new self($this->status, $this->body, $outcome, null, $this->message);
+    }
+
     public function isDone(): bool
     {
         return $this->outcome !== null;
@@ -132,6 +140,14 @@ final readonly class BridgeAnswer
     public function isTemporary(): bool
     {
         return str_starts_with((string) $this->code, 'temporary.');
+    }
+
+    /**
+     * Whether the message's own data was refused, so staff must act.
+     */
+    public function isData(): bool
+    {
+        return str_starts_with((string) $this->code, 'data.');
     }
 
     /**

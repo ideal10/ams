@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
@@ -39,10 +38,9 @@ class AnnulExpiredInvoices extends Command
 
                 // Per model (not a bulk delete) so each annulment reaches the audit trail.
                 $annulled = 0;
-                $consecutives = collect();
                 // Regular and authorized invoices expire alike.
                 foreach (InvoiceSeries::expiredQueries(self::OPEN_PAYMENT_GRACE_HOURS) as $expired) {
-                    $expired->lazyById()->each(function (Invoice|AuthorizedInvoice $invoice) use (&$annulled, $consecutives): void {
+                    $expired->lazyById()->each(function (Invoice|AuthorizedInvoice $invoice) use (&$annulled): void {
                         try {
                             $invoice->annul();
                         } catch (DocumentAnnulmentException) {
@@ -50,12 +48,9 @@ class AnnulExpiredInvoices extends Command
                             return;
                         }
 
-                        $consecutives->push($invoice->consecutive);
                         $annulled++;
                     });
                 }
-
-                $consecutives->each(fn (int $consecutive) => SyncPropertyTaxLiquidation::dispatch($consecutive));
 
                 $this->info("{$tenant->id}: {$annulled} expired invoice(s) annulled");
             } catch (Throwable $e) {

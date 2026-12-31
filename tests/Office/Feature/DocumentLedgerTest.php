@@ -61,7 +61,7 @@ class DocumentLedgerTest extends TenantTestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/electronic-payment-voucher')
             && $request['electronic_payment_id'] === $payment->id
             && $request['amount'] === '1000');
-        $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
+        $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->status);
     }
 
     public function test_a_payment_leaving_succeeded_is_reversed_in_the_ledger_and_in_financiero(): void
@@ -88,7 +88,7 @@ class DocumentLedgerTest extends TenantTestCase
         $receipt = PaymentReceipt::record($this->invoice, 1000, financieroReceiptNumber: 5512);
 
         $this->assertSame(0, $this->voucherRequests());
-        $posting = FinancieroPosting::sole();
+        $posting = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole();
         $this->assertSame(FinancieroPostingStatus::EXTERNAL, $posting->status);
         $this->assertSame(5512, $posting->financiero_reference['financiero_receipt_number']);
         $this->assertSame('0.00', MoneyFactory::toDecimalString(TaxpayerAccount::sole()->balance()));
@@ -111,7 +111,7 @@ class DocumentLedgerTest extends TenantTestCase
         $this->assertSame('800200', $account->taxpayer_identification);
         $this->assertSame('ica', $account->transactions()->where('kind', TransactionKind::CHARGE)->sole()->lines->sole()->concept->value);
         $this->assertSame('0.00', MoneyFactory::toDecimalString($account->balance()));
-        $this->assertSame(['ok' => true, 'id_recibos' => 48136], FinancieroPosting::sole()->financiero_reference);
+        $this->assertSame(['ok' => true, 'id_recibos' => 48136], FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->financiero_reference);
     }
 
     /**

@@ -7,14 +7,17 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Http\Requests\Treasury\ResolveFinancieroPostingRequest;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
+use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Support\Money\MoneyFactory;
@@ -34,13 +37,16 @@ use Inertia\Response;
  */
 class FinancieroPostingController extends Controller
 {
-    /** The kinds of document a posting books, by filter key. */
+    /** The kinds of document a posting is about, by filter key. */
     private const SOURCES = [
         'agreement_payment' => AgreementPayment::class,
         'electronic_payment' => ElectronicPayment::class,
         'forgiveness' => Forgiveness::class,
         'exemption' => Exemption::class,
         'payment_receipt' => PaymentReceipt::class,
+        'invoice' => Invoice::class,
+        'authorized_invoice' => AuthorizedInvoice::class,
+        'payroll_sheet' => PayrollSheet::class,
     ];
 
     private const SOURCE_LABELS = [
@@ -49,6 +55,9 @@ class FinancieroPostingController extends Controller
         'forgiveness' => 'Prescripción',
         'exemption' => 'Exoneración / exento',
         'payment_receipt' => 'Recibo de caja',
+        'invoice' => 'Factura predial',
+        'authorized_invoice' => 'Factura autorizada',
+        'payroll_sheet' => 'Planilla de seguridad social',
     ];
 
     public function index(Request $request): Response
@@ -209,8 +218,12 @@ class FinancieroPostingController extends Controller
             'status' => $posting->status->value,
             'status_label' => $posting->status->label(),
             'status_variant' => $posting->status->variant(),
-            'source_label' => $source === false ? class_basename(Model::getActualClassNameForMorph($posting->postable_type ?? '—')) : self::SOURCE_LABELS[$source],
-            'document' => $this->describe($posting->loadPostable()),
+            'source_label' => match (true) {
+                $source !== false => self::SOURCE_LABELS[$source],
+                $posting->postable_type === null => '—',
+                default => class_basename(Model::getActualClassNameForMorph($posting->postable_type)),
+            },
+            'document' => $this->describe($posting),
             'attempts' => $posting->attempts,
             'last_attempted_at' => $posting->last_attempted_at?->toIso8601String(),
             'last_error' => $posting->last_error,
@@ -219,13 +232,17 @@ class FinancieroPostingController extends Controller
         ];
     }
 
-    private function describe(?Model $postable): string
+    private function describe(FinancieroPosting $posting): string
     {
+        $postable = $posting->loadPostable();
+
         return match (true) {
-            $postable === null => '—',
+            // Deleted since, or never found: its number is all that is left.
+            $postable === null => $posting->document_number === null ? '—' : "Nro. {$posting->document_number}",
             $postable instanceof AgreementPayment => "Abono Nro. {$postable->consecutive} del acuerdo Nro. ".($postable->agreement?->consecutive ?? '—'),
             $postable instanceof ElectronicPayment => trim(($postable->provider ?? '').' '.($postable->service_transaction_id ?? $postable->external_reference ?? $postable->id)).' — '.MoneyFactory::toDecimalString($postable->amount),
-            $postable instanceof Forgiveness, $postable instanceof Exemption, $postable instanceof PaymentReceipt => "Nro. {$postable->consecutive}",
+            $postable instanceof Forgiveness, $postable instanceof Exemption, $postable instanceof PaymentReceipt, $postable instanceof Invoice, $postable instanceof AuthorizedInvoice => "Nro. {$postable->consecutive}",
+            $postable instanceof PayrollSheet => "{$postable->filename} ({$postable->month}/{$postable->fiscal_year})",
             default => (string) $postable->getKey(),
         };
     }

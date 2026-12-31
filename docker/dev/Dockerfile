@@ -13,6 +13,7 @@ ENV TZ=UTC
 ENV SUPERVISOR_PHP_COMMAND="/usr/bin/php -d variables_order=EGPCS /app/artisan serve --host=0.0.0.0 --port=80"
 ENV SUPERVISOR_PHP_USER="sail"
 ENV SUPERVISOR_PHP_QUEUE_COMMAND="/usr/bin/php -d variables_order=EGPCS -d memory_limit=2G /app/artisan queue:work --timeout=0 --sleep=3 --tries=3"
+ENV SUPERVISOR_PHP_BRIDGE_COMMAND="/usr/bin/php -d variables_order=EGPCS /app/artisan queue:work --queue=financiero --timeout=60 --sleep=1 --tries=1"
 ENV SUPERVISOR_NPM_COMMAND="/usr/bin/npm run --prefix /app/ dev"
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone

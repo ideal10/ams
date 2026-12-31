@@ -2,33 +2,32 @@
 
 namespace App\Office\Services\Treasury\Financiero;
 
-use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
-use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
-use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
-use App\Office\Jobs\Treasury\PostSettlementVoucher;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
+use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\Ledger\Transaction;
-use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
-use App\Office\Models\Treasury\PropertyTax\Exemption;
-use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
+use App\Office\Services\Financiero\Bridge\Messages\InvoiceSync;
+use App\Office\Services\Financiero\Bridge\Messages\InvoiceSyncDeleted;
+use App\Office\Services\Financiero\Bridge\Messages\PayrollSheetAudit;
+use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Writes the Financiero posting log. Called inside the transaction that
- * records the payment or settlement, so the posting exists exactly when the
- * payment does (an outbox): the queue job is only dispatched once that
- * transaction commits, and a lost job is picked up again by
- * `treasury:dispatch-stalled-postings`.
+ * records the payment, settlement or document, so the posting exists exactly
+ * when the document does (an outbox): the queue job is only dispatched once
+ * that transaction commits, and a lost job is picked up again by
+ * `BridgeMaintenance`.
  *
  * A posting is keyed by its postable, its operation and its booking cycle: a
  * voucher starts a new cycle once the previous one was reversed, and a reversal
@@ -37,23 +36,15 @@ use Illuminate\Support\Facades\Log;
  * that succeeds again) gets a new one. `FinancieroPostingOrder` keeps them in
  * order on their way out.
  *
- * While the tenant has the posting log off (`TenantFeature::FinancieroPostingLog`)
- * nothing is written: bookings go out through the per-document jobs, as they
- * did before the log, and the methods return null.
+ * An invoice's copy (`sync()`) is keyed by its number and a revision instead.
  */
 class FinancieroPostingRecorder
 {
     /**
      * A booking AMS sends: queued, then sent by `ProcessFinancieroPosting`.
      */
-    public function queue(Model $postable, FinancieroPostingOperation $operation, ?Transaction $transaction = null): ?FinancieroPosting
+    public function queue(Model $postable, FinancieroPostingOperation $operation, ?Transaction $transaction = null): FinancieroPosting
     {
-        if (! TenantFeature::FinancieroPostingLog->active()) {
-            $this->dispatchLegacyJob($postable, $operation);
-
-            return null;
-        }
-
         $cycle = $this->nextCycle($postable, $operation);
 
         $posting = $this->firstOrCreate($postable, $operation, $cycle, [
@@ -92,14 +83,6 @@ class FinancieroPostingRecorder
      */
     public function withdraw(Model $postable, bool $bookedBeforeLog = false): ?FinancieroPosting
     {
-        if (! TenantFeature::FinancieroPostingLog->active()) {
-            if ($bookedBeforeLog) {
-                $this->dispatchLegacyJob($postable, FinancieroPostingOperation::VOUCHER_REVERSAL);
-            }
-
-            return null;
-        }
-
         return DB::transaction(function () use ($postable, $bookedBeforeLog): ?FinancieroPosting {
             $voucher = $this->latest($postable, FinancieroPostingOperation::VOUCHER);
 
@@ -128,12 +111,103 @@ class FinancieroPostingRecorder
     }
 
     /**
+     * Brings the copy Financiero keeps of an invoice in line with it. Called
+     * after every change Financiero must see (issued, paid, annulled...), in
+     * its transaction. The copy is built when it goes out, so a revision that
+     * has not left yet covers this change too; otherwise it gets the next one,
+     * and the earlier ones are called off.
+     *
+     * @param  int  $atLeast  the lowest revision it may take
+     */
+    public function sync(Invoice|AuthorizedInvoice $invoice, int $atLeast = 1): FinancieroPosting
+    {
+        return DB::transaction(function () use ($invoice, $atLeast): FinancieroPosting {
+            // Changes made to one invoice at once take their revisions one after the other.
+            $invoice->newQueryWithoutScopes()->whereKey($invoice->getKey())->lockForUpdate()->value($invoice->getKeyName());
+
+            return $this->nextRevision((string) $invoice->consecutive, $atLeast, [
+                'type' => InvoiceSync::TYPE,
+                'postable_type' => $invoice->getMorphClass(),
+                'postable_id' => $invoice->getKey(),
+            ]);
+        });
+    }
+
+    /**
+     * The same for whatever invoice holds a number now, or for one that was
+     * deleted, whose copy is annulled.
+     */
+    public function syncNumber(int $consecutive, int $atLeast = 1): FinancieroPosting
+    {
+        $invoice = InvoiceSeries::findByConsecutive($consecutive, withAnnulled: true);
+
+        if ($invoice !== null) {
+            return $this->sync($invoice, $atLeast);
+        }
+
+        return DB::transaction(function () use ($consecutive, $atLeast): FinancieroPosting {
+            $latest = $this->latestSync((string) $consecutive);
+
+            return $this->nextRevision((string) $consecutive, $atLeast, [
+                'type' => InvoiceSyncDeleted::TYPE,
+                'postable_type' => $latest?->postable_type,
+                'postable_id' => $latest?->postable_id,
+            ]);
+        });
+    }
+
+    /**
+     * Sends again the copies of a property's invoices that were refused for
+     * having nobody to pay them, once an owner is saved. A Financiero from
+     * before the contract does not say why it refused, so what was sent tells.
+     */
+    public function syncRefusedForNoPayer(string $propertyId): void
+    {
+        foreach ([Invoice::class, AuthorizedInvoice::class] as $model) {
+            FinancieroPosting::query()
+                ->where('status', FinancieroPostingStatus::FAILED)
+                ->where('operation', FinancieroPostingOperation::SYNC)
+                ->where('postable_type', (new $model)->getMorphClass())
+                ->whereIn('postable_id', $model::query()->where('property_id', $propertyId)->select('id'))
+                ->whereNull('payload->payer_identification')
+                ->get()
+                ->each(fn (FinancieroPosting $posting) => $this->syncNumber((int) $posting->document_number));
+        }
+    }
+
+    /**
+     * The audit line of a payroll sheet uploaded or voided, for Financiero,
+     * which keeps the audit trail of Human Resources.
+     */
+    public function audit(PayrollSheet $payrollSheet, string $action, ?string $username, ?string $ip): FinancieroPosting
+    {
+        $cycle = $action === PayrollSheetAudit::VOID ? 1 : 0;
+
+        $posting = $this->firstOrCreate($payrollSheet, FinancieroPostingOperation::AUDIT, $cycle, [
+            'status' => FinancieroPostingStatus::PENDING,
+            'payload' => new PayrollSheetAudit(
+                accion: $action,
+                payrollSheetId: (int) $payrollSheet->getKey(),
+                username: (string) $username,
+                ip: (string) $ip,
+                occurredAt: now()->setTimezone(config('app.user_timezone'))->toIso8601String(),
+            )->body(),
+        ]);
+
+        if ($posting->wasRecentlyCreated) {
+            ProcessFinancieroPosting::dispatch($posting)->afterCommit();
+        }
+
+        return $posting;
+    }
+
+    /**
      * A booking asked for by a job queued before the posting log existed. The
      * backfill may have rebuilt its posting meanwhile from columns that did not
      * know the job was still to run; such a posting has no attempts on record,
      * and is sent whatever status it was given. The job may have sent it before.
      */
-    public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): ?FinancieroPosting
+    public function queueFromLegacyJob(Model $postable, FinancieroPostingOperation $operation): FinancieroPosting
     {
         $rebuilt = DB::transaction(function () use ($postable, $operation): ?FinancieroPosting {
             $posting = $this->latest($postable, $operation);
@@ -164,12 +238,8 @@ class FinancieroPostingRecorder
      *
      * @param  array<string, mixed>  $reference
      */
-    public function external(Model $postable, array $reference, ?Transaction $transaction = null): ?FinancieroPosting
+    public function external(Model $postable, array $reference, ?Transaction $transaction = null): FinancieroPosting
     {
-        if (! TenantFeature::FinancieroPostingLog->active()) {
-            return null;
-        }
-
         return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER, $this->nextCycle($postable, FinancieroPostingOperation::VOUCHER), [
             'status' => FinancieroPostingStatus::EXTERNAL,
             'transaction_id' => $transaction?->id,
@@ -184,12 +254,8 @@ class FinancieroPostingRecorder
      * @param  string  $purpose  what must be booked, e.g. `booking`; part of the key
      * @param  array<string, mixed>  $reference  what staff need to find it in Financiero
      */
-    public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): ?FinancieroPosting
+    public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): FinancieroPosting
     {
-        if (! TenantFeature::FinancieroPostingLog->active()) {
-            return null;
-        }
-
         $key = sprintf('%s:%s:%s:%s', $postable->getMorphClass(), $postable->getKey(), FinancieroPostingOperation::MANUAL_BOOKING->value, $purpose);
 
         return $this->firstOrCreate($postable, FinancieroPostingOperation::MANUAL_BOOKING, 0, [
@@ -230,23 +296,57 @@ class FinancieroPostingRecorder
     }
 
     /**
-     * Books the way AMS did before the posting log: one job per document,
-     * with its outcome kept on the document's own columns. An electronic
-     * payment's reversal had no job; it is only logged, as it was then.
+     * The invoice number's posting that takes a change: its latest revision
+     * while that has not left, or else a new one. The job claims a posting
+     * under the lock taken here, so it reads the invoice only once this change
+     * is committed, or it started before and this change gets a new revision.
+     *
+     * @param  array<string, mixed>  $attributes  which message it is and whose
      */
-    private function dispatchLegacyJob(Model $postable, FinancieroPostingOperation $operation): void
+    private function nextRevision(string $documentNumber, int $atLeast, array $attributes): FinancieroPosting
     {
-        $reversal = $operation === FinancieroPostingOperation::VOUCHER_REVERSAL;
+        $latest = $this->latestSync($documentNumber);
 
-        match (true) {
-            $postable instanceof ElectronicPayment && $reversal => Log::warning('Electronic payment left SUCCEEDED; its Financiero voucher is not reversed.', [
-                'electronic_payment_id' => $postable->id,
-            ]),
-            $postable instanceof ElectronicPayment => PostElectronicPaymentVoucher::dispatch($postable)->afterCommit(),
-            $postable instanceof AgreementPayment => PostAgreementPaymentVoucher::dispatch($postable, reversal: $reversal)->afterCommit(),
-            $postable instanceof Forgiveness, $postable instanceof Exemption => PostSettlementVoucher::dispatch($postable, reversal: $reversal)->afterCommit(),
-            default => null,
-        };
+        do {
+            $latest = $latest === null ? null : FinancieroPosting::query()->whereKey($latest->id)->lockForUpdate()->firstOrFail();
+
+            if ($latest !== null
+                && $latest->status === FinancieroPostingStatus::PENDING
+                && $latest->attempts === 0
+                && ! $latest->may_be_booked
+                && $latest->type === $attributes['type']
+                && $latest->booking_cycle >= $atLeast) {
+                return $latest;
+            }
+
+            $revision = max($atLeast, ($latest->booking_cycle ?? 0) + 1);
+
+            $posting = $this->firstOrCreateByKey("invoice:{$documentNumber}:sync:{$revision}", [
+                'status' => FinancieroPostingStatus::PENDING,
+                'operation' => FinancieroPostingOperation::SYNC,
+                'document_number' => $documentNumber,
+                'booking_cycle' => $revision,
+                ...$attributes,
+            ]);
+
+            // Another change took this revision first.
+            $latest = $posting;
+        } while (! $posting->wasRecentlyCreated);
+
+        FinancieroPosting::query()
+            ->syncsOf($documentNumber)
+            ->where('booking_cycle', '<', $revision)
+            ->whereIn('status', [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::WAITING, FinancieroPostingStatus::FAILED])
+            ->update(['status' => FinancieroPostingStatus::SKIPPED]);
+
+        ProcessFinancieroPosting::dispatch($posting)->afterCommit();
+
+        return $posting;
+    }
+
+    private function latestSync(string $documentNumber): ?FinancieroPosting
+    {
+        return FinancieroPosting::query()->syncsOf($documentNumber)->orderByDesc('booking_cycle')->first();
     }
 
     /**
@@ -268,8 +368,24 @@ class FinancieroPostingRecorder
      */
     private function firstOrCreate(Model $postable, FinancieroPostingOperation $operation, int $cycle, array $attributes, ?string $key = null): FinancieroPosting
     {
-        $key ??= sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle);
+        return $this->firstOrCreateByKey($key ?? sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle), [
+            'type' => $this->type($postable, $operation),
+            // A cash-desk receipt is told by Financiero, which booked it.
+            'direction' => $postable instanceof PaymentReceipt ? 'in' : 'out',
+            'document_number' => $postable->getAttribute('consecutive'),
+            'postable_type' => $postable->getMorphClass(),
+            'postable_id' => $postable->getKey(),
+            'operation' => $operation,
+            'booking_cycle' => $cycle,
+            ...$attributes,
+        ]);
+    }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function firstOrCreateByKey(string $key, array $attributes): FinancieroPosting
+    {
         $existing = FinancieroPosting::query()->where('idempotency_key', $key)->first();
 
         if ($existing !== null) {
@@ -277,19 +393,7 @@ class FinancieroPostingRecorder
         }
 
         try {
-            return FinancieroPosting::query()->create([
-                'type' => $this->type($postable, $operation),
-                // A cash-desk receipt is told by Financiero, which booked it.
-                'direction' => $postable instanceof PaymentReceipt ? 'in' : 'out',
-                'document_number' => $postable->getAttribute('consecutive'),
-                'requested_by' => auth('office')->id(),
-                'postable_type' => $postable->getMorphClass(),
-                'postable_id' => $postable->getKey(),
-                'operation' => $operation,
-                'booking_cycle' => $cycle,
-                'idempotency_key' => $key,
-                ...$attributes,
-            ]);
+            return FinancieroPosting::query()->create(['idempotency_key' => $key, 'direction' => 'out', 'requested_by' => auth('office')->id(), ...$attributes]);
         } catch (UniqueConstraintViolationException) {
             // A locking read: the row may be newer than this transaction's snapshot.
             return FinancieroPosting::query()->where('idempotency_key', $key)->lockForUpdate()->firstOrFail();

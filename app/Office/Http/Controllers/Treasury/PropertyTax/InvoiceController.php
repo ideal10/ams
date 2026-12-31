@@ -8,7 +8,6 @@ use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculationErrors;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\PropertyTaxBarcodeService;
@@ -182,8 +181,6 @@ class InvoiceController extends Controller
             return back()->with('office.error', $e->getMessage());
         }
 
-        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
-
         return back();
     }
 
@@ -191,22 +188,20 @@ class InvoiceController extends Controller
     {
         $invoice->reinstate();
 
-        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
-
         return back();
     }
 
+    /**
+     * Annuls it: a deleted invoice would free its number for another one, while
+     * Financiero, barcodes and the gateway still know it by that number.
+     */
     public function destroy(Property $property, Invoice $invoice): RedirectResponse
     {
         try {
-            $invoice->assertCanBeAnnulled();
+            $invoice->annul();
         } catch (DocumentAnnulmentException $e) {
             return back()->with('office.error', $e->getMessage());
         }
-
-        $invoice->delete();
-
-        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return redirect()->route(static::ROUTE_PREFIX.'.index', $property);
     }

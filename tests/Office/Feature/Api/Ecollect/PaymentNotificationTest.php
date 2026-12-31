@@ -3,11 +3,11 @@
 namespace Tests\Office\Feature\Api\Ecollect;
 
 use App\Models\ElectronicPaymentSetting;
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
@@ -334,7 +334,7 @@ class PaymentNotificationTest extends TenantTestCase
         $this->assertSame('ledger down', $event->last_error);
 
         // The voucher goes out regardless, with no ledger transaction yet.
-        $posting = FinancieroPosting::sole();
+        $posting = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole();
         $this->assertNull($posting->transaction_id);
         Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job) => $job->posting->is($posting));
     }
@@ -345,7 +345,7 @@ class PaymentNotificationTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
         $payment = Transaction::where('kind', TransactionKind::PAYMENT)->sole();
-        $this->assertSame($payment->id, FinancieroPosting::sole()->transaction_id);
+        $this->assertSame($payment->id, FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->transaction_id);
         $this->assertNotNull(LedgerEvent::sole()->recorded_at);
     }
 
@@ -593,7 +593,7 @@ class PaymentNotificationTest extends TenantTestCase
             'service_transaction_id' => 'TICKET-AGENT-AUTH',
             'payable_id' => $authorized->id,
         ]);
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === 2002);
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === 'invoice:2002:sync:1');
     }
 
     private function makeAuthorizedInvoice(string $identificationNumber, int $consecutive): AuthorizedInvoice

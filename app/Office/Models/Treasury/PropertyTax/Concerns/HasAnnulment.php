@@ -63,8 +63,10 @@ trait HasAnnulment
             $this->assertCanBeAnnulled();
 
             $this->annulled_at = now();
+            $this->save();
+            $this->annulmentChanged();
 
-            return $this->save();
+            return true;
         });
     }
 
@@ -78,8 +80,15 @@ trait HasAnnulment
 
             $this->annulled_at = null;
             $this->save();
+            $this->annulmentChanged();
         });
     }
+
+    /**
+     * What else follows from annulling it or undoing that, in the same
+     * transaction.
+     */
+    protected function annulmentChanged(): void {}
 
     /**
      * @throws DocumentAnnulmentException

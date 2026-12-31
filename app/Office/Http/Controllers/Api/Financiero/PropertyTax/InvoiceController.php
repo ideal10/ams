@@ -4,7 +4,6 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,8 +27,6 @@ class InvoiceController extends Controller
         } catch (DocumentAnnulmentException $e) {
             abort(409, $e->getMessage());
         }
-
-        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return response()->json(['annulled_at' => $invoice->annulled_at]);
     }

@@ -2,8 +2,10 @@
 
 namespace Tests\Office\Feature;
 
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
@@ -202,7 +204,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $response->assertHeader('content-type', 'application/pdf');
     }
 
-    public function test_store_queues_the_financiero_liquidation_mirror(): void
+    public function test_store_sends_financiero_its_copy(): void
     {
         Queue::fake();
 
@@ -211,7 +213,8 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
                 'account_statement_id' => $this->accountStatement->id,
             ]);
 
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === AuthorizedInvoice::firstOrFail()->consecutive);
+        $consecutive = AuthorizedInvoice::firstOrFail()->consecutive;
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->idempotency_key === "invoice:{$consecutive}:sync:1");
     }
 
     public function test_store_is_refused_while_a_pending_invoice_carries_the_years(): void
@@ -265,17 +268,20 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $this->assertSame(6, AuthorizedInvoice::firstOrFail()->consecutive);
     }
 
-    public function test_annulling_and_restoring_queue_the_financiero_liquidation_mirror(): void
+    public function test_annulling_and_restoring_bring_the_financiero_copy_in_line(): void
     {
         Queue::fake();
         $invoice = $this->authorizedInvoice();
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.annul', [$this->property, $invoice]));
+        $annulled = FinancieroPosting::sole();
+        $annulled->update(['status' => FinancieroPostingStatus::POSTED]);
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.authorized_invoices.restore', [$this->property, $invoice]));
 
-        Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
+        Queue::assertPushed(ProcessFinancieroPosting::class, 2);
+        $this->assertSame([1, 2], FinancieroPosting::orderBy('booking_cycle')->pluck('booking_cycle')->all());
     }
 
     public function test_a_paid_authorized_invoice_cannot_be_annulled(): void

@@ -8,6 +8,9 @@ use App\Office\Services\Financiero\Bridge\BridgeAnswer;
 use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\BridgeMessage;
 use App\Office\Services\Financiero\Bridge\Contract;
+use App\Office\Services\Financiero\Bridge\Messages\InvoiceSync;
+use App\Office\Services\Financiero\Bridge\Messages\InvoiceSyncDeleted;
+use App\Office\Services\Financiero\Bridge\OldInvoiceSync;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -66,22 +69,31 @@ class FinancieroApiClient
      * Sends a message and says what came of it; it never throws for what
      * Financiero answers, or fails to.
      *
-     * @param  FinancieroPosting|null  $posting  the row it is sent for, whose stored payload goes out when it has one; null only for the jobs that book without the posting log
+     * @param  FinancieroPosting|null  $posting  the row it is sent for, whose stored payload goes out when it has one; null for what leaves no row (`OutboxFlush`)
      */
     public function send(BridgeMessage $message, ?FinancieroPosting $posting = null): BridgeAnswer
     {
-        try {
-            $response = $this->http()
-                ->timeout(self::MESSAGE_TIMEOUT_SECONDS)
-                ->withHeaders(Contract::headers($posting?->idempotency_key, $posting?->correlation_id))
-                ->post($message::ENDPOINT, $posting->payload ?? $message->body());
-        } catch (ConnectionException) {
-            return BridgeAnswer::unreachable();
-        } catch (BridgeException $e) {
-            return $e->answer;
-        }
+        $contract = FinancieroBridgeState::current()->contract ?? 0;
+        $body = $posting->payload ?? $message->body();
 
-        return BridgeAnswer::read($response, $message::OUTCOMES, FinancieroBridgeState::current()->contract ?? 0);
+        $call = function (string $endpoint, array $body) use ($message, $posting, $contract): BridgeAnswer {
+            try {
+                $response = $this->http()
+                    ->timeout(self::MESSAGE_TIMEOUT_SECONDS)
+                    ->withHeaders(Contract::headers($posting?->idempotency_key, $posting?->correlation_id))
+                    ->post($endpoint, $body);
+            } catch (ConnectionException) {
+                return BridgeAnswer::unreachable();
+            } catch (BridgeException $e) {
+                return $e->answer;
+            }
+
+            return BridgeAnswer::read($response, $message::OUTCOMES, $contract);
+        };
+
+        return $contract < Contract::VERSION && ($message instanceof InvoiceSync || $message instanceof InvoiceSyncDeleted)
+            ? OldInvoiceSync::send($call, $body)
+            : $call($message::ENDPOINT, $body);
     }
 
     /**

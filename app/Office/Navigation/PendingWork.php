@@ -107,7 +107,6 @@ class PendingWork
                 'key' => 'financiero_postings_needing_attention',
                 'module' => 'treasury',
                 'route' => $treasury.'financiero_postings.index',
-                'feature' => TenantFeature::FinancieroPostingLog,
                 'query' => ['attention' => '1'],
                 'count' => fn (): int => FinancieroPosting::query()->needingAttention()->count(),
             ],

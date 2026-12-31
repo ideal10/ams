@@ -2,11 +2,11 @@
 
 namespace App\Office\Services\Treasury;
 
-use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentReconciliationService
 {
+    public function __construct(private FinancieroPostingRecorder $postings) {}
+
     public function markPaid(Model $payable): void
     {
         DB::transaction(function () use ($payable): void {
@@ -83,13 +85,13 @@ class PaymentReconciliationService
     }
 
     /**
-     * Financiero still reads an invoice's paid state from its mirrored
-     * liquidation (transitional, see `FinancieroPropertyTaxLiquidation`).
+     * Financiero still reads an invoice's paid state from its own copy of it
+     * (transitional, see `FinancieroPropertyTaxLiquidation`).
      */
     private function syncFinancieroLiquidation(Model $payable): void
     {
         if ($payable instanceof Invoice || $payable instanceof AuthorizedInvoice) {
-            SyncPropertyTaxLiquidation::dispatch($payable->consecutive)->afterCommit();
+            $this->postings->sync($payable);
         }
     }
 
