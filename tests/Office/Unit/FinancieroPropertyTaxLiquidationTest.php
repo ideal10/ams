@@ -89,7 +89,8 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         $invoice->forceFill(['paid_at' => now()])->save();
         $this->assertSame('P', $service->stateFor($invoice));
 
-        $invoice->delete();
+        $invoice->forceFill(['paid_at' => null])->save();
+        $invoice->annul();
         $this->assertSame('N', $service->stateFor($invoice));
     }
 
@@ -129,11 +130,11 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         Log::shouldNotHaveReceived('error');
     }
 
-    public function test_the_job_annuls_a_soft_deleted_invoice(): void
+    public function test_the_job_annuls_an_annulled_invoice(): void
     {
         Http::fake();
         $invoice = $this->invoiceWithTwoYears();
-        $invoice->delete();
+        $invoice->annul();
 
         SyncPropertyTaxLiquidation::dispatchSync($invoice->consecutive);
 
@@ -190,11 +191,11 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/property-tax-liquidation-state') && $request['state'] === 'S');
     }
 
-    public function test_the_job_annuls_a_soft_deleted_authorized_invoice(): void
+    public function test_the_job_annuls_an_annulled_authorized_invoice(): void
     {
         Http::fake();
         $authorized = $this->authorizedInvoiceWithTwoYears();
-        $authorized->delete();
+        $authorized->annul();
 
         SyncPropertyTaxLiquidation::dispatchSync($authorized->consecutive);
 

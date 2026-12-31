@@ -113,9 +113,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.invoices', PropertyTax\InvoiceController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show', 'destroy']);
-        Route::patch('properties/{property}/invoices/{invoice}/trashed_toggle', [PropertyTax\InvoiceController::class, 'trashedToggle'])
+        Route::post('properties/{property}/invoices/{invoice}/annul', [PropertyTax\InvoiceController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.invoices.trashed_toggle');
+            ->name('properties.invoices.annul');
+        Route::post('properties/{property}/invoices/{invoice}/restore', [PropertyTax\InvoiceController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.invoices.restore');
         Route::get('properties/{property}/invoices/{invoice}/download', [PropertyTax\InvoiceController::class, 'download'])
             ->withTrashed()
             ->name('properties.invoices.download');
@@ -123,9 +126,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.clearance_certificates', PropertyTax\ClearanceCertificateController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
-        Route::patch('properties/{property}/clearance_certificates/{clearance_certificate}/trashed_toggle', [PropertyTax\ClearanceCertificateController::class, 'trashedToggle'])
+        Route::post('properties/{property}/clearance_certificates/{clearance_certificate}/annul', [PropertyTax\ClearanceCertificateController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.clearance_certificates.trashed_toggle');
+            ->name('properties.clearance_certificates.annul');
+        Route::post('properties/{property}/clearance_certificates/{clearance_certificate}/restore', [PropertyTax\ClearanceCertificateController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.clearance_certificates.restore');
         Route::get('properties/{property}/clearance_certificates/{clearance_certificate}/download', [PropertyTax\ClearanceCertificateController::class, 'download'])
             ->withTrashed()
             ->name('properties.clearance_certificates.download');
@@ -149,9 +155,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.authorized_invoices', PropertyTax\AuthorizedInvoiceController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
-        Route::patch('properties/{property}/authorized_invoices/{authorized_invoice}/trashed_toggle', [PropertyTax\AuthorizedInvoiceController::class, 'trashedToggle'])
+        Route::post('properties/{property}/authorized_invoices/{authorized_invoice}/annul', [PropertyTax\AuthorizedInvoiceController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.authorized_invoices.trashed_toggle');
+            ->name('properties.authorized_invoices.annul');
+        Route::post('properties/{property}/authorized_invoices/{authorized_invoice}/restore', [PropertyTax\AuthorizedInvoiceController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.authorized_invoices.restore');
         Route::get('properties/{property}/authorized_invoices/{authorized_invoice}/download', [PropertyTax\AuthorizedInvoiceController::class, 'download'])
             ->withTrashed()
             ->name('properties.authorized_invoices.download');
@@ -159,9 +168,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.forgiveness', PropertyTax\ForgivenessController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
-        Route::patch('properties/{property}/forgiveness/{forgiveness}/trashed_toggle', [PropertyTax\ForgivenessController::class, 'trashedToggle'])
+        Route::post('properties/{property}/forgiveness/{forgiveness}/annul', [PropertyTax\ForgivenessController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.forgiveness.trashed_toggle');
+            ->name('properties.forgiveness.annul');
+        Route::post('properties/{property}/forgiveness/{forgiveness}/restore', [PropertyTax\ForgivenessController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.forgiveness.restore');
         Route::get('properties/{property}/forgiveness/{forgiveness}/download', [PropertyTax\ForgivenessController::class, 'download'])
             ->withTrashed()
             ->name('properties.forgiveness.download');
@@ -172,9 +184,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.exemptions', PropertyTax\ExemptionController::class)
             ->withTrashed()
             ->only(['index', 'create', 'store', 'show']);
-        Route::patch('properties/{property}/exemptions/{exemption}/trashed_toggle', [PropertyTax\ExemptionController::class, 'trashedToggle'])
+        Route::post('properties/{property}/exemptions/{exemption}/annul', [PropertyTax\ExemptionController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.exemptions.trashed_toggle');
+            ->name('properties.exemptions.annul');
+        Route::post('properties/{property}/exemptions/{exemption}/restore', [PropertyTax\ExemptionController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.exemptions.restore');
         Route::get('properties/{property}/exemptions/{exemption}/download', [PropertyTax\ExemptionController::class, 'download'])
             ->withTrashed()
             ->name('properties.exemptions.download');
@@ -191,9 +206,12 @@ Route::name('treasury.')->prefix('treasury')
         Route::resource('properties.persuasive_invoices', PropertyTax\PersuasiveInvoiceController::class)
             ->withTrashed()
             ->only(['index', 'show']);
-        Route::patch('properties/{property}/persuasive_invoices/{persuasive_invoice}/trashed_toggle', [PropertyTax\PersuasiveInvoiceController::class, 'trashedToggle'])
+        Route::post('properties/{property}/persuasive_invoices/{persuasive_invoice}/annul', [PropertyTax\PersuasiveInvoiceController::class, 'annul'])
             ->withTrashed()
-            ->name('properties.persuasive_invoices.trashed_toggle');
+            ->name('properties.persuasive_invoices.annul');
+        Route::post('properties/{property}/persuasive_invoices/{persuasive_invoice}/restore', [PropertyTax\PersuasiveInvoiceController::class, 'restore'])
+            ->withTrashed()
+            ->name('properties.persuasive_invoices.restore');
         Route::get('properties/{property}/persuasive_invoices/{persuasive_invoice}/download', [PropertyTax\PersuasiveInvoiceController::class, 'download'])
             ->withTrashed()
             ->name('properties.persuasive_invoices.download');

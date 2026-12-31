@@ -87,14 +87,14 @@ class PendingWork
                 'module' => 'treasury',
                 'route' => $treasury.'forgiveness.index',
                 'query' => [],
-                'count' => fn (): int => Forgiveness::query()->whereNotNull('financiero_sync_error')->count(),
+                'count' => fn (): int => Forgiveness::query()->notAnnulled()->whereNotNull('financiero_sync_error')->count(),
             ],
             [
                 'key' => 'unposted_exemption_vouchers',
                 'module' => 'treasury',
                 'route' => $treasury.'exemptions.index',
                 'query' => [],
-                'count' => fn (): int => Exemption::query()->whereNotNull('financiero_sync_error')->count(),
+                'count' => fn (): int => Exemption::query()->notAnnulled()->whereNotNull('financiero_sync_error')->count(),
             ],
         ];
     }

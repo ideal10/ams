@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Office\Models\Treasury\PropertyTax\Concerns;
+
+use App\Traits\HasElectronicPayments;
+
+/**
+ * What `Invoice` and `AuthorizedInvoice` share: citizens pay them online, so
+ * one with a payment in progress cannot be annulled either.
+ */
+trait IsPayableInvoice
+{
+    use HasAnnulment, HasElectronicPayments {
+        HasAnnulment::annulmentBlockedReason as private paidReason;
+    }
+
+    protected function annulmentBlockedReason(): ?string
+    {
+        return $this->paidReason() ?? ($this->hasOpenElectronicPayment()
+            ? 'exceptions.office.treasury.property_tax.cannot_annul_invoice_with_open_payment'
+            : null);
+    }
+}

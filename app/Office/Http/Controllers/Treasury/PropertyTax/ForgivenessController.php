@@ -31,7 +31,6 @@ class ForgivenessController extends Controller
         if ($property) {
             $forgiveness = $property->forgiveness()
                 ->with('creator:id,name')
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -45,7 +44,6 @@ class ForgivenessController extends Controller
         $forgiveness = Forgiveness::query()
             ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records', 'creator:id,name'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -116,12 +114,17 @@ class ForgivenessController extends Controller
         return Storage::download($forgiveness->document_path, $forgiveness->document_filename);
     }
 
-    public function trashedToggle(Property $property, Forgiveness $forgiveness): RedirectResponse
+    public function annul(Property $property, Forgiveness $forgiveness): RedirectResponse
+    {
+        $this->settlementService->annul($forgiveness);
+
+        return back();
+    }
+
+    public function restore(Property $property, Forgiveness $forgiveness): RedirectResponse
     {
         try {
-            $forgiveness->trashed()
-                ? $this->settlementService->restore($forgiveness)
-                : $this->settlementService->annul($forgiveness);
+            $this->settlementService->restore($forgiveness);
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }

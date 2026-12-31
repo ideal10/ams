@@ -80,7 +80,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
     {
         $property = $this->makeBillableProperty();
         $first = $this->generateInvoice($property);
-        $first->delete();
+        $first->annul();
 
         $second = $this->generateInvoice($property);
 
@@ -148,7 +148,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
         $this->assertDatabaseHas('property_tax_invoices', ['id' => $second->id]);
     }
 
-    public function test_annul_expired_invoices_command_soft_deletes_only_unpaid_past_due_invoices(): void
+    public function test_annul_expired_invoices_command_annuls_only_unpaid_past_due_invoices(): void
     {
         $property = $this->makeBillableProperty();
 
@@ -165,9 +165,9 @@ class InvoicePendingOverlapTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
 
-        $this->assertSoftDeleted('property_tax_invoices', ['id' => $expired->id]);
-        $this->assertNull($paidExpired->fresh()->deleted_at);
-        $this->assertNull($pending->fresh()->deleted_at);
+        $this->assertTrue($expired->fresh()->isAnnulled());
+        $this->assertNull($paidExpired->fresh()->annulled_at);
+        $this->assertNull($pending->fresh()->annulled_at);
     }
 
     public function test_rejects_invoice_when_years_overlap_a_pending_authorized_invoice(): void

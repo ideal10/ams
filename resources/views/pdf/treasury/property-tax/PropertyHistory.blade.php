@@ -60,7 +60,7 @@
                             <td class="doc-money">${{ number_format(MoneyFactory::toWholeUnitDecimalString($invoice->amount), 0, ',', '.') }}</td>
                             <td class="doc-center">{{ DocumentDate::format($invoice->due_date) }}</td>
                             <td class="doc-center">
-                                @if($invoice->deleted_at)
+                                @if($invoice->annulled_at)
                                     Anulada
                                 @elseif($invoice->paid_at)
                                     Pagada

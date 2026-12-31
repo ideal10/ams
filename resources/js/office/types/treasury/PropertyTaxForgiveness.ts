@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { Annullable } from '@/office/types/treasury/Annullable';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
@@ -19,4 +19,4 @@ export type PropertyTaxForgiveness = {
     financiero_voucher_number?: number | null;
     financiero_synced_at?: string | null;
     financiero_sync_error?: string | null;
-} & Timestamps & SoftDeletes;
+} & Timestamps & Annullable;

@@ -45,7 +45,7 @@ class ConsecutiveNumberingTest extends TenantTestCase
     {
         $this->invoice(1);
         $last = $this->invoice(2);
-        $last->delete();
+        $last->annul();
 
         $this->assertSame(3, $this->next(Invoice::class));
     }
@@ -67,7 +67,7 @@ class ConsecutiveNumberingTest extends TenantTestCase
 
     public function test_a_consecutive_cannot_be_stored_twice_even_for_an_annulled_document(): void
     {
-        $this->invoice(1)->delete();
+        $this->invoice(1)->annul();
 
         $this->expectException(UniqueConstraintViolationException::class);
 

@@ -30,6 +30,7 @@ class EcollectAgentInvoiceLookupService
         return collect([Invoice::class, AuthorizedInvoice::class])
             ->reduce(fn (Collection $found, string $model) => $found->concat(
                 $model::query()
+                    ->notAnnulled()
                     ->whereNull('paid_at')
                     ->when(
                         $reference2,

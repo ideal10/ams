@@ -4,10 +4,10 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
-use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -152,8 +152,8 @@ class PropertyDirectoryController extends Controller
                 'applied_at' => $line->mutation->applied_at?->toDateTimeString(),
                 'annulled_at' => $line->mutation->annulled_at?->toDateTimeString(),
             ])->values(),
-            'settlements' => Forgiveness::withTrashed()->with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get()
-                ->concat(Exemption::withTrashed()->with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get())
+            'settlements' => Forgiveness::with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get()
+                ->concat(Exemption::with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get())
                 ->map(fn ($settlement) => $this->presenter->settlement($settlement))
                 ->values(),
         ]);

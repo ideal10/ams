@@ -212,7 +212,7 @@ function reloadOwners() {
                 <th></th>
             </template>
             <template #rows="{ items }">
-                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'opacity-60': invoice.deleted_at }">
+                <tr v-for="invoice in items" :key="invoice.id" :class="{ 'opacity-60': invoice.annulled_at }">
                     <td class="text-center">
                         {{ invoice.consecutive }}
                         <StatusBadge v-if="invoice.kind === 'authorized_invoice'" label="Autorizada" variant="info" class="ml-1"></StatusBadge>
@@ -222,8 +222,8 @@ function reloadOwners() {
                     <td class="text-center">{{ formatDate(invoice.due_date) }}</td>
                     <td class="text-center">
                         <StatusBadge
-                            :label="invoice.deleted_at ? 'Anulada' : (invoice.paid_at ? 'Pagada' : 'Activa')"
-                            :variant="invoice.deleted_at ? 'secondary' : (invoice.paid_at ? 'primary' : 'success')"
+                            :label="invoice.annulled_at ? 'Anulada' : (invoice.paid_at ? 'Pagada' : 'Activa')"
+                            :variant="invoice.annulled_at ? 'secondary' : (invoice.paid_at ? 'primary' : 'success')"
                         ></StatusBadge>
                     </td>
                     <td class="ui-table__td text-right">

@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -60,7 +61,7 @@ class ElectronicPaymentController extends Controller
             'provider' => $validated['service_type'],
         ]);
         $payment->save();
-        $payment->setRedirectUrl(route('counter.property-tax.payment.result', [$property, $payment]));
+        $payment->setRedirectUrl(route('counter.property-tax.payment.result', $payment));
 
         $service = $this->paymentService->resolveService($setting);
         $success = $service->createTransaction(payment: $payment);
@@ -72,15 +73,15 @@ class ElectronicPaymentController extends Controller
         return response()->json(['payment_url' => $payment->payment_url]);
     }
 
-    public function result(Property $property, ElectronicPayment $electronicPayment): Response
+    public function result(ElectronicPayment $electronicPayment): Response
     {
-        // An annulled invoice still tells whose payment it was.
-        $payable = $electronicPayment->load(['payable' => fn (MorphTo $relation) => $relation->withTrashed()])->payable;
+        $payable = $electronicPayment->payable;
 
-        abort_if($payable === null || $payable->property_id !== $property->id, 404);
+        // Payments of anything else (ICA, agreements) do not start in this portal.
+        abort_unless($payable instanceof Invoice || $payable instanceof AuthorizedInvoice, 404);
 
         return Inertia::render('property-tax/PaymentResult', [
-            'property' => $property->only(['id', 'registration_number', 'cadastral_code']),
+            'property' => $payable->property?->only(['registration_number', 'cadastral_code']),
             'payment' => [
                 'id' => $electronicPayment->id,
                 'status' => $electronicPayment->status->value,

@@ -90,7 +90,7 @@ class PersuasiveInvoiceGeneration extends Model
     {
         return in_array($this->state, ['completed', 'completed_with_errors'], true)
             && ! in_array($this->documents_state, ['pending', 'processing'], true)
-            && $this->persuasiveInvoices()->exists();
+            && $this->persuasiveInvoices()->notAnnulled()->exists();
     }
 
     public function persuasiveInvoices(): HasMany

@@ -159,7 +159,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
         );
     }
 
-    public function test_trashed_toggle_soft_deletes_and_restores(): void
+    public function test_it_can_be_annulled_and_restored(): void
     {
         $invoice = PersuasiveInvoice::create([
             'property_id' => $this->property->id,
@@ -171,12 +171,12 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
         ]);
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
-        $this->assertSoftDeleted($invoice);
+            ->post(route('office.treasury.properties.persuasive_invoices.annul', [$this->property, $invoice]));
+        $this->assertTrue($invoice->fresh()->isAnnulled());
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.persuasive_invoices.trashed_toggle', [$this->property, $invoice]));
-        $this->assertNotSoftDeleted($invoice);
+            ->post(route('office.treasury.properties.persuasive_invoices.restore', [$this->property, $invoice]));
+        $this->assertFalse($invoice->fresh()->isAnnulled());
     }
 
     public function test_index_lists_only_manually_created_invoices_for_the_property(): void
@@ -238,7 +238,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
 
     public function test_store_allows_years_of_an_annulled_invoice(): void
     {
-        $this->makeExistingInvoice(generation: null)->delete();
+        $this->makeExistingInvoice(generation: null)->annul();
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.persuasive_invoices.store', $this->property), [
@@ -246,7 +246,7 @@ class PersuasiveInvoiceControllerTest extends TenantTestCase
             ])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(1, PersuasiveInvoice::count());
+        $this->assertSame(1, PersuasiveInvoice::notAnnulled()->count());
     }
 
     public function test_store_allows_years_of_a_paid_invoice(): void

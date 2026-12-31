@@ -39,7 +39,7 @@ now resolved (verified by direct code/test inspection, not inferred):
    Migration extended with `property_id` (FK → `properties`), `consecutive`,
    `valid_until`, `purpose`. Full build: `ClearanceCertificate` model
    (`property()`/`issuer()` relations), `ClearanceCertificateController`
-   (index/create/store/show/download/trashedToggle, nested under
+   (index/create/store/show/download/annul/restore, nested under
    `properties.clearance_certificates`), Vue pages under
    `resources/js/office/pages/treasury/properties/clearance-certificates/`,
    PDF view (`pdf.treasury.property-tax.ClearanceCertificate`). Signer
@@ -283,7 +283,7 @@ The property-type-match filter in `ConceptRateFilterCallables` (formerly `RateFi
 **v0.2 (closed 2026-07-20):** Full v0.2-native implementation built: `ClearanceCertificate`
 model (`property_id`, `consecutive`, `valid_until`, `purpose`, `property()`/`issuer()`
 relations), `ClearanceCertificateController` (nested under `properties.clearance_certificates`:
-index/create/store/show/download/trashedToggle), Vue pages under
+index/create/store/show/download/annul/restore), Vue pages under
 `resources/js/office/pages/treasury/properties/clearance-certificates/`, PDF view
 (`resources/views/pdf/treasury/property-tax/ClearanceCertificate.blade.php`). The signer
 name/title shown on the PDF are AMS property tax document settings (`DocumentSetting`, since
@@ -439,7 +439,7 @@ All treasury settings management routes are now active. Wired controllers:
 Additional active treasury routes:
 
 - `PropertyController` — `treasury.properties.*` (index, show, trashedToggle, mainOwnerToggle)
-- `InvoiceController` — `treasury.invoices.*` and `treasury.properties.invoices.*` (index, create, store, show, destroy, trashedToggle, download)
+- `InvoiceController` — `treasury.invoices.*` and `treasury.properties.invoices.*` (index, create, store, show, destroy, annul/restore, download)
 - `AccountStatementController` — `treasury.account_statements.*` and `treasury.properties.account_statements.*` (index, create, store, show, download)
 - `MassAccountStatementGenerationController` — `treasury.mass_account_statement_generations.*` (index, create, store, show, download)
 

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
-import { router } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
-import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
+import AnnulAction from '@/office/components/actions/AnnulAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
-import { download, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
+import { download, annul, restore } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AuthorizedInvoiceController';
 import { formatDate } from '@/office/formatting';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/office/types/treasury/Property';
@@ -33,13 +32,13 @@ const details = [
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.authorized_invoices.create" :create-href="propertyAuthorizedInvoicesRoutes.create(property.id!).url" :back-href="propertyAuthorizedInvoicesRoutes.index(property.id!).url" :search-href="authorizedInvoicesRoutes.index().url">
                 <ActionBarLink external :href="download({ property, authorized_invoice: authorizedInvoice }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
-                <ConfirmAction bar icon="ban"
+                <AnnulAction
+                    v-if="!authorizedInvoice.paid_at"
                     permission="treasury.authorized_invoices.delete"
-                    :label="authorizedInvoice.deleted_at ? 'Restaurar' : 'Anular'"
-                    :variant="authorizedInvoice.deleted_at ? 'primary' : 'danger'"
-                    message="¿Confirmar?"
-                    @confirm="router.patch(trashedToggle({ property, authorized_invoice: authorizedInvoice }).url)"
-                ></ConfirmAction>
+                    :annulled="!!authorizedInvoice.annulled_at"
+                    :annul-href="annul({ property, authorized_invoice: authorizedInvoice }).url"
+                    :restore-href="restore({ property, authorized_invoice: authorizedInvoice }).url"
+                ></AnnulAction>
             </ActionButtons>
         </template>
 
@@ -47,8 +46,8 @@ const details = [
             <UiDetails :items="details">
                 <template #status>
                     <StatusBadge
-                        :label="authorizedInvoice.deleted_at ? 'Anulada' : (authorizedInvoice.paid_at ? 'Pagada' : 'Activa')"
-                        :variant="authorizedInvoice.deleted_at ? 'secondary' : (authorizedInvoice.paid_at ? 'primary' : 'success')"
+                        :label="authorizedInvoice.annulled_at ? 'Anulada' : (authorizedInvoice.paid_at ? 'Pagada' : 'Activa')"
+                        :variant="authorizedInvoice.annulled_at ? 'secondary' : (authorizedInvoice.paid_at ? 'primary' : 'success')"
                     ></StatusBadge>
                 </template>
             </UiDetails>

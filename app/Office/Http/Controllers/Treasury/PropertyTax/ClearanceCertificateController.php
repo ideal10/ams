@@ -33,7 +33,6 @@ class ClearanceCertificateController extends Controller
     {
         if ($property) {
             $certificates = $property->clearanceCertificates()
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -47,7 +46,6 @@ class ClearanceCertificateController extends Controller
         $certificates = ClearanceCertificate::query()
             ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -81,7 +79,7 @@ class ClearanceCertificateController extends Controller
             'cash_receipt_number' => [
                 'nullable',
                 'digits_between:1,50',
-                Rule::unique('property_tax_clearance_certificates', 'cash_receipt_number')->whereNull('deleted_at'),
+                Rule::unique('property_tax_clearance_certificates', 'cash_receipt_number')->whereNull('annulled_at'),
             ],
         ], [
             'cash_receipt_number.unique' => __('exceptions.office.treasury.property_tax.cash_receipt_already_used'),
@@ -129,13 +127,16 @@ class ClearanceCertificateController extends Controller
             ->toResponse($request);
     }
 
-    public function trashedToggle(Property $property, ClearanceCertificate $clearanceCertificate): RedirectResponse
+    public function annul(Property $property, ClearanceCertificate $clearanceCertificate): RedirectResponse
     {
-        if ($clearanceCertificate->trashed()) {
-            $clearanceCertificate->restore();
-        } else {
-            $clearanceCertificate->delete();
-        }
+        $clearanceCertificate->annul();
+
+        return back();
+    }
+
+    public function restore(Property $property, ClearanceCertificate $clearanceCertificate): RedirectResponse
+    {
+        $clearanceCertificate->reinstate();
 
         return back();
     }

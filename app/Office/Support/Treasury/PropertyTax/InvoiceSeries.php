@@ -40,11 +40,11 @@ class InvoiceSeries
      * The invoice of either kind holding the consecutive; the series never
      * hands the same number to both.
      */
-    public static function findByConsecutive(int $consecutive, bool $withTrashed = false): Invoice|AuthorizedInvoice|null
+    public static function findByConsecutive(int $consecutive, bool $withAnnulled = false): Invoice|AuthorizedInvoice|null
     {
         foreach (self::MODELS as $model) {
             $invoice = $model::query()
-                ->when($withTrashed, fn (Builder $query) => $query->withTrashed())
+                ->when(! $withAnnulled, fn (Builder $query) => $query->notAnnulled())
                 ->where('consecutive', $consecutive)
                 ->first();
 
@@ -72,6 +72,7 @@ class InvoiceSeries
             ->flatMap(fn (string $model) => $model::query()
                 ->where('property_id', $propertyId)
                 ->whereNull('paid_at')
+                ->notAnnulled()
                 ->where(fn (Builder $query) => $query
                     ->whereNull('due_date')
                     ->orWhere('due_date', '>=', $now->copy()->startOfDay())
@@ -101,6 +102,7 @@ class InvoiceSeries
     public static function expiredQueries(int $openPaymentGraceHours): array
     {
         return array_map(fn (string $model) => $model::query()
+            ->notAnnulled()
             ->whereNull('paid_at')
             ->whereDate('due_date', '<', today())
             ->whereDoesntHave('electronicPayments', fn (Builder $payments) => $payments
@@ -114,11 +116,11 @@ class InvoiceSeries
      *
      * @return LengthAwarePaginator<int, Invoice|AuthorizedInvoice>
      */
-    public static function paginateForProperty(Property $property, int $perPage, string $pageName = 'page', bool $withTrashed = false): LengthAwarePaginator
+    public static function paginateForProperty(Property $property, int $perPage, string $pageName = 'page', bool $withAnnulled = false): LengthAwarePaginator
     {
-        $page = self::listing($property, $withTrashed)->paginate($perPage, pageName: $pageName);
+        $page = self::listing($property, $withAnnulled)->paginate($perPage, pageName: $pageName);
 
-        return $page->setCollection(self::hydrate($page->getCollection(), $withTrashed));
+        return $page->setCollection(self::hydrate($page->getCollection(), $withAnnulled));
     }
 
     /**
@@ -126,19 +128,19 @@ class InvoiceSeries
      *
      * @return Collection<int, Invoice|AuthorizedInvoice>
      */
-    public static function allForProperty(Property $property, bool $withTrashed = false): Collection
+    public static function allForProperty(Property $property, bool $withAnnulled = false): Collection
     {
-        return self::hydrate(self::listing($property, $withTrashed)->get(), $withTrashed);
+        return self::hydrate(self::listing($property, $withAnnulled)->get(), $withAnnulled);
     }
 
     /**
      * The `kind` and id of every invoice of the property, both tables merged
      * and ordered newest first, so it pages as one list.
      */
-    private static function listing(Property $property, bool $withTrashed): QueryBuilder
+    private static function listing(Property $property, bool $withAnnulled): QueryBuilder
     {
         $selects = collect(self::MODELS)->map(fn (string $model, string $kind) => $model::query()
-            ->when($withTrashed, fn (Builder $query) => $query->withTrashed())
+            ->when(! $withAnnulled, fn (Builder $query) => $query->notAnnulled())
             ->where('property_id', $property->getKey())
             ->select(['id', 'consecutive', 'created_at'])
             ->selectRaw('? as kind', [$kind])
@@ -160,10 +162,10 @@ class InvoiceSeries
      * @param  Collection<int, object{id: string, kind: string}>  $rows
      * @return Collection<int, Invoice|AuthorizedInvoice>
      */
-    private static function hydrate(Collection $rows, bool $withTrashed): Collection
+    private static function hydrate(Collection $rows, bool $withAnnulled): Collection
     {
         $models = $rows->groupBy('kind')->flatMap(fn (Collection $kindRows, string $kind) => self::MODELS[$kind]::query()
-            ->when($withTrashed, fn (Builder $query) => $query->withTrashed())
+            ->when(! $withAnnulled, fn (Builder $query) => $query->notAnnulled())
             ->whereKey($kindRows->pluck('id')->all())
             ->get()
             ->each(fn (Invoice|AuthorizedInvoice $invoice) => $invoice->setAttribute('kind', $kind))

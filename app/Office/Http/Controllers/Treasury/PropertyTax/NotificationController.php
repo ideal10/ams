@@ -19,6 +19,7 @@ class NotificationController extends Controller
         $search = $request->string('search')->toString();
 
         $invoices = PersuasiveInvoice::query()
+            ->notAnnulled()
             ->with(['property.owners', 'generation'])
             ->search($search)
             ->orderByDesc('consecutive')

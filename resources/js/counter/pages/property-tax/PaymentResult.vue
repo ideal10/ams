@@ -8,7 +8,7 @@ import StatusBadge from '@/counter/components/StatusBadge.vue';
 import LoadingSpinner from '@/counter/components/LoadingSpinner.vue';
 import DetailList from '@/counter/components/DetailList.vue';
 import DetailItem from '@/counter/components/DetailItem.vue';
-import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
+import { index } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { formatCurrency, formatTimestamp } from '@/counter/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 
@@ -26,7 +26,7 @@ type Payment = {
 type PaymentStatusEvent = { status: PaymentStatus; processed_at: string | null };
 
 const props = defineProps<{
-    property: Pick<Property, 'id' | 'registration_number' | 'cadastral_code'>;
+    property: Pick<Property, 'registration_number' | 'cadastral_code'> | null;
     payment: Payment;
 }>();
 
@@ -65,12 +65,12 @@ onUnmounted(() => {
     <Layout>
         <PageContainer narrow>
             <div class="mb-4">
-                <BackLink :href="show(property.id as string)">Volver al predio</BackLink>
+                <BackLink :href="index.url({ query: { search: property?.cadastral_code } })">Volver a la consulta</BackLink>
             </div>
 
             <AppCard>
                 <h1 class="h4 fw-semibold mb-1">Resultado del pago</h1>
-                <p class="text-muted small mb-4">
+                <p v-if="property" class="text-muted small mb-4">
                     Matrícula: {{ property.registration_number ?? 'N/A' }} —
                     Cédula catastral: {{ property.cadastral_code }}
                 </p>

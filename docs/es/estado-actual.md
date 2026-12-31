@@ -234,7 +234,7 @@ Rutas activas (todas bajo el prefijo de nombre de ruta `counter.`):
 - `GET /predial/buscar` — búsqueda de predios;
 - `GET /predial/{property}` — detalle del predio;
 - `POST /predial/{property}/pagar` — iniciar pago electrónico;
-- `GET /predial/{property}/pago/{electronicPayment}` — resultado del pago;
+- `GET /predial/pago/{electronicPayment}` — resultado del pago;
 - `GET /predial/{property}/facturas/{invoice}/descargar` — descarga de
   factura;
 - `GET /predial/{property}/estados/{account_statement}/descargar` — descarga

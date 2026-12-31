@@ -355,6 +355,7 @@ class PropertyTaxDocumentGenerationService
         $years = [];
 
         $property->persuasiveInvoices()
+            ->notAnnulled()
             ->whereNull('paid_at')
             ->oldest()
             ->get(['id', 'consecutive', 'years', 'created_at'])

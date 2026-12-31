@@ -70,7 +70,7 @@ class DocumentControllerTest extends TenantTestCase
     public function test_an_annulled_invoice_is_still_found_as_annulled(): void
     {
         $this->actAsFinanciero(['property-tax:read']);
-        $this->makeBilledInvoice(consecutive: 7)->delete();
+        $this->makeBilledInvoice(consecutive: 7)->annul();
 
         $this->getJson(route('office.api.financiero.property-tax.documents.show', 7))
             ->assertOk()

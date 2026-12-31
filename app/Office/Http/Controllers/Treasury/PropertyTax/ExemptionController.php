@@ -33,7 +33,6 @@ class ExemptionController extends Controller
         if ($property) {
             $exemptions = $property->exemptions()
                 ->with(['creator:id,name', 'assessments'])
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -47,7 +46,6 @@ class ExemptionController extends Controller
         $exemptions = Exemption::query()
             ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records', 'creator:id,name', 'assessments'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -133,12 +131,17 @@ class ExemptionController extends Controller
         return Storage::download($exemption->document_path, $exemption->document_filename);
     }
 
-    public function trashedToggle(Property $property, Exemption $exemption): RedirectResponse
+    public function annul(Property $property, Exemption $exemption): RedirectResponse
+    {
+        $this->settlementService->annul($exemption);
+
+        return back();
+    }
+
+    public function restore(Property $property, Exemption $exemption): RedirectResponse
     {
         try {
-            $exemption->trashed()
-                ? $this->settlementService->restore($exemption)
-                : $this->settlementService->annul($exemption);
+            $this->settlementService->restore($exemption);
         } catch (PropertyTaxCalculationException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }

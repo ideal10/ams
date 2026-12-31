@@ -77,7 +77,7 @@ function openInvoice(row: InvoiceWithProperty): void {
         >
             <template #cell-status="{ row }">
                 <StatusBadge v-if="row.paid_at" label="Pagada" variant="success"></StatusBadge>
-                <StatusBadge v-else-if="row.deleted_at" label="Anulada" variant="secondary"></StatusBadge>
+                <StatusBadge v-else-if="row.annulled_at" label="Anulada" variant="secondary"></StatusBadge>
                 <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
             </template>
             <template #cell-actions="{ row }">

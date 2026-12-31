@@ -120,7 +120,7 @@ class PropertyControllerTest extends TenantTestCase
         $older = $this->invoiceOfKind(Invoice::class, 1, now()->subDays(3));
         $authorized = $this->invoiceOfKind(AuthorizedInvoice::class, 2, now()->subDays(2));
         $annulled = $this->invoiceOfKind(Invoice::class, 3, now()->subDay());
-        $annulled->delete();
+        $annulled->annul();
 
         $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.show', $this->property))

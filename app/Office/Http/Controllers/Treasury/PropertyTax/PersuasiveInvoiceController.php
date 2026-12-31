@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
@@ -34,7 +35,6 @@ class PersuasiveInvoiceController extends Controller
         if ($property) {
             $persuasiveInvoices = $property->persuasiveInvoices()
                 ->whereNull('persuasive_invoice_generation_id')
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -50,7 +50,6 @@ class PersuasiveInvoiceController extends Controller
             ->search($request->string('search')->toString())
             ->whereNull('persuasive_invoice_generation_id')
             ->with(['property.owners', 'property.records'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -121,13 +120,20 @@ class PersuasiveInvoiceController extends Controller
         );
     }
 
-    public function trashedToggle(Property $property, PersuasiveInvoice $persuasiveInvoice): RedirectResponse
+    public function annul(Property $property, PersuasiveInvoice $persuasiveInvoice): RedirectResponse
     {
-        if ($persuasiveInvoice->trashed()) {
-            $persuasiveInvoice->restore();
-        } else {
-            $persuasiveInvoice->delete();
+        try {
+            $persuasiveInvoice->annul();
+        } catch (DocumentAnnulmentException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
+
+        return back();
+    }
+
+    public function restore(Property $property, PersuasiveInvoice $persuasiveInvoice): RedirectResponse
+    {
+        $persuasiveInvoice->reinstate();
 
         return back();
     }

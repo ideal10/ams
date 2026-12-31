@@ -114,7 +114,7 @@ class PropertyTaxControllerTest extends TenantTestCase
     {
         $property = PropertyFactory::new()->create();
         ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1, 'valid_until' => now()->endOfYear()]);
-        ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 2])->delete();
+        ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 2])->annul();
 
         $this->get(route('counter.property-tax.show', ['property' => $property->id], false))
             ->assertOk()
@@ -162,7 +162,7 @@ class PropertyTaxControllerTest extends TenantTestCase
     {
         $property = PropertyFactory::new()->create();
         $certificate = ClearanceCertificate::create(['property_id' => $property->id, 'consecutive' => 1]);
-        $certificate->delete();
+        $certificate->annul();
 
         $this->get(route('counter.property-tax.clearance-certificate.download', [
             'property' => $property->id,

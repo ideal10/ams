@@ -34,7 +34,7 @@ inferencia):
    Migración extendida con `property_id` (FK → `properties`), `consecutive`,
    `valid_until`, `purpose`. Construcción completa: modelo `ClearanceCertificate`
    (relaciones `property()`/`issuer()`), `ClearanceCertificateController`
-   (index/create/store/show/download/trashedToggle, anidado bajo
+   (index/create/store/show/download/annul/restore, anidado bajo
    `properties.clearance_certificates`), páginas Vue bajo
    `resources/js/office/pages/treasury/properties/clearance-certificates/`,
    vista PDF (`pdf.treasury.property-tax.ClearanceCertificate`). El nombre/cargo
@@ -399,7 +399,7 @@ legacy.
 construida: modelo `ClearanceCertificate` (`property_id`, `consecutive`,
 `valid_until`, `purpose`, relaciones `property()`/`issuer()`),
 `ClearanceCertificateController` (anidado bajo
-`properties.clearance_certificates`: index/create/store/show/download/trashedToggle),
+`properties.clearance_certificates`: index/create/store/show/download/annul/restore),
 páginas Vue bajo
 `resources/js/office/pages/treasury/properties/clearance-certificates/`,
 vista PDF
@@ -664,7 +664,7 @@ Controladores conectados:
 Rutas de tesorería activas adicionales:
 
 - `PropertyController` — `treasury.properties.*` (index, show, trashedToggle, mainOwnerToggle)
-- `InvoiceController` — `treasury.invoices.*` y `treasury.properties.invoices.*` (index, create, store, show, destroy, trashedToggle, download)
+- `InvoiceController` — `treasury.invoices.*` y `treasury.properties.invoices.*` (index, create, store, show, destroy, annul/restore, download)
 - `AccountStatementController` — `treasury.account_statements.*` y `treasury.properties.account_statements.*` (index, create, store, show, download)
 - `MassAccountStatementGenerationController` — `treasury.mass_account_statement_generations.*` (index, create, store, show, download)
 

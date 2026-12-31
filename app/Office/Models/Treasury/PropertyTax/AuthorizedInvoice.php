@@ -5,8 +5,8 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\IsPayableInvoice;
 use App\Traits\HasConsecutive;
-use App\Traits\HasElectronicPayments;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
 
 /**
@@ -47,13 +46,13 @@ use Money\Money;
  * @property string|null $ip
  * @property CarbonInterface|null $paid_at
  * @property Collection $assessments
- * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class AuthorizedInvoice extends Model
 {
-    use AuditsChanges, HasConsecutive, HasElectronicPayments, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, IsPayableInvoice, SearchesByProperty;
 
     protected $table = 'property_tax_authorized_invoices';
 
@@ -99,6 +98,6 @@ class AuthorizedInvoice extends Model
 
     public function auditedAttributes(): array
     {
-        return ['paid_at'];
+        return ['annulled_at', 'paid_at'];
     }
 }

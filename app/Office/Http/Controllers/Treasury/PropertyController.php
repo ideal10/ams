@@ -85,7 +85,7 @@ class PropertyController extends Controller
             ->withQueryString();
 
         // Regular and authorized invoices, as one list.
-        $invoices = InvoiceSeries::paginateForProperty($property, 5, pageName: 'invoices', withTrashed: true)
+        $invoices = InvoiceSeries::paginateForProperty($property, 5, pageName: 'invoices', withAnnulled: true)
             ->withQueryString();
 
         return Inertia::render(static::INERTIA_PREFIX.'/Show', [
@@ -113,7 +113,7 @@ class PropertyController extends Controller
 
     public function download(Property $property, Request $request): HttpResponse
     {
-        $invoices = InvoiceSeries::allForProperty($property, withTrashed: true);
+        $invoices = InvoiceSeries::allForProperty($property, withAnnulled: true);
         $latestRecord = $property->latest_record;
         $mainOwner = $property->owners()->mainAsOf(now()->year)->first();
 

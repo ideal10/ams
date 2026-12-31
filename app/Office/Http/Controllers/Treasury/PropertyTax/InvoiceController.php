@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\HasPropertyTaxLookups;
@@ -37,7 +38,6 @@ class InvoiceController extends Controller
     {
         if ($property) {
             $invoices = $property->invoices()
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -51,7 +51,6 @@ class InvoiceController extends Controller
         $invoices = Invoice::query()
             ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -174,17 +173,22 @@ class InvoiceController extends Controller
             ->toResponse($request);
     }
 
-    public function trashedToggle(Property $property, Invoice $invoice): RedirectResponse
+    public function annul(Property $property, Invoice $invoice): RedirectResponse
     {
-        if ($invoice->trashed()) {
-            $invoice->restore();
-        } else {
-            if ($error = $this->annulmentBlockedReason($invoice)) {
-                return back()->withErrors(['error' => $error]);
-            }
-
-            $invoice->delete();
+        try {
+            $invoice->annul();
+        } catch (DocumentAnnulmentException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
+
+        SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
+
+        return back();
+    }
+
+    public function restore(Property $property, Invoice $invoice): RedirectResponse
+    {
+        $invoice->reinstate();
 
         SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
@@ -193,31 +197,16 @@ class InvoiceController extends Controller
 
     public function destroy(Property $property, Invoice $invoice): RedirectResponse
     {
-        if ($error = $this->annulmentBlockedReason($invoice)) {
-            return back()->withErrors(['error' => $error]);
+        try {
+            $invoice->assertCanBeAnnulled();
+        } catch (DocumentAnnulmentException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
-        $invoice->forceDelete();
+        $invoice->delete();
 
         SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
         return redirect()->route(static::ROUTE_PREFIX.'.index', $property);
-    }
-
-    /**
-     * Paid invoices and invoices with a payment in progress cannot be annulled
-     * or deleted.
-     */
-    private function annulmentBlockedReason(Invoice $invoice): ?string
-    {
-        if ($invoice->paid_at !== null) {
-            return __('exceptions.office.treasury.property_tax.cannot_annul_paid_invoice');
-        }
-
-        if ($invoice->hasOpenElectronicPayment()) {
-            return __('exceptions.office.treasury.property_tax.cannot_annul_invoice_with_open_payment');
-        }
-
-        return null;
     }
 }

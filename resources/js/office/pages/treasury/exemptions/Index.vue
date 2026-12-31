@@ -75,8 +75,8 @@ function openExemption(row: PropertyTaxExemption): void {
         >
             <template #cell-status="{ row }">
                 <StatusBadge
-                    :label="row.deleted_at ? 'Anulado' : 'Activo'"
-                    :variant="row.deleted_at ? 'secondary' : 'primary'"
+                    :label="row.annulled_at ? 'Anulado' : 'Activo'"
+                    :variant="row.annulled_at ? 'secondary' : 'primary'"
                 ></StatusBadge>
             </template>
             <template #cell-actions="{ row }">

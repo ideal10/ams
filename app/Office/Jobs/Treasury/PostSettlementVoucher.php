@@ -45,7 +45,7 @@ class PostSettlementVoucher implements ShouldQueue
         $document = $this->document->newQueryWithoutScopes()->find($this->document->getKey());
 
         // A document annulled before its voucher went out has nothing to post; the reversal job covers any partial post.
-        if ($document === null || (! $this->reversal && $document->trashed())) {
+        if ($document === null || (! $this->reversal && $document->isAnnulled())) {
             return;
         }
 

@@ -5,10 +5,12 @@ namespace App\Office\Services\Treasury;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Payment Reconciliation Service
@@ -29,6 +31,8 @@ class PaymentReconciliationService
     public function markPaid(Model $payable): void
     {
         DB::transaction(function () use ($payable): void {
+            $this->reinstateAnnulled($payable);
+
             $paidAt = $payable->paid_at ?? now();
 
             $payable->forceFill(['paid_at' => $paidAt])->save();
@@ -40,6 +44,30 @@ class PaymentReconciliationService
 
             $this->syncFinancieroLiquidation($payable);
         });
+    }
+
+    /**
+     * A paid document is never annulled. When the annulment came first (the
+     * payer was still at the gateway), the money already moved, so the payment
+     * stands and the annulment is undone.
+     */
+    private function reinstateAnnulled(Model $payable): void
+    {
+        if (! in_array(HasAnnulment::class, class_uses_recursive($payable), true)) {
+            return;
+        }
+
+        $payable->refreshLocked();
+
+        if ($payable->isAnnulled()) {
+            $payable->reinstate();
+
+            Log::warning('An annulled document was paid; its annulment was undone.', [
+                'document_type' => $payable->getMorphClass(),
+                'document_id' => $payable->getKey(),
+                'consecutive' => $payable->consecutive,
+            ]);
+        }
     }
 
     public function markUnpaid(Model $payable): void

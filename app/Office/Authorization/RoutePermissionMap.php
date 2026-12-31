@@ -187,7 +187,7 @@ class RoutePermissionMap
 
     /**
      * A document resource: index/show need view, create/store need create,
-     * destroy and trashed_toggle need delete, downloads need download. When
+     * destroy, annul and restore need delete, downloads need download. When
      * `nested`, the same actions are mapped under `properties.{name}`.
      *
      * @param  list<string>  $extraViewOrDownloadActions
@@ -224,7 +224,8 @@ class RoutePermissionMap
 
             if ($delete !== null) {
                 $map["{$base}.destroy"] = $delete;
-                $map["{$base}.trashed_toggle"] = $delete;
+                $map["{$base}.annul"] = $delete;
+                $map["{$base}.restore"] = $delete;
             }
 
             $map["{$base}.download"] = $download;

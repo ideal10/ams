@@ -2,7 +2,6 @@
 
 namespace Tests\Office\Feature;
 
-use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
@@ -15,7 +14,7 @@ use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
-use Illuminate\Support\Facades\Http;
+use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Illuminate\Support\Facades\Queue;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
 use Tests\TenantTestCase;
@@ -261,13 +260,12 @@ class InvoiceControllerTest extends TenantTestCase
         Queue::fake();
         $property = PropertyFactory::new()->create();
         $invoice = $this->makeBareInvoice($property);
-        $url = route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]);
 
-        $this->actingAs($this->user, 'office')->patch($url)->assertSessionHasNoErrors();
-        $this->assertSoftDeleted($invoice);
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.properties.invoices.annul', [$property->id, $invoice->id]))->assertSessionHasNoErrors();
+        $this->assertTrue($invoice->fresh()->isAnnulled());
 
-        $this->actingAs($this->user, 'office')->patch($url)->assertSessionHasNoErrors();
-        $this->assertNotSoftDeleted($invoice);
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.properties.invoices.restore', [$property->id, $invoice->id]))->assertSessionHasNoErrors();
+        $this->assertFalse($invoice->fresh()->isAnnulled());
     }
 
     public function test_a_paid_invoice_cannot_be_annulled(): void
@@ -277,10 +275,10 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = $this->makeBareInvoice($property, ['paid_at' => now()]);
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $invoice->id]))
+            ->post(route('office.treasury.properties.invoices.annul', [$property->id, $invoice->id]))
             ->assertSessionHasErrors('error');
 
-        $this->assertNotSoftDeleted($invoice);
+        $this->assertFalse($invoice->fresh()->isAnnulled());
     }
 
     public function test_a_paid_invoice_cannot_be_deleted(): void
@@ -316,14 +314,14 @@ class InvoiceControllerTest extends TenantTestCase
         }
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $inProgress->id]))
+            ->post(route('office.treasury.properties.invoices.annul', [$property->id, $inProgress->id]))
             ->assertSessionHasErrors('error');
-        $this->assertNotSoftDeleted($inProgress);
+        $this->assertFalse($inProgress->fresh()->isAnnulled());
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.invoices.trashed_toggle', [$property->id, $abandoned->id]))
+            ->post(route('office.treasury.properties.invoices.annul', [$property->id, $abandoned->id]))
             ->assertSessionHasNoErrors();
-        $this->assertSoftDeleted($abandoned);
+        $this->assertTrue($abandoned->fresh()->isAnnulled());
     }
 
     /**

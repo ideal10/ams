@@ -650,8 +650,18 @@ the title in the form; it defaults to "El".
   The Counter payment flow reuses a pending invoice that covers the requested
   years instead of erroring.
 - **Auto-annulment**: `treasury:annul-expired-invoices` (scheduled daily in
-  `routes/console.php`) soft-deletes unpaid invoices past their due date —
+  `routes/console.php`) annuls unpaid invoices past their due date —
   they can no longer be paid and stop blocking regeneration.
+- **Annulment** (`HasAnnulment`): invoices, authorized and persuasive
+  invoices, clearance certificates, forgiveness and exemptions are annulled by
+  setting `annulled_at`. They are not deleted: queries return them unless they
+  ask for `notAnnulled()`. A paid document cannot be annulled, nor an invoice
+  with an electronic payment in progress. `annul()` checks this on the locked
+  row, and `PaymentReconciliationService` locks the same row, so a payment and
+  an annulment cannot both win. If the annulment came first and the gateway
+  then confirms the payment, the payment stands and the annulment is undone.
+  Staff annul only from the document's own page (`POST …/annul`,
+  `POST …/restore`), always after a confirmation, never from a list.
 
 ### Settled Years (Prescripción, Exoneración, Exento)
 
@@ -668,7 +678,7 @@ voucher 18) and `Exemption` (`ExemptionKind::EXONERATION`, voucher 32, or
 - `PropertyRecordSettlementService` points every version of those years'
   records at the document (`settled_by`, `settled_at`); a year must be
   outstanding and not on a pending invoice or live agreement;
-- annulling (trashed toggle) reopens only the years that document settled and
+- annulling reopens only the years that document settled and
   queues the voucher reversal; restoring re-checks the years;
 - the voucher is posted per year and concept by the queued
   `PostSettlementVoucher` job.

@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Http\JsonResponse;
@@ -19,15 +20,17 @@ class InvoiceController extends Controller
     {
         $request->user()->tokenCan('property-tax:write') || abort(403);
 
-        // withTrashed: financiero retries an annulment it did not see succeed, and the repeat must not 404.
-        $invoice = InvoiceSeries::findByConsecutive($consecutive, withTrashed: true) ?? abort(404);
+        // Annulled ones too: financiero retries an annulment it did not see succeed, and the repeat must not 404.
+        $invoice = InvoiceSeries::findByConsecutive($consecutive, withAnnulled: true) ?? abort(404);
 
-        if (! $invoice->trashed()) {
-            $invoice->delete();
+        try {
+            $invoice->annul();
+        } catch (DocumentAnnulmentException $e) {
+            abort(409, $e->getMessage());
         }
 
         SyncPropertyTaxLiquidation::dispatch($invoice->consecutive)->afterCommit();
 
-        return response()->json(['deleted_at' => $invoice->deleted_at]);
+        return response()->json(['annulled_at' => $invoice->annulled_at]);
     }
 }

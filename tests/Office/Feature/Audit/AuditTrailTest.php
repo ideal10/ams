@@ -3,8 +3,8 @@
 namespace Tests\Office\Feature\Audit;
 
 use App\Models\AdminUser;
-use App\Models\ElectronicPaymentSetting;
 use App\Models\Concerns\AuditsChanges;
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\InterestRate;
@@ -165,9 +165,10 @@ class AuditTrailTest extends TenantTestCase
 
         $activity = Activity::where('subject_type', (new Invoice)->getMorphClass())
             ->where('subject_id', $invoice->id)
-            ->where('event', 'deleted')
+            ->where('event', 'updated')
             ->firstOrFail();
 
+        $this->assertNotNull($activity->attribute_changes['attributes']['annulled_at']);
         $this->assertNull($activity->causer_id);
         $this->assertSame('system', $activity->properties['source']);
     }

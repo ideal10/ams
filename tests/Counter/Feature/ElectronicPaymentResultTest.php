@@ -2,6 +2,7 @@
 
 namespace Tests\Counter\Feature;
 
+use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
@@ -20,12 +21,11 @@ class ElectronicPaymentResultTest extends TenantTestCase
         $property = $this->makeProperty();
         $payment = $this->makePayment($this->makeInvoice($property));
 
-        $response = $this->getResult($property, $payment)
+        $response = $this->getResult($payment)
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('property-tax/PaymentResult')
                 ->where('property', [
-                    'id' => $property->id,
                     'registration_number' => $property->registration_number,
                     'cadastral_code' => $property->cadastral_code,
                 ])
@@ -41,13 +41,24 @@ class ElectronicPaymentResultTest extends TenantTestCase
      * @param  class-string<Model>  $invoiceClass
      */
     #[DataProvider('invoiceClasses')]
-    public function test_a_payment_of_another_property_is_not_found(string $invoiceClass): void
+    public function test_the_payment_alone_leads_to_its_property(string $invoiceClass): void
     {
+        $this->makeProperty();
         $property = $this->makeProperty();
         $payment = $this->makePayment($this->makeInvoice($property, $invoiceClass));
 
-        $this->getResult($property, $payment)->assertOk();
-        $this->getResult($this->makeProperty(), $payment)->assertNotFound();
+        $this->getResult($payment)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('property.cadastral_code', $property->cadastral_code));
+    }
+
+    public function test_the_address_of_the_payments_already_started_redirects(): void
+    {
+        $property = $this->makeProperty();
+        $payment = $this->makePayment($this->makeInvoice($property));
+
+        $this->get("/predial/{$property->id}/pago/{$payment->id}")
+            ->assertRedirect("/predial/pago/{$payment->id}");
     }
 
     /**
@@ -69,7 +80,7 @@ class ElectronicPaymentResultTest extends TenantTestCase
             'provider' => 'ecollect',
         ]);
 
-        $this->getResult($this->makeProperty(), $payment)->assertNotFound();
+        $this->getResult($payment)->assertNotFound();
     }
 
     public function test_the_result_is_still_shown_when_the_invoice_was_annulled(): void
@@ -77,16 +88,17 @@ class ElectronicPaymentResultTest extends TenantTestCase
         $property = $this->makeProperty();
         $invoice = $this->makeInvoice($property);
         $payment = $this->makePayment($invoice);
-        $invoice->delete();
+        $payment->updateStatus(TransactionStatus::EXPIRED);
+        $invoice->annul();
 
-        $this->getResult($property, $payment)
+        $this->getResult($payment)
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('payment.years', [2026]));
     }
 
-    private function getResult(Property $property, ElectronicPayment $payment): TestResponse
+    private function getResult(ElectronicPayment $payment): TestResponse
     {
-        return $this->get(route('counter.property-tax.payment.result', [$property, $payment], false));
+        return $this->get(route('counter.property-tax.payment.result', $payment, false));
     }
 
     private function makeProperty(): Property

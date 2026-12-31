@@ -76,8 +76,8 @@ function openInvoice(row: PropertyTaxAuthorizedInvoice): void {
         >
             <template #cell-status="{ row }">
                 <StatusBadge
-                    :label="row.deleted_at ? 'Anulada' : (row.paid_at ? 'Pagada' : 'Activa')"
-                    :variant="row.deleted_at ? 'secondary' : (row.paid_at ? 'primary' : 'success')"
+                    :label="row.annulled_at ? 'Anulada' : (row.paid_at ? 'Pagada' : 'Activa')"
+                    :variant="row.annulled_at ? 'secondary' : (row.paid_at ? 'primary' : 'success')"
                 ></StatusBadge>
             </template>
             <template #cell-actions="{ row }">

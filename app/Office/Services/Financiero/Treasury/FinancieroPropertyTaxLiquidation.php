@@ -65,7 +65,7 @@ class FinancieroPropertyTaxLiquidation
      */
     public function stateFor(Invoice|AuthorizedInvoice $invoice): string
     {
-        if ($invoice->trashed()) {
+        if ($invoice->isAnnulled()) {
             return self::STATE_ANNULLED;
         }
 

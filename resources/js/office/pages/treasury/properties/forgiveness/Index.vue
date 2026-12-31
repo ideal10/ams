@@ -4,10 +4,9 @@ import { router } from '@inertiajs/vue3';
 import { UiButton, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import PaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
+import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import { formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
@@ -50,20 +49,13 @@ const columns: UiColumn[] = [
             <template #cell-creator="{ row }">{{ row.creator?.name ?? '—' }}</template>
             <template #cell-status="{ row }">
                 <StatusBadge
-                    :label="row.deleted_at ? 'Anulada' : 'Activa'"
-                    :variant="row.deleted_at ? 'secondary' : 'primary'"
+                    :label="row.annulled_at ? 'Anulada' : 'Activa'"
+                    :variant="row.annulled_at ? 'secondary' : 'primary'"
                 ></StatusBadge>
             </template>
             <template #cell-actions="{ row }">
                 <span class="inline-flex items-center gap-1">
                     <UiButton size="sm" :href="show({ property, forgiveness: row }).url">Ver</UiButton>
-                    <ConfirmAction
-                        permission="treasury.forgiveness.delete"
-                        :label="row.deleted_at ? 'Restaurar' : 'Anular'"
-                        :variant="row.deleted_at ? 'primary' : 'danger'"
-                        message="Anular la prescripción reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
-                        @confirm="router.patch(trashedToggle({ property, forgiveness: row }).url)"
-                    ></ConfirmAction>
                 </span>
             </template>
         </UiTable>

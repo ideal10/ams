@@ -4,10 +4,9 @@ import { router } from '@inertiajs/vue3';
 import { UiButton, UiEmpty, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
+import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 import { formatCurrency, formatDate } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PersuasiveInvoice } from '@/office/types/treasury/PersuasiveInvoice';
@@ -50,20 +49,13 @@ const columns: UiColumn[] = [
             <UiTable :columns="columns" :rows="persuasiveInvoices.data">
                 <template #cell-status="{ row }">
                     <StatusBadge
-                        :label="row.deleted_at ? 'Anulada' : 'Activa'"
-                        :variant="row.deleted_at ? 'secondary' : 'primary'"
+                        :label="row.annulled_at ? 'Anulada' : 'Activa'"
+                        :variant="row.annulled_at ? 'secondary' : 'primary'"
                     ></StatusBadge>
                 </template>
                 <template #cell-actions="{ row }">
                     <div class="flex justify-end gap-1">
                         <UiButton size="sm" :href="show({ property, persuasive_invoice: row }).url" label="Ver"></UiButton>
-                        <ConfirmAction
-                            permission="treasury.persuasive_invoices.delete"
-                            :label="row.deleted_at ? 'Restaurar' : 'Anular'"
-                            :variant="row.deleted_at ? 'primary' : 'danger'"
-                            message="¿Confirmar?"
-                            @confirm="router.patch(trashedToggle({ property, persuasive_invoice: row }).url)"
-                        ></ConfirmAction>
                     </div>
                 </template>
             </UiTable>

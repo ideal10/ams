@@ -82,7 +82,7 @@
     'document_ip' => $invoice->ip,
 ])
 
-@if($invoice->deleted_at)
+@if($invoice->annulled_at)
     <div class="doc-state">anulado</div>
 @endif
 

@@ -6,7 +6,7 @@ import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import LengthAwarePaginatorLinks from '@/shared/components/pagination/LengthAwarePaginatorLinks.vue';
-import { create, show, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { create, show } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { PropertyTaxInvoice } from '@/office/types/treasury/PropertyTaxInvoice';
@@ -40,19 +40,12 @@ const columns: UiColumn[] = [
         <UiTable :columns="columns" :rows="invoices.data" empty="Sin facturas generadas">
             <template #cell-status="{ row }">
                 <StatusBadge v-if="row.paid_at" label="Pagada" variant="success"></StatusBadge>
-                <StatusBadge v-else-if="row.deleted_at" label="Anulada"></StatusBadge>
+                <StatusBadge v-else-if="row.annulled_at" label="Anulada"></StatusBadge>
                 <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
             </template>
             <template #cell-actions="{ row }">
                 <div class="flex justify-end gap-1">
                     <UiButton size="sm" :href="show({ property, invoice: row }).url" label="Ver"></UiButton>
-                    <UiButton
-                        v-if="can('treasury.invoices.delete')"
-                        size="sm"
-                        variant="danger-outline"
-                        :label="row.deleted_at ? 'Restaurar' : 'Anular'"
-                        @click="router.patch(trashedToggle({ property, invoice: row }).url)"
-                    ></UiButton>
                 </div>
             </template>
         </UiTable>

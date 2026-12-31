@@ -5,6 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
@@ -12,7 +13,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Property Tax Clearance Certificate
@@ -28,13 +28,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $cash_receipt_number Financiero cash receipt (recibo de caja) with which the municipality charged the certificate
  * @property string|null $created_by ID of the Private user who created this certificate
  * @property string|null $ip
- * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class ClearanceCertificate extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, SearchesByProperty;
 
     protected $table = 'property_tax_clearance_certificates';
 
@@ -59,6 +59,6 @@ class ClearanceCertificate extends Model
 
     public function auditedAttributes(): array
     {
-        return ['purpose', 'valid_until', 'cash_receipt_number'];
+        return ['purpose', 'valid_until', 'cash_receipt_number', 'annulled_at'];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,7 +48,7 @@ class AccountStatementController extends Controller
         $query = AccountStatement::query();
 
         if ($validated['unconverted'] ?? false) {
-            $query->whereDoesntHave('authorizedInvoices')->whereDoesntHave('agreements');
+            $query->whereDoesntHave('authorizedInvoices', fn (Builder $invoices) => $invoices->notAnnulled())->whereDoesntHave('agreements');
         }
 
         if ($validated['created_today'] ?? false) {

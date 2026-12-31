@@ -5,6 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
@@ -14,7 +15,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
 
 /**
@@ -44,13 +44,13 @@ use Money\Money;
  * @property Money|null $prior_years_sobretasa
  * @property Money|null $prior_years_descuento
  * @property Collection $assessments
- * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class PersuasiveInvoice extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, SearchesByProperty;
 
     protected $table = 'property_tax_persuasive_invoices';
 

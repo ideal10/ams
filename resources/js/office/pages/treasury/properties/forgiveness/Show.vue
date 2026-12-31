@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
+import AnnulAction from '@/office/components/actions/AnnulAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import SettlementAssessmentsTable from '@/office/pages/treasury/properties/pieces/SettlementAssessmentsTable.vue';
-import { download, downloadDocument, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
+import { download, downloadDocument, annul, restore } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ForgivenessController';
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxForgiveness } from '@/office/types/treasury/PropertyTaxForgiveness';
@@ -42,13 +42,13 @@ const details = computed(() => [
             <ActionButtons create-route="office.treasury.properties.forgiveness.create" :create-href="propertyForgivenessRoutes.create(property.id!).url" :back-href="propertyForgivenessRoutes.index(property.id!).url" :search-href="forgivenessRoutes.index().url">
                 <ActionBarLink external :href="download({ property, forgiveness }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
                 <ActionBarLink external v-if="forgiveness.document_path" :href="downloadDocument({ property, forgiveness }).url" label="Descargar Soporte" icon="attach"></ActionBarLink>
-                <ConfirmAction bar icon="ban"
+                <AnnulAction
                     permission="treasury.forgiveness.delete"
-                    :label="forgiveness.deleted_at ? 'Restaurar' : 'Anular'"
-                    :variant="forgiveness.deleted_at ? 'primary' : 'danger'"
+                    :annulled="!!forgiveness.annulled_at"
+                    :annul-href="annul({ property, forgiveness }).url"
+                    :restore-href="restore({ property, forgiveness }).url"
                     message="Anular la prescripción reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
-                    @confirm="router.patch(trashedToggle({ property, forgiveness }).url)"
-                ></ConfirmAction>
+                ></AnnulAction>
             </ActionButtons>
         </template>
 
@@ -62,8 +62,8 @@ const details = computed(() => [
                 </template>
                 <template #status>
                     <StatusBadge
-                        :label="forgiveness.deleted_at ? 'Anulada' : 'Activa'"
-                        :variant="forgiveness.deleted_at ? 'secondary' : 'primary'"
+                        :label="forgiveness.annulled_at ? 'Anulada' : 'Activa'"
+                        :variant="forgiveness.annulled_at ? 'secondary' : 'primary'"
                     ></StatusBadge>
                 </template>
             </UiDetails>

@@ -12,9 +12,9 @@ use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Support\Money\MoneyFactory;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Money\Money;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Shapes AMS property tax records into the JSON the Financiero bridge's read
@@ -72,7 +72,7 @@ class BridgePresenter
             'issued_at' => ($document->created_at ?? now())->toDateString(),
             'due_date' => $document->due_date?->toDateString(),
             'paid_at' => $document->paid_at?->toDateTimeString(),
-            'annulled_at' => $document->deleted_at?->toDateTimeString(),
+            'annulled_at' => $document->annulled_at?->toDateTimeString(),
             'amount' => MoneyFactory::toWholeUnitDecimalString($document->amount),
             'administrative_charge' => $this->wholeUnits($document->administrative_charge),
             'concept' => 'Años Liquidados: '.implode(' ', $document->assessments->sortBy('fiscal_year')->pluck('fiscal_year')->all()),
@@ -92,7 +92,7 @@ class BridgePresenter
      */
     public function state(Invoice|AuthorizedInvoice $document): string
     {
-        if ($document->trashed()) {
+        if ($document->isAnnulled()) {
             return 'annulled';
         }
 
@@ -205,7 +205,7 @@ class BridgePresenter
             'consecutive' => $settlement->consecutive,
             'resolution_number' => $settlement->resolution_number,
             'created_at' => $settlement->created_at?->toDateTimeString(),
-            'annulled_at' => $settlement->deleted_at?->toDateTimeString(),
+            'annulled_at' => $settlement->annulled_at?->toDateTimeString(),
             'amount' => $this->wholeUnits($settlement->amount),
             'cadastral_code' => $settlement->property?->cadastral_code,
             'address' => $settlement->property ? $this->latestRecord($settlement->property)?->address : null,

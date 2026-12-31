@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import ActionBarButton from '@/shared/components/ActionBarButton.vue';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
-import { usePermissions } from '@/office/composables/usePermissions';
-import { router, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
+import AnnulAction from '@/office/components/actions/AnnulAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
 import AssessmentLiquidationTable from '@/office/pages/treasury/properties/pieces/AssessmentLiquidationTable.vue';
-import { download, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
+import { download, annul, restore } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/InvoiceController';
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { PropertyTaxModifierLookups } from '@/office/formatting/propertyTaxModifiers';
 import type { Property } from '@/office/types/treasury/Property';
@@ -27,8 +26,6 @@ const { property, owners, invoice, lookups } = defineProps<{
     lookups: PropertyTaxModifierLookups;
 }>();
 
-
-const { can } = usePermissions();
 
 const invoiceDetails = [
     { label: 'Consecutivo', value: invoice.consecutive },
@@ -55,12 +52,13 @@ const propertyDetails = [
         <template #actions>
             <ActionButtons create-route="office.treasury.properties.invoices.create" :create-href="propertyInvoicesRoutes.create(property.id!).url" :back-href="propertyInvoicesRoutes.index(property.id!).url" :search-href="invoicesRoutes.index().url">
                 <ActionBarLink external :href="download({ property, invoice }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
-                <ActionBarButton
-                    v-if="!invoice.paid_at && can('treasury.invoices.delete')"
-                    :label="invoice.deleted_at ? 'Restaurar' : 'Anular'"
-                    :icon="invoice.deleted_at ? 'refresh' : 'ban'"
-                    @click="router.patch(trashedToggle({ property, invoice }).url)"
-                ></ActionBarButton>
+                <AnnulAction
+                    v-if="!invoice.paid_at"
+                    permission="treasury.invoices.delete"
+                    :annulled="!!invoice.annulled_at"
+                    :annul-href="annul({ property, invoice }).url"
+                    :restore-href="restore({ property, invoice }).url"
+                ></AnnulAction>
             </ActionButtons>
         </template>
 
@@ -70,7 +68,7 @@ const propertyDetails = [
                 <UiDetails :items="invoiceDetails">
                     <template #status>
                         <StatusBadge v-if="invoice.paid_at" label="Pagada" variant="success"></StatusBadge>
-                        <StatusBadge v-else-if="invoice.deleted_at" label="Anulada"></StatusBadge>
+                        <StatusBadge v-else-if="invoice.annulled_at" label="Anulada"></StatusBadge>
                         <StatusBadge v-else label="Activa" variant="primary"></StatusBadge>
                     </template>
                 </UiDetails>

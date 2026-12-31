@@ -162,7 +162,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             ->where('authorizedInvoice.id', $invoice->id));
     }
 
-    public function test_trashed_toggle_soft_deletes_and_restores(): void
+    public function test_it_can_be_annulled_and_restored(): void
     {
         $invoice = AuthorizedInvoice::create([
             'property_id' => $this->property->id,
@@ -174,14 +174,14 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         ]);
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
+            ->post(route('office.treasury.properties.authorized_invoices.annul', [$this->property, $invoice]))
             ->assertRedirect();
-        $this->assertNotNull($invoice->fresh()->deleted_at);
+        $this->assertNotNull($invoice->fresh()->annulled_at);
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
+            ->post(route('office.treasury.properties.authorized_invoices.restore', [$this->property, $invoice]))
             ->assertRedirect();
-        $this->assertNull($invoice->fresh()->deleted_at);
+        $this->assertNull($invoice->fresh()->annulled_at);
     }
 
     public function test_download_streams_pdf(): void
@@ -271,9 +271,9 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $invoice = $this->authorizedInvoice();
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
+            ->post(route('office.treasury.properties.authorized_invoices.annul', [$this->property, $invoice]));
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]));
+            ->post(route('office.treasury.properties.authorized_invoices.restore', [$this->property, $invoice]));
 
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, 2);
     }
@@ -284,10 +284,10 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
         $invoice->forceFill(['paid_at' => now()])->save();
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.authorized_invoices.trashed_toggle', [$this->property, $invoice]))
+            ->post(route('office.treasury.properties.authorized_invoices.annul', [$this->property, $invoice]))
             ->assertSessionHasErrors('error');
 
-        $this->assertNull($invoice->fresh()->deleted_at);
+        $this->assertNull($invoice->fresh()->annulled_at);
     }
 
     private function authorizedInvoice(): AuthorizedInvoice

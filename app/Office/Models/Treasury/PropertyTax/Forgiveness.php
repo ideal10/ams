@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -14,7 +15,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
 
 /**
@@ -38,13 +38,13 @@ use Money\Money;
  * @property int|null $financiero_voucher_number
  * @property CarbonInterface|null $financiero_synced_at
  * @property string|null $financiero_sync_error
- * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class Forgiveness extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords, SoftDeletes;
+    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords;
 
     protected $table = 'property_tax_forgiveness';
 

@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { Annullable } from '@/office/types/treasury/Annullable';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 
 export type PropertyTaxInvoice = {
@@ -15,4 +15,4 @@ export type PropertyTaxInvoice = {
     assessments?: Array<PropertyTaxAssessment>;
     /** Set where regular and authorized invoices are listed together. */
     kind?: 'invoice' | 'authorized_invoice';
-} & Timestamps & SoftDeletes;
+} & Timestamps & Annullable;

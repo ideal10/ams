@@ -167,10 +167,10 @@ class ExemptionControllerTest extends TenantTestCase
         $exemption = Exemption::firstOrFail();
 
         $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.exemptions.trashed_toggle', [$this->property, $exemption]))
+            ->post(route('office.treasury.properties.exemptions.annul', [$this->property, $exemption]))
             ->assertRedirect();
 
-        $this->assertSoftDeleted('property_tax_exemptions', ['id' => $exemption->id]);
+        $this->assertTrue($exemption->fresh()->isAnnulled());
         $this->assertSame([2024, 2025, 2026], $this->outstandingYears());
         Http::assertSent(fn ($request) => str_contains($request->url(), 'exemption-voucher-reversal')
             && $request['kind'] === 'exoneration'

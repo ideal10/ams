@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
@@ -22,7 +23,7 @@ class AnnulExpiredInvoices extends Command
     protected $signature = 'treasury:annul-expired-invoices
         {--tenant= : Only process the given tenant ID (defaults to all active tenants)}';
 
-    protected $description = 'Annul (soft delete) unpaid property tax invoices whose payment due date has passed';
+    protected $description = 'Annul unpaid property tax invoices whose payment due date has passed';
 
     public function handle(): int
     {
@@ -42,7 +43,13 @@ class AnnulExpiredInvoices extends Command
                 // Regular and authorized invoices expire alike.
                 foreach (InvoiceSeries::expiredQueries(self::OPEN_PAYMENT_GRACE_HOURS) as $expired) {
                     $expired->lazyById()->each(function (Invoice|AuthorizedInvoice $invoice) use (&$annulled, $consecutives): void {
-                        $invoice->delete();
+                        try {
+                            $invoice->annul();
+                        } catch (DocumentAnnulmentException) {
+                            // Paid, or being paid, since the query ran.
+                            return;
+                        }
+
                         $consecutives->push($invoice->consecutive);
                         $annulled++;
                     });

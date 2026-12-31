@@ -66,6 +66,7 @@ class MassPersuasiveInvoiceExport
         $porEdadesConAntRow = 2;
 
         PersuasiveInvoice::where('persuasive_invoice_generation_id', $generation->id)
+            ->notAnnulled()
             ->with(['assessments.details', 'assessments.record', 'property.owners'])
             ->each(function (PersuasiveInvoice $invoice) use (
                 $facturacion, $porEdades, $porEdadesConAnt,

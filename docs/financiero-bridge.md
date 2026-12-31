@@ -142,6 +142,8 @@ the abono's `cierre` and the receipt's `id_recaudo`, and the mirror gives
 Financiero the `tesoliquidapredial*` rows. A reversal checks the document
 (`GET documents/{consecutive}`), then calls
 `DELETE invoices/{consecutive}/payment-receipt` and `DELETE invoices/{consecutive}`.
+That last call annuls the invoice. It answers 409 with the reason while the
+invoice is paid or has an electronic payment in progress, so the receipt goes first.
 See Financiero's `SettledYearsInvoice`.
 
 ### Agreement installments paid through eCollect

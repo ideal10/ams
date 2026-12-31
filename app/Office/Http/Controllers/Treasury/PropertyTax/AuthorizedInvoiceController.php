@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Jobs\Treasury\SyncPropertyTaxLiquidation;
 use App\Office\Models\Treasury\Property;
@@ -31,7 +32,6 @@ class AuthorizedInvoiceController extends Controller
     {
         if ($property) {
             $authorizedInvoices = $property->authorizedInvoices()
-                ->withTrashed()
                 ->orderByDesc('created_at')
                 ->paginate(15)
                 ->withQueryString();
@@ -45,7 +45,6 @@ class AuthorizedInvoiceController extends Controller
         $authorizedInvoices = AuthorizedInvoice::query()
             ->search($request->string('search')->toString())
             ->with(['property.owners', 'property.records'])
-            ->withTrashed()
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
@@ -105,16 +104,12 @@ class AuthorizedInvoiceController extends Controller
         ]);
     }
 
-    public function trashedToggle(Property $property, AuthorizedInvoice $authorizedInvoice): RedirectResponse
+    public function annul(Property $property, AuthorizedInvoice $authorizedInvoice): RedirectResponse
     {
-        if ($authorizedInvoice->trashed()) {
-            $authorizedInvoice->restore();
-        } else {
-            if ($error = $this->annulmentBlockedReason($authorizedInvoice)) {
-                return back()->withErrors(['error' => $error]);
-            }
-
-            $authorizedInvoice->delete();
+        try {
+            $authorizedInvoice->annul();
+        } catch (DocumentAnnulmentException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
         SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();
@@ -122,21 +117,13 @@ class AuthorizedInvoiceController extends Controller
         return back();
     }
 
-    /**
-     * Same rule as regular invoices: paid invoices and invoices with a
-     * payment in progress cannot be annulled.
-     */
-    private function annulmentBlockedReason(AuthorizedInvoice $authorizedInvoice): ?string
+    public function restore(Property $property, AuthorizedInvoice $authorizedInvoice): RedirectResponse
     {
-        if ($authorizedInvoice->paid_at !== null) {
-            return __('exceptions.office.treasury.property_tax.cannot_annul_paid_invoice');
-        }
+        $authorizedInvoice->reinstate();
 
-        if ($authorizedInvoice->hasOpenElectronicPayment()) {
-            return __('exceptions.office.treasury.property_tax.cannot_annul_invoice_with_open_payment');
-        }
+        SyncPropertyTaxLiquidation::dispatch($authorizedInvoice->consecutive)->afterCommit();
 
-        return null;
+        return back();
     }
 
     public function download(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse

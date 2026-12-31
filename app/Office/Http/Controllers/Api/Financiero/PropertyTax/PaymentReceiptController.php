@@ -40,8 +40,8 @@ class PaymentReceiptController extends Controller
         ]);
 
         $payable = isset($validated['authorized_invoice_consecutive'])
-            ? AuthorizedInvoice::where('consecutive', $validated['authorized_invoice_consecutive'])->firstOrFail()
-            : Invoice::where('consecutive', $validated['invoice_consecutive'])->firstOrFail();
+            ? AuthorizedInvoice::notAnnulled()->where('consecutive', $validated['authorized_invoice_consecutive'])->firstOrFail()
+            : Invoice::notAnnulled()->where('consecutive', $validated['invoice_consecutive'])->firstOrFail();
 
         if (isset($validated['allocation'])) {
             $this->assertAllocationSettles($payable, (float) $validated['amount'], $validated['allocation']);

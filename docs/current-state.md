@@ -223,7 +223,7 @@ Active routes (all under route name prefix `counter.`, no URL prefix):
 - `GET /predial/buscar` — property search;
 - `GET /predial/{property}` — property show;
 - `POST /predial/{property}/pagar` — initiate electronic payment;
-- `GET /predial/{property}/pago/{electronicPayment}` — payment result;
+- `GET /predial/pago/{electronicPayment}` — payment result;
 - `GET /predial/{property}/facturas/{invoice}/descargar` — invoice download;
 - `GET /predial/{property}/estados/{account_statement}/descargar` — account
   statement download.

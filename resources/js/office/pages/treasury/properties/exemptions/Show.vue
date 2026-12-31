@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import { computed } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import ErrorAlert from '@/office/components/state/ErrorAlert.vue';
 import { UiDetails, UiPanel } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionButtons from '@/shared/components/ActionButtons.vue';
-import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
+import AnnulAction from '@/office/components/actions/AnnulAction.vue';
 import StatusBadge from '@/office/components/status/StatusBadge.vue';
 import SettlementAssessmentsTable from '@/office/pages/treasury/properties/pieces/SettlementAssessmentsTable.vue';
-import { download, downloadDocument, trashedToggle } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
+import { download, downloadDocument, annul, restore } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/ExemptionController';
 import { formatDate, formatCurrency } from '@/office/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 import { exemptionKindLabels, type PropertyTaxExemption } from '@/office/types/treasury/PropertyTaxExemption';
@@ -43,13 +43,13 @@ const details = computed(() => [
             <ActionButtons create-route="office.treasury.properties.exemptions.create" :create-href="propertyExemptionsRoutes.create(property.id!).url" :back-href="propertyExemptionsRoutes.index(property.id!).url" :search-href="exemptionsRoutes.index().url">
                 <ActionBarLink external :href="download({ property, exemption }).url" label="Descargar PDF" icon="pdf"></ActionBarLink>
                 <ActionBarLink external v-if="exemption.document_path" :href="downloadDocument({ property, exemption }).url" label="Descargar Soporte" icon="attach"></ActionBarLink>
-                <ConfirmAction bar icon="ban"
+                <AnnulAction
                     permission="treasury.exemptions.delete"
-                    :label="exemption.deleted_at ? 'Restaurar' : 'Anular'"
-                    :variant="exemption.deleted_at ? 'primary' : 'danger'"
+                    :annulled="!!exemption.annulled_at"
+                    :annul-href="annul({ property, exemption }).url"
+                    :restore-href="restore({ property, exemption }).url"
                     message="Anular reabre sus vigencias y reversa su comprobante contable. ¿Confirmar?"
-                    @confirm="router.patch(trashedToggle({ property, exemption }).url)"
-                ></ConfirmAction>
+                ></AnnulAction>
             </ActionButtons>
         </template>
 
@@ -63,8 +63,8 @@ const details = computed(() => [
                 </template>
                 <template #status>
                     <StatusBadge
-                        :label="exemption.deleted_at ? 'Anulado' : 'Activo'"
-                        :variant="exemption.deleted_at ? 'secondary' : 'primary'"
+                        :label="exemption.annulled_at ? 'Anulado' : 'Activo'"
+                        :variant="exemption.annulled_at ? 'secondary' : 'primary'"
                     ></StatusBadge>
                 </template>
             </UiDetails>

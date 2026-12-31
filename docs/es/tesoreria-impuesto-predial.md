@@ -587,9 +587,20 @@ un selector antes del cargo en el formulario; por defecto es "El".
   omite esta verificación. El flujo de pago de Counter reutiliza una factura
   pendiente que cubra las vigencias solicitadas en lugar de fallar.
 - **Anulación automática**: `treasury:annul-expired-invoices` (programado
-  diariamente en `routes/console.php`) hace soft-delete de facturas sin
+  diariamente en `routes/console.php`) anula las facturas sin
   pagar pasada su fecha de vencimiento — ya no pueden pagarse y dejan de
   bloquear la regeneración.
+- **Anulación** (`HasAnnulment`): facturas, facturas autorizadas y
+  persuasivas, paz y salvos, prescripciones y exoneraciones se anulan con
+  `annulled_at`. No se eliminan: las consultas las devuelven salvo que pidan
+  `notAnnulled()`. Un documento pagado no se puede anular, ni una factura con
+  un pago electrónico en proceso. `annul()` lo verifica sobre la fila
+  bloqueada y `PaymentReconciliationService` bloquea la misma fila, así que un
+  pago y una anulación no pueden quedar ambos en firme. Si la anulación llegó
+  primero y la pasarela confirma el pago después, el pago vale y la anulación
+  se deshace. El personal anula solo desde la página del documento
+  (`POST …/annul`, `POST …/restore`), siempre con confirmación, nunca desde
+  un listado.
 
 ### Vigencias Saldadas (Prescripción, Exoneración, Exento)
 
@@ -607,7 +618,7 @@ La deuda de una vigencia puede terminar sin pago.
   registros de esas vigencias al documento (`settled_by`, `settled_at`); la
   vigencia debe estar pendiente y no estar en una factura pendiente ni en un
   acuerdo vigente;
-- anular (trashed toggle) reabre solo las vigencias que saldó ese documento y
+- anular reabre solo las vigencias que saldó ese documento y
   encola la reversa del comprobante; restaurar vuelve a verificarlas;
 - el comprobante se envía por vigencia y concepto mediante el job en cola
   `PostSettlementVoucher`.
@@ -926,7 +937,7 @@ GET  /predial                                           → búsqueda de predios
 GET  /predial/buscar                                    → resultado de búsqueda
 GET  /predial/{property}                                → detalle del predio
 POST /predial/{property}/pagar                          → iniciar pago electrónico
-GET  /predial/{property}/pago/{electronicPayment}       → resultado del pago
+GET  /predial/pago/{electronicPayment}       → resultado del pago
 GET  /predial/{property}/facturas/{invoice}/descargar   → descarga de factura
 GET  /predial/{property}/estados/{account}/descargar    → descarga de estado de cuenta
 ```

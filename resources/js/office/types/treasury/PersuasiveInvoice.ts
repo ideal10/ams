@@ -1,5 +1,5 @@
 import type { Timestamps } from '@/shared/types/Timestamps';
-import type { SoftDeletes } from '@/shared/types/SoftDeletes';
+import type { Annullable } from '@/office/types/treasury/Annullable';
 import type { PropertyTaxAssessment } from '@/office/types/treasury/PropertyTaxAssessment';
 import type { Property } from '@/office/types/treasury/Property';
 
@@ -24,4 +24,4 @@ export type PersuasiveInvoice = {
     paid_at?: string | null;
     assessments?: Array<PropertyTaxAssessment>;
     property?: Property;
-} & Timestamps & SoftDeletes;
+} & Timestamps & Annullable;

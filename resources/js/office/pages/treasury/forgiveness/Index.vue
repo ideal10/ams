@@ -68,8 +68,8 @@ const columns: UiColumn[] = [
                 <template #cell-years="{ row }"><span class="text-note text-muted">{{ formatYears(row.years) }}</span></template>
                 <template #cell-state="{ row }">
                     <StatusBadge
-                        :label="row.deleted_at ? 'Anulada' : 'Activa'"
-                        :variant="row.deleted_at ? 'secondary' : 'primary'"
+                        :label="row.annulled_at ? 'Anulada' : 'Activa'"
+                        :variant="row.annulled_at ? 'secondary' : 'primary'"
                     ></StatusBadge>
                 </template>
                 <template #cell-actions="{ row }">

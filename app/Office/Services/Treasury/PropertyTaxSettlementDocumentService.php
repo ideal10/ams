@@ -115,10 +115,19 @@ class PropertyTaxSettlementDocumentService
 
     public function annul(Forgiveness|Exemption $document): void
     {
-        DB::transaction(function () use ($document): void {
-            $this->settlement_service->unsettle($document);
-            $document->delete();
+        $annulled = DB::transaction(function () use ($document): bool {
+            $annulled = $document->annul();
+
+            if ($annulled) {
+                $this->settlement_service->unsettle($document);
+            }
+
+            return $annulled;
         });
+
+        if (! $annulled) {
+            return;
+        }
 
         if ($document->financiero_synced_at !== null || $document->financiero_sync_error !== null) {
             PostSettlementVoucher::dispatch($document, reversal: true)->afterCommit();
@@ -138,7 +147,7 @@ class PropertyTaxSettlementDocumentService
 
             $this->settlement_service->assertYearsSettleable($property, $years);
 
-            $document->restore();
+            $document->reinstate();
             $this->settlement_service->settle($document, $property, $years);
         });
 

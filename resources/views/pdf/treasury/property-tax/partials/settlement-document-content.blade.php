@@ -18,7 +18,7 @@
     'document_ip' => $document->ip,
 ])
 
-@if($document->deleted_at)
+@if($document->annulled_at)
     <div class="doc-state">anulado</div>
 @endif
 

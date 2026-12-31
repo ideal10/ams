@@ -34,6 +34,8 @@ class OfficeRoutingTest extends TestCase
             'office.treasury.interest_rates.destroy',
             'office.treasury.interest_rates.active_toggle',
             // Transactional resources — keep trashed_toggle (SoftDeletes lifecycle)
+            'office.treasury.properties.invoices.annul',
+            'office.treasury.properties.invoices.restore',
             'office.treasury.properties.account_statements.create',
             'office.treasury.properties.account_statements.index',
             'office.treasury.properties.assessments.create',

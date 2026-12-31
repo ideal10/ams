@@ -102,6 +102,7 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
         $pdfPaths = [];
 
         $batch->persuasiveInvoices()
+            ->notAnnulled()
             ->with(['property', 'assessments.details.conceptRate.concept', 'assessments.record'])
             ->orderBy('consecutive')
             ->lazy(50)
@@ -176,7 +177,7 @@ class GenerateMassPersuasiveInvoiceDocuments implements ShouldBeUnique, ShouldQu
                 'El proceso que generaba los documentos terminó abruptamente tras procesar %d de %d facturas, '
                 .'sin reportar un error (por ejemplo, el sistema operativo lo detuvo por falta de memoria o el servidor se reinició).',
                 $batch->documents_processed_count ?? 0,
-                $batch->persuasiveInvoices()->count(),
+                $batch->persuasiveInvoices()->notAnnulled()->count(),
             )
             : $exception->getMessage();
 

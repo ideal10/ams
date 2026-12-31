@@ -35,7 +35,7 @@
             'document_ip' => $authorizedInvoice->ip,
         ])
 
-        @if($authorizedInvoice->deleted_at)
+        @if($authorizedInvoice->annulled_at)
             <div class="doc-state">anulado</div>
         @endif
 

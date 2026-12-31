@@ -228,13 +228,13 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     {
         Http::fake(['*/cash-receipt*' => Http::response(['valid' => true])]);
         $annulled = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1, 'cash_receipt_number' => '4521']);
-        $annulled->delete();
+        $annulled->annul();
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $this->property), ['cash_receipt_number' => '4521'])
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(1, ClearanceCertificate::count());
+        $this->assertSame(1, ClearanceCertificate::notAnnulled()->count());
     }
 
     public function test_store_fails_with_a_clear_error_when_financiero_cannot_verify_the_receipt(): void
@@ -451,20 +451,20 @@ class ClearanceCertificateControllerTest extends TenantTestCase
         $response->assertHeader('content-type', 'application/pdf');
     }
 
-    public function test_trashed_toggle_soft_deletes_then_restores(): void
+    public function test_it_can_be_annulled_and_restored(): void
     {
         $certificate = ClearanceCertificate::create(['property_id' => $this->property->id, 'consecutive' => 1]);
 
         $response = $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.clearance_certificates.trashed_toggle', [$this->property, $certificate]));
+            ->post(route('office.treasury.properties.clearance_certificates.annul', [$this->property, $certificate]));
 
         $response->assertRedirect();
-        $this->assertSoftDeleted('property_tax_clearance_certificates', ['id' => $certificate->id]);
+        $this->assertTrue($certificate->fresh()->isAnnulled());
 
         $response = $this->actingAs($this->user, 'office')
-            ->patch(route('office.treasury.properties.clearance_certificates.trashed_toggle', [$this->property, $certificate]));
+            ->post(route('office.treasury.properties.clearance_certificates.restore', [$this->property, $certificate]));
 
         $response->assertRedirect();
-        $this->assertDatabaseHas('property_tax_clearance_certificates', ['id' => $certificate->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('property_tax_clearance_certificates', ['id' => $certificate->id, 'annulled_at' => null]);
     }
 }

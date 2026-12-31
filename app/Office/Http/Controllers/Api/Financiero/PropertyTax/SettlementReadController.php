@@ -38,8 +38,8 @@ class SettlementReadController extends Controller
         ];
 
         $query = $validated['kind'] === 'forgiveness'
-            ? Forgiveness::withTrashed()
-            : Exemption::withTrashed()->where('kind', $validated['kind']);
+            ? Forgiveness::query()
+            : Exemption::where('kind', $validated['kind']);
 
         $settlements = $query->with($relations)
             ->whereDate('created_at', '>=', $validated['from'])

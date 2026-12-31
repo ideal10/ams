@@ -15,7 +15,7 @@
     'document_ip' => $clearanceCertificate->ip,
 ])
 
-@if($clearanceCertificate->deleted_at)
+@if($clearanceCertificate->annulled_at)
     <div class="doc-state">anulado</div>
 @endif
 

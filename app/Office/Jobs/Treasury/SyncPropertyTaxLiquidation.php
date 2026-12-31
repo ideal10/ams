@@ -43,7 +43,7 @@ class SyncPropertyTaxLiquidation implements ShouldQueue
 
     public function handle(FinancieroPropertyTaxLiquidation $liquidation): void
     {
-        $invoice = InvoiceSeries::findByConsecutive($this->invoiceConsecutive, withTrashed: true);
+        $invoice = InvoiceSeries::findByConsecutive($this->invoiceConsecutive, withAnnulled: true);
 
         try {
             if ($invoice === null) {

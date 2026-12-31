@@ -10,6 +10,7 @@ use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
@@ -82,7 +83,7 @@ class DocumentController extends Controller
 
         $model = ($validated['document_type'] ?? 'invoice') === 'invoice' ? Invoice::class : AuthorizedInvoice::class;
 
-        $query = $model::withTrashed()
+        $query = $model::query()
             ->with(BridgePresenter::documentRelations())
             ->when($validated['issued_from'] ?? null, fn (Builder $query, $from) => $query->whereDate('created_at', '>=', $from))
             ->when($validated['issued_to'] ?? null, fn (Builder $query, $to) => $query->whereDate('created_at', '<=', $to))
@@ -91,9 +92,9 @@ class DocumentController extends Controller
                 Property::withTrashed()->where('cadastral_code', $code)->select('id'),
             ))
             ->when($validated['state'] ?? null, fn (Builder $query, $state) => match ($state) {
-                'annulled' => $query->onlyTrashed(),
-                'paid' => $query->withoutTrashed()->whereNotNull('paid_at'),
-                'open' => $query->withoutTrashed()->whereNull('paid_at'),
+                'annulled' => $query->annulled(),
+                'paid' => $query->notAnnulled()->whereNotNull('paid_at'),
+                'open' => $query->notAnnulled()->whereNull('paid_at'),
             })
             ->orderBy('consecutive');
 
@@ -110,11 +111,11 @@ class DocumentController extends Controller
      * ones included.
      *
      * @param  list<int>  $consecutives
-     * @return \Illuminate\Support\Collection<int, Invoice|AuthorizedInvoice>
+     * @return Collection<int, Invoice|AuthorizedInvoice>
      */
     private function documents(array $consecutives)
     {
-        $fetch = fn (string $model) => $model::withTrashed()
+        $fetch = fn (string $model) => $model::query()
             ->with(BridgePresenter::documentRelations())
             ->whereIn('consecutive', $consecutives)
             ->get();
@@ -126,8 +127,8 @@ class DocumentController extends Controller
     {
         $aggregate = $direction === '<' ? 'max' : 'min';
         $candidates = array_filter([
-            Invoice::withTrashed()->where('consecutive', $direction, $consecutive)->{$aggregate}('consecutive'),
-            AuthorizedInvoice::withTrashed()->where('consecutive', $direction, $consecutive)->{$aggregate}('consecutive'),
+            Invoice::query()->where('consecutive', $direction, $consecutive)->{$aggregate}('consecutive'),
+            AuthorizedInvoice::query()->where('consecutive', $direction, $consecutive)->{$aggregate}('consecutive'),
         ], fn ($value) => $value !== null);
 
         if ($candidates === []) {

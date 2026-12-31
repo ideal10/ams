@@ -99,6 +99,7 @@ class PropertyTaxController extends Controller
             ->get(['id', 'consecutive', 'years', 'valid_before', 'created_at']);
 
         $clearanceCertificates = $property->clearanceCertificates()
+            ->notAnnulled()
             ->orderByDesc('created_at')
             ->get(['id', 'consecutive', 'valid_until', 'created_at']);
 
@@ -125,7 +126,7 @@ class PropertyTaxController extends Controller
 
     public function downloadInvoice(Property $property, Invoice $invoice, Request $request): HttpResponse
     {
-        abort_if($invoice->property_id !== $property->id, 404);
+        abort_if($invoice->property_id !== $property->id || $invoice->isAnnulled(), 404);
 
         $invoice->load('assessments.details.conceptRate.concept', 'assessments.record', 'property');
 
@@ -140,7 +141,7 @@ class PropertyTaxController extends Controller
 
     public function downloadAuthorizedInvoice(Property $property, AuthorizedInvoice $authorizedInvoice, Request $request): HttpResponse
     {
-        abort_if($authorizedInvoice->property_id !== $property->id, 404);
+        abort_if($authorizedInvoice->property_id !== $property->id || $authorizedInvoice->isAnnulled(), 404);
 
         $authorizedInvoice->load('assessments.details.conceptRate.concept');
 
@@ -172,11 +173,11 @@ class PropertyTaxController extends Controller
     }
 
     /**
-     * Annulled certificates are not served (soft-deleted rows do not bind).
+     * Annulled certificates are not served.
      */
     public function downloadClearanceCertificate(Property $property, ClearanceCertificate $clearance_certificate, Request $request): HttpResponse
     {
-        abort_if($clearance_certificate->property_id !== $property->id, 404);
+        abort_if($clearance_certificate->property_id !== $property->id || $clearance_certificate->isAnnulled(), 404);
 
         return Pdf::view(
             'pdf.treasury.property-tax.ClearanceCertificate',

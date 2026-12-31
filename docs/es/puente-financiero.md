@@ -147,6 +147,8 @@ el `cierre` del abono y el `id_recaudo` del recibo, y el reflejo le da a
 Financiero las filas de `tesoliquidapredial*`. Una reversión verifica el
 documento (`GET documents/{consecutive}`) y luego llama
 `DELETE invoices/{consecutive}/payment-receipt` y `DELETE invoices/{consecutive}`.
+Esa última llamada anula la factura. Responde 409 con el motivo mientras la
+factura esté pagada o tenga un pago electrónico en proceso, así que el recibo va primero.
 Ver `SettledYearsInvoice` en Financiero.
 
 ### Cuotas de acuerdo pagadas por eCollect

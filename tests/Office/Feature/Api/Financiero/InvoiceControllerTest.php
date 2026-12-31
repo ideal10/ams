@@ -27,9 +27,9 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 41))
             ->assertOk()
-            ->assertJsonStructure(['deleted_at']);
+            ->assertJsonStructure(['annulled_at']);
 
-        $this->assertSoftDeleted('property_tax_invoices', ['id' => $invoice->id]);
+        $this->assertTrue($invoice->fresh()->isAnnulled());
     }
 
     public function test_destroy_is_idempotent(): void
@@ -40,8 +40,21 @@ class InvoiceControllerTest extends TenantTestCase
         $first = $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 41))->assertOk();
         $second = $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 41))->assertOk();
 
-        $this->assertNotNull($first->json('deleted_at'));
-        $this->assertSame($first->json('deleted_at'), $second->json('deleted_at'));
+        $this->assertNotNull($first->json('annulled_at'));
+        $this->assertSame($first->json('annulled_at'), $second->json('annulled_at'));
+    }
+
+    public function test_destroy_refuses_a_paid_invoice(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeInvoice(consecutive: 41);
+        $invoice->forceFill(['paid_at' => now()])->save();
+
+        $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 41))
+            ->assertConflict()
+            ->assertJsonPath('message', __('exceptions.office.treasury.property_tax.cannot_annul_paid_invoice'));
+
+        $this->assertFalse($invoice->fresh()->isAnnulled());
     }
 
     public function test_destroy_requires_the_write_ability(): void
@@ -51,7 +64,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 41))->assertForbidden();
 
-        $this->assertNull($invoice->fresh()->deleted_at);
+        $this->assertNull($invoice->fresh()->annulled_at);
     }
 
     public function test_destroy_returns_not_found_for_an_unknown_consecutive(): void
@@ -75,7 +88,7 @@ class InvoiceControllerTest extends TenantTestCase
 
         $this->deleteJson(route('office.api.financiero.property-tax.invoices.destroy', 42))->assertOk();
 
-        $this->assertSoftDeleted('property_tax_authorized_invoices', ['id' => $authorized->id]);
+        $this->assertTrue($authorized->fresh()->isAnnulled());
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === 42);
     }
 }

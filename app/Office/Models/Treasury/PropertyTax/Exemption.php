@@ -7,6 +7,7 @@ use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
@@ -15,7 +16,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Money\Money;
 
 /**
@@ -40,13 +40,13 @@ use Money\Money;
  * @property CarbonInterface|null $financiero_synced_at
  * @property string|null $financiero_sync_error
  * @property array<int> $years Fiscal years exempted
- * @property CarbonInterface|null $deleted_at
+ * @property CarbonInterface|null $annulled_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
 class Exemption extends Model
 {
-    use AuditsChanges, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords, SoftDeletes;
+    use AuditsChanges, HasAnnulment, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords;
 
     protected $table = 'property_tax_exemptions';
 
@@ -64,12 +64,12 @@ class Exemption extends Model
     }
 
     /**
-     * Soft-deleted rows are counted, so an annulled exemption keeps its number.
+     * Annulled rows are counted too, so an annulled exemption keeps its number.
      * The row lock only holds inside a transaction.
      */
     public static function nextConsecutiveFor(ExemptionKind $kind): int
     {
-        return ((int) static::withTrashed()->where('kind', $kind)->lockForUpdate()->max('consecutive')) + 1;
+        return ((int) static::query()->where('kind', $kind)->lockForUpdate()->max('consecutive')) + 1;
     }
 
     public function property(): BelongsTo

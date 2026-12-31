@@ -122,9 +122,9 @@ class PersuasiveInvoiceGenerationController extends Controller
             return redirect()->back()->withErrors(['regenerate' => 'This generation cannot be regenerated while it is pending or processing.']);
         }
 
-        $persuasiveInvoiceGeneration->persuasiveInvoices()->get()->each(function (PersuasiveInvoice $invoice) {
+        $persuasiveInvoiceGeneration->persuasiveInvoices()->notAnnulled()->get()->each(function (PersuasiveInvoice $invoice) {
             $invoice->assessments()->detach();
-            $invoice->forceDelete();
+            $invoice->delete();
         });
 
         if ($persuasiveInvoiceGeneration->folder !== null) {

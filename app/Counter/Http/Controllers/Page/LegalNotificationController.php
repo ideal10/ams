@@ -122,7 +122,7 @@ class LegalNotificationController extends Controller
             ->selectRaw('id')
             ->fromSub(function ($query) {
                 $query->from('property_tax_persuasive_invoices')
-                    ->whereNull('deleted_at')
+                    ->whereNull('annulled_at')
                     ->selectRaw('id, ROW_NUMBER() OVER (PARTITION BY consecutive ORDER BY created_at DESC, id DESC) as rn');
             }, 'ranked')
             ->where('rn', 1);

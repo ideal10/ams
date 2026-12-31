@@ -90,7 +90,7 @@
 @endphp
 
 @unless($inBundle)
-    @if($invoice->deleted_at)
+    @if($invoice->annulled_at)
         <div class="state">anulado</div>
     @endif
 

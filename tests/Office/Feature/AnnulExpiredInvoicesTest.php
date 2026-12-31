@@ -45,8 +45,8 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        $this->assertNull($dueToday->fresh()->deleted_at);
-        $this->assertSoftDeleted('property_tax_invoices', ['id' => $dueYesterday->id]);
+        $this->assertNull($dueToday->fresh()->annulled_at);
+        $this->assertTrue($dueYesterday->fresh()->isAnnulled());
 
         Carbon::setTestNow();
     }
@@ -71,7 +71,7 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        $this->assertNull($invoice->fresh()->deleted_at);
+        $this->assertNull($invoice->fresh()->annulled_at);
     }
 
     public function test_abandoned_open_payment_does_not_keep_an_expired_invoice_alive(): void
@@ -83,7 +83,7 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        $this->assertSoftDeleted('property_tax_invoices', ['id' => $invoice->id]);
+        $this->assertTrue($invoice->fresh()->isAnnulled());
     }
 
     public function test_a_failing_tenant_does_not_stop_the_others_and_is_reported(): void
@@ -95,7 +95,7 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         tenancy()->initialize($this->tenant);
 
-        $this->assertSoftDeleted('property_tax_invoices', ['id' => $expired->id]);
+        $this->assertTrue($expired->fresh()->isAnnulled());
     }
 
     public function test_expired_authorized_invoices_are_annulled_and_synced_like_invoices(): void
@@ -108,9 +108,9 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        $this->assertSoftDeleted('property_tax_authorized_invoices', ['id' => $expired->id]);
-        $this->assertNull($current->fresh()->deleted_at);
-        $this->assertNull($paid->fresh()->deleted_at);
+        $this->assertTrue($expired->fresh()->isAnnulled());
+        $this->assertNull($current->fresh()->annulled_at);
+        $this->assertNull($paid->fresh()->annulled_at);
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, 1);
         Queue::assertPushed(SyncPropertyTaxLiquidation::class, fn ($job) => $job->invoiceConsecutive === $expired->consecutive);
     }
@@ -122,7 +122,7 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
         $this->annul();
 
-        $this->assertNull($expired->fresh()->deleted_at);
+        $this->assertNull($expired->fresh()->annulled_at);
     }
 
     private function authorizedInvoice(Carbon $dueDate, array $overrides = []): AuthorizedInvoice

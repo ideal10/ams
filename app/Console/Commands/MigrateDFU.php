@@ -2336,7 +2336,7 @@ class MigrateDFU extends Command
                                 'ip' => $row->ip ?? '',
                                 'due_date' => $dueDate,
                                 'paid_at' => ($data['factura_pagada'] ?? false) ? (LegacyTimestamps::event($row->updated_at, offsetHours: $updatedOffsetHours)) : null,
-                                'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                                'annulled_at' => LegacyTimestamps::event($row->deleted_at, false),
                                 'created_at' => LegacyTimestamps::event($row->created_at, offsetHours: $offsetHours),
                                 'updated_at' => LegacyTimestamps::event($row->updated_at, offsetHours: $updatedOffsetHours),
                                 'administrative_charge' => null, // set from the charge found in the vigencias, below
@@ -2803,7 +2803,7 @@ class MigrateDFU extends Command
                     'due_date' => null,
                     'ip' => $row->ip ?? '',
                     'paid_at' => null,
-                    'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                    'annulled_at' => LegacyTimestamps::event($row->deleted_at, false),
                     'created_at' => $createdAt,
                     'updated_at' => LegacyTimestamps::event($row->updated_at),
                 ];
@@ -3024,7 +3024,7 @@ class MigrateDFU extends Command
                         'purpose' => $this->clearancePurpose($data['concepto'] ?? null, $row->id, $longPurposes),
                         'cash_receipt_number' => ((int) ($data['tesorecibocaja_id'] ?? 0)) > 0 ? (string) (int) $data['tesorecibocaja_id'] : null,
                         'ip' => $row->ip ?? null,
-                        'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                        'annulled_at' => LegacyTimestamps::event($row->deleted_at, false),
                         'created_at' => LegacyTimestamps::event($row->created_at),
                         'updated_at' => LegacyTimestamps::event($row->updated_at),
                     ];
@@ -3088,7 +3088,7 @@ class MigrateDFU extends Command
                 'consecutive' => $row->id,
                 'ip' => $row->ip ?? null,
                 'created_by' => isset($row->user_id) ? ($this->userIdMap[(string) $row->user_id] ?? null) : null,
-                'deleted_at' => LegacyTimestamps::event($row->deleted_at, false),
+                'annulled_at' => LegacyTimestamps::event($row->deleted_at, false),
                 'created_at' => LegacyTimestamps::event($row->created_at),
                 'updated_at' => LegacyTimestamps::event($row->updated_at),
             ];
@@ -3103,7 +3103,7 @@ class MigrateDFU extends Command
 
             // v0.1 marked a prescribed year as paid (pagado); v0.2 links it to the forgiveness that settled it.
             foreach ($inserts as $forgiveness) {
-                if ($forgiveness['deleted_at'] === null && $forgiveness['property_id'] !== null && $forgiveness['years'] !== null) {
+                if ($forgiveness['annulled_at'] === null && $forgiveness['property_id'] !== null && $forgiveness['years'] !== null) {
                     $settledRecords += $this->settleMigratedRecords(
                         Forgiveness::class,
                         $forgiveness['id'],
