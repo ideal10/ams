@@ -13,20 +13,18 @@ use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingHandlers;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingOrder;
 use Closure;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 use Tests\TenantTestCase;
-use Throwable;
 
 /**
  * An electronic payment can leave SUCCEEDED and come back at any moment of its
@@ -41,7 +39,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     /** The latest booking Financiero holds: its cycle and whether it was reversed. */
     private ?array $booking = null;
 
-    /** How Financiero answers: `ok`, `error` (refuses), `timeout` (books, but AMS never hears), `redirect` or `html` (it lacks the endpoint), or `unconfirmed` (no outcome). */
+    /** How Financiero answers: `ok`, `error` (refuses), `config` (refuses the token), `timeout` (books, but AMS never hears), `redirect` or `html` (it is not there), or `unconfirmed` (no outcome). */
     private string $financiero = 'ok';
 
     /** @var list<array{Request, int}> Calls AMS gave up on that Financiero is still working on, and when they finish */
@@ -61,11 +59,12 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
         // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
         $this->enableTenantFeatures();
+        $this->financieroSpeaks();
 
         Queue::fake();
         Http::fake(function (Request $request) {
             if (! str_contains($request->url(), 'voucher')) {
-                return Http::response(['ok' => true]);
+                return Http::response(['ok' => true, 'outcome' => 'ready', 'contract' => 1, 'capabilities' => ['booking_cycles', 'electronic_reversal']]);
             }
 
             $this->finishInFlightCalls();
@@ -81,15 +80,16 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
             }
 
             if ($this->periodOpenFor !== null && str_ends_with($request->url(), '-reversal') && ($request->data()['user_document'] ?? null) !== $this->periodOpenFor) {
-                return Http::response(['error' => 'closed period'], 422);
+                return $this->refusal(422, 'data.period_closed');
             }
 
             return match ($this->financiero) {
-                'error' => Http::response(['error' => 'closed period'], 422),
+                'error' => $this->refusal(422, 'data.period_closed'),
+                'config' => $this->refusal(403, 'config.token_invalid'),
                 'redirect' => Http::response('', 302, ['Location' => 'http://financiero.test/principal/inicio']),
                 'html' => Http::response('<html><body>Login</body></html>', 200, ['Content-Type' => 'text/html']),
                 'unconfirmed' => Http::response(['ok' => true]),
-                default => Http::response($this->apply($request)),
+                default => $this->answer($this->apply($request)),
             };
         });
     }
@@ -151,8 +151,8 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
         $this->duringCall = function () use ($payment): void {
             $payment->updateStatus(TransactionStatus::CANCELLED);
-            $job = $this->runJob($this->reversal(0));
-            $this->assertNotNull($job->job->releaseDelay);
+            $this->runJob($this->reversal(0));
+            $this->assertComesBackIn($this->reversal(0), FinancieroPostingOrder::IN_FLIGHT_MINUTES * 60);
         };
         $this->runJob($voucher);
 
@@ -193,10 +193,10 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->financiero = 'ok';
         $payment->updateStatus(TransactionStatus::CANCELLED);
 
-        $job = $this->runJob($this->reversal(0));
+        $this->runJob($this->reversal(0));
 
         $this->assertSame(['voucher:0'], $this->calls);
-        $this->assertEqualsWithDelta(FinancieroPostingOrder::IN_FLIGHT_MINUTES * 60, $job->job->releaseDelay, 5);
+        $this->assertComesBackIn($this->reversal(0), FinancieroPostingOrder::IN_FLIGHT_MINUTES * 60);
 
         $this->travel(FinancieroPostingOrder::IN_FLIGHT_MINUTES + 1)->minutes();
         $this->runPending();
@@ -215,7 +215,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $payment->updateStatus(TransactionStatus::CANCELLED);
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
 
-        // The queue's own retry of the first voucher, late.
+        // A job of the first voucher, late.
         $this->runJob($this->voucher(0));
         $this->assertSame(['voucher:0'], $this->calls);
         $this->assertSame(FinancieroPostingStatus::SKIPPED, $this->voucher(0)->status);
@@ -241,7 +241,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
         $this->assertSame(['voucher:0', 'reversal:0'], $this->calls);
         $this->assertTrue($this->reversal(0)->isRetryable());
-        $this->assertStringContainsString('closed period', $this->reversal(0)->last_error);
+        $this->assertStringContainsString('data.period_closed', $this->reversal(0)->last_error);
         $this->assertSame([$this->reversal(0)->id], FinancieroPosting::needingAttention()->pluck('id')->all());
 
         $this->reversal(0)->update(['status' => FinancieroPostingStatus::PENDING]);
@@ -292,7 +292,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     }
 
     #[DataProvider('answersThatConfirmNoReversal')]
-    public function test_a_reversal_financiero_does_not_confirm_fails_and_holds_the_next_voucher_back(string $answer, string $kind): void
+    public function test_a_reversal_financiero_does_not_confirm_is_tried_again_and_holds_the_next_voucher_back(string $answer, string $kind): void
     {
         $payment = $this->payment($kind);
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
@@ -301,9 +301,9 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->financiero = $answer;
         $this->runJob($this->reversal(0));
 
-        $this->assertSame(FinancieroPostingStatus::FAILED, $this->reversal(0)->status);
+        $this->assertSame(FinancieroPostingStatus::PENDING, $this->reversal(0)->status);
+        $this->assertSame('temporary.unreadable', $this->reversal(0)->error_code);
         $this->assertNotEmpty($this->reversal(0)->last_error);
-        $this->assertSame([$this->reversal(0)->id], FinancieroPosting::needingAttention()->pluck('id')->all());
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'principal/inicio'));
         $kind === 'ica' && $this->assertSame(900, $payment->payable->fresh()->financiero_receipt_id);
 
@@ -329,15 +329,17 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     }
 
     #[DataProvider('answersThatConfirmNoBooking')]
-    public function test_a_voucher_financiero_does_not_confirm_fails(string $answer, string $kind): void
+    public function test_a_voucher_financiero_does_not_confirm_is_tried_again(string $answer, string $kind): void
     {
         $this->payment($kind)->updateStatus(TransactionStatus::SUCCEEDED);
         $this->financiero = $answer;
         $this->runJob($this->voucher(0));
 
-        $this->assertSame(FinancieroPostingStatus::FAILED, $this->voucher(0)->status);
+        $this->assertSame(FinancieroPostingStatus::PENDING, $this->voucher(0)->status);
+        $this->assertSame('temporary.unreadable', $this->voucher(0)->error_code);
 
         $this->financiero = 'ok';
+        $this->travel(1)->minutes();
         $this->runJob($this->voucher(0));
 
         $this->assertSame(FinancieroPostingStatus::POSTED, $this->voucher(0)->status);
@@ -400,7 +402,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->runJob($this->voucher(0));
 
         $this->assertSame(FinancieroPostingStatus::FAILED, $this->voucher(0)->status);
-        $this->assertStringContainsString('already reversed', $this->voucher(0)->last_error);
+        $this->assertSame('data.booking_reversed', $this->voucher(0)->error_code);
     }
 
     public function test_a_job_from_before_the_posting_log_does_not_book_a_withdrawn_payment(): void
@@ -458,14 +460,14 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
         $this->runJob($this->voucher(0));
 
         $this->assertSame(FinancieroPostingStatus::FAILED, $this->voucher(0)->status);
-        $this->assertStringContainsString('no longer exists', $this->voucher(0)->last_error);
+        $this->assertStringContainsString('ya no existe', $this->voucher(0)->last_error);
         $this->assertSame([], $this->calls);
     }
 
     /**
      * Random lives of one payment: it succeeds and is withdrawn at any moment,
-     * jobs run in any order, late or twice, and Financiero answers, refuses or
-     * times out and books minutes later.
+     * jobs run in any order, late or twice, and Financiero answers, refuses,
+     * stops the whole entity, or times out and books minutes later.
      */
     public function test_financiero_always_ends_up_agreeing_with_the_payment(): void
     {
@@ -479,7 +481,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
             $history = [];
 
             for ($step = 0; $step < 25; $step++) {
-                $this->financiero = ['ok', 'ok', 'error', 'timeout'][mt_rand(0, 3)];
+                $this->financiero = ['ok', 'ok', 'ok', 'error', 'timeout', 'timeout', 'config', 'html'][mt_rand(0, 7)];
                 $action = mt_rand(0, 9);
 
                 if ($action <= 3) {
@@ -500,6 +502,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
             for ($round = 0; $round < 30 && FinancieroPosting::whereIn('status', [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::FAILED])->exists(); $round++) {
                 $this->travel(16)->minutes();
+                app(FinancieroPostingDispatcher::class)->probe();
                 FinancieroPosting::whereIn('status', [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::FAILED])->get()->each(fn (FinancieroPosting $posting) => $this->runJob($posting));
             }
 
@@ -525,29 +528,41 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
         if (str_ends_with($request->url(), '-reversal')) {
             if ($this->booking === null || $this->booking['cycle'] !== $cycle) {
-                return ['ok' => true, 'nothing_to_reverse' => true];
+                return ['outcome' => 'nothing_to_reverse'];
             }
 
-            if ($this->booking['reversed']) {
-                return ['ok' => true, 'already_reversed' => true];
-            }
-
+            $isReplay = $this->booking['reversed'];
             $this->booking['reversed'] = true;
 
-            return ['ok' => true, 'reversed' => true];
+            return ['outcome' => 'reversed', 'replayed' => $isReplay];
         }
 
         if ($this->booking !== null && ! $this->booking['reversed']) {
-            return ['ok' => true, 'already_processed' => true];
+            return ['outcome' => 'booked', 'replayed' => true];
         }
 
         if ($this->booking !== null && $cycle <= $this->booking['cycle']) {
-            return ['ok' => true, 'already_reversed' => true];
+            return ['code' => 'data.booking_reversed'];
         }
 
         $this->booking = ['cycle' => $cycle, 'reversed' => false];
 
-        return ['ok' => true, 'id_recibos' => 900 + $cycle];
+        return ['outcome' => 'booked', 'id_recibos' => 900 + $cycle];
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     */
+    private function answer(array $result): PromiseInterface
+    {
+        return isset($result['code'])
+            ? $this->refusal(409, $result['code'])
+            : Http::response(['ok' => true, 'code' => null, 'retryable' => false, 'message' => 'Hecho.', ...$result]);
+    }
+
+    private function refusal(int $status, string $code): PromiseInterface
+    {
+        return Http::response(['ok' => false, 'outcome' => null, 'code' => $code, 'retryable' => false, 'message' => "Refused: {$code}", 'error' => "Refused: {$code}"], $status);
     }
 
     private function finishInFlightCalls(): void
@@ -563,19 +578,14 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
     /**
      * Runs a posting's job once, as a queue worker would.
      */
-    private function runJob(FinancieroPosting $posting, ?string $triggeredBy = null): ProcessFinancieroPosting
+    private function runJob(FinancieroPosting $posting, ?string $triggeredBy = null): void
     {
-        $job = (new ProcessFinancieroPosting($posting, $triggeredBy))->withFakeQueueInteractions();
+        app()->call([(new ProcessFinancieroPosting($posting, $triggeredBy))->withFakeQueueInteractions(), 'handle']);
+    }
 
-        try {
-            $job->handle(app(FinancieroPostingHandlers::class), app(FinancieroPostingOrder::class));
-        } catch (Throwable $e) {
-            if (! $e instanceof ConnectionException && ! $e instanceof RequestException && ! $e instanceof RuntimeException) {
-                throw $e;
-            }
-        }
-
-        return $job;
+    private function assertComesBackIn(FinancieroPosting $posting, int $seconds): void
+    {
+        Queue::assertPushed(ProcessFinancieroPosting::class, fn (ProcessFinancieroPosting $job): bool => $job->posting->is($posting) && abs($job->delay - $seconds) <= 5);
     }
 
     /**

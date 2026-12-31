@@ -4,27 +4,33 @@ namespace App\Console\Commands;
 
 use App\Enums\TenantFeature;
 use App\Models\Tenant;
-use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
-use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
+use App\Office\Services\Financiero\Bridge\BridgeHealth;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Queues again the Financiero postings no worker is sending: pending for a
- * while (their job was lost, e.g. on a deploy) or processing for too long (the
- * worker died). Failed postings are left to the queue's own retries and to
- * staff, who retry them from the postings screen.
+ * Keeps the Financiero postings moving: asks each Financiero what it can take,
+ * tries again the message that paused an entity, releases the ones that waited
+ * for a newer Financiero, and queues the ones no worker is sending: past their
+ * time (their job was lost, e.g. on a deploy) or processing for too long (the
+ * worker died). Failed postings are left to staff, who retry them from the
+ * postings screen.
  */
 class DispatchStalledFinancieroPostings extends Command
 {
+    /** Minutes an answer about Financiero's health is trusted. */
+    private const HEALTH_MINUTES = 5;
+
     protected $signature = 'treasury:dispatch-stalled-postings
         {--tenant= : Only process the given tenant ID (defaults to all active tenants)}
-        {--minutes=10 : How long a posting may stay pending before it is queued again}';
+        {--minutes=10 : How long a posting may be past its time before it is queued again}';
 
-    protected $description = 'Queue again the Financiero postings whose queue job was lost or whose worker died';
+    protected $description = 'Send the Financiero postings that wait, are paused or lost their queue job';
 
-    public function handle(): int
+    public function handle(BridgeHealth $health, FinancieroPostingDispatcher $dispatcher): int
     {
         $tenants = $this->option('tenant')
             ? Tenant::where('id', $this->option('tenant'))->get()
@@ -42,17 +48,15 @@ class DispatchStalledFinancieroPostings extends Command
             try {
                 tenancy()->initialize($tenant);
 
-                $dispatched = 0;
+                if (! FinancieroBridgeState::current()->checked_at?->gt(now()->subMinutes(self::HEALTH_MINUTES))) {
+                    $health->refresh();
+                }
 
-                FinancieroPosting::query()
-                    ->stalled((int) $this->option('minutes'))
-                    ->lazyById()
-                    ->each(function (FinancieroPosting $posting) use (&$dispatched): void {
-                        ProcessFinancieroPosting::dispatch($posting);
-                        $dispatched++;
-                    });
+                $dispatcher->probe();
+                $released = $dispatcher->releaseWaiting();
+                $dispatched = $dispatcher->dispatchDue((int) $this->option('minutes'));
 
-                $this->info("{$tenant->id}: {$dispatched} stalled posting(s) queued");
+                $this->info("{$tenant->id}: {$dispatched} stalled posting(s) queued, {$released} released");
             } catch (Throwable $e) {
                 $failed++;
 

@@ -4,11 +4,13 @@ namespace App\Office\Jobs\Treasury;
 
 use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
-use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Services\Financiero\Bridge\BridgeException;
+use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,7 +53,7 @@ class PostElectronicPaymentVoucher implements ShouldQueue
         return [30, 120, 600, 1800];
     }
 
-    public function handle(FinancieroElectronicPaymentVoucher $voucher, FinancieroPostingRecorder $postings): void
+    public function handle(FinancieroElectronicPaymentVoucher $voucher, FinancieroPostingRecorder $postings, FinancieroApiClient $client): void
     {
         if (TenantFeature::FinancieroPostingLog->active()) {
             $postings->queueFromLegacyJob($this->electronicPayment, FinancieroPostingOperation::VOUCHER);
@@ -66,8 +68,22 @@ class PostElectronicPaymentVoucher implements ShouldQueue
         }
 
         try {
-            if (! $voucher->post($payment)) {
+            $message = $voucher->voucher($payment);
+
+            if ($message === null) {
                 return;
+            }
+
+            $answer = $client->send($message);
+
+            if (! $answer->isDone()) {
+                throw new BridgeException($answer);
+            }
+
+            $payable = $payment->settledPayable();
+
+            if ($payable instanceof IcaPayment) {
+                $payable->forceFill(['financiero_receipt_id' => $answer->body['id_recibos'] ?? null])->save();
             }
         } catch (Throwable $e) {
             $this->record($payment, ['posted' => false, 'attempt' => $this->attempts(), 'error' => $e->getMessage()]);

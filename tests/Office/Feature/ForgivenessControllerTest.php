@@ -44,7 +44,7 @@ class ForgivenessControllerTest extends TenantTestCase
         Storage::fake('local');
         Http::fake(fn () => $this->financieroUnreachable
             ? Http::response(null, 500)
-            : Http::response(['ok' => true, 'numerotipo' => 77]));
+            : Http::response(['ok' => true, 'numerotipo' => 77, 'already_reversed' => false]));
 
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         $this->property = $this->makeBillablePropertyForYears([2018, 2019, 2026]);

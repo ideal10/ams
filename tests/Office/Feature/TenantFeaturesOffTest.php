@@ -4,8 +4,6 @@ namespace Tests\Office\Feature;
 
 use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\Permission;
-use App\Office\Enums\Treasury\FinancieroPostingOperation;
-use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
@@ -34,9 +32,8 @@ use Tests\TenantTestCase;
 
 /**
  * With every `TenantFeature` off (the default), AMS behaves as it did before
- * the ledger and the posting log, and only calls Financiero the way its
- * `master` line understands: the per-document jobs book, no ledger or posting
- * rows are written, no `main`-line field is sent, and their screens do not exist.
+ * the ledger and the posting log: the per-document jobs book, no ledger or
+ * posting rows are written, and their screens do not exist.
  */
 class TenantFeaturesOffTest extends TenantTestCase
 {
@@ -48,7 +45,7 @@ class TenantFeaturesOffTest extends TenantTestCase
     {
         parent::setUp();
 
-        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [5], 'numerotipo' => 77])]);
+        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [5], 'numerotipo' => 77, 'already_reversed' => false])]);
 
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
     }
@@ -72,7 +69,7 @@ class TenantFeaturesOffTest extends TenantTestCase
         $this->assertNothingWritten();
     }
 
-    public function test_an_electronic_payment_voucher_carries_no_booking_cycle(): void
+    public function test_an_electronic_payment_voucher_is_booked_in_its_first_cycle(): void
     {
         $payment = $this->electronicPayment();
 
@@ -80,7 +77,7 @@ class TenantFeaturesOffTest extends TenantTestCase
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/electronic-payment-voucher')
             && $request['electronic_payment_id'] === $payment->id
-            && ! array_key_exists('booking_cycle', $request->data()));
+            && $request['booking_cycle'] === 0);
         $this->assertSame(true, collect($payment->fresh()->service_data)->firstWhere('action', PostElectronicPaymentVoucher::SERVICE_DATA_ACTION)['data']['posted']);
     }
 
@@ -176,34 +173,6 @@ class TenantFeaturesOffTest extends TenantTestCase
                 ->expectsOutputToContain('skipped')
                 ->assertExitCode(0);
         }
-    }
-
-    public function test_with_the_posting_log_on_an_older_financiero_leaves_electronic_payment_reversals_to_staff(): void
-    {
-        $this->enableTenantFeatures(TenantFeature::FinancieroPostingLog);
-        Queue::fake();
-        $payment = $this->electronicPayment();
-        $payment->updateStatus(TransactionStatus::SUCCEEDED);
-        FinancieroPosting::query()->update(['status' => FinancieroPostingStatus::POSTED]);
-
-        $payment->updateStatus(TransactionStatus::CANCELLED);
-
-        $manual = FinancieroPosting::where('operation', FinancieroPostingOperation::MANUAL_BOOKING)->sole();
-        $this->assertSame(FinancieroPostingStatus::MANUAL_REQUIRED, $manual->status);
-        $this->assertSame(['booking_cycle' => 0], $manual->financiero_reference);
-        $this->assertSame(0, FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)->count());
-    }
-
-    public function test_with_the_posting_log_on_an_older_financiero_gets_no_booking_cycle(): void
-    {
-        $this->enableTenantFeatures(TenantFeature::FinancieroPostingLog);
-        $payment = $this->electronicPayment();
-
-        $payment->updateStatus(TransactionStatus::SUCCEEDED);
-
-        $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/electronic-payment-voucher')
-            && ! array_key_exists('booking_cycle', $request->data()));
     }
 
     public function test_a_feature_forced_off_stays_off_whatever_was_stored(): void

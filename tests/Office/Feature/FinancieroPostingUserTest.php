@@ -7,7 +7,6 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Office\Jobs\Treasury\PostSettlementVoucher;
-use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Ledger\LedgerEvent;
@@ -15,6 +14,7 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingUser;
 use App\Office\Services\Treasury\PropertyTaxSettlementDocumentService;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\Client\Request;
@@ -27,8 +27,7 @@ use Tests\TenantTestCase;
 
 /**
  * The staff user AMS names (`user_document`) when it books or reverses an abono
- * or a settlement. The fake Financiero refuses a request that names nobody, as
- * the real one does.
+ * or a settlement. The fake Financiero refuses a request that names nobody.
  */
 class FinancieroPostingUserTest extends TenantTestCase
 {
@@ -47,9 +46,10 @@ class FinancieroPostingUserTest extends TenantTestCase
 
         Carbon::setTestNow(Carbon::parse('2026-02-01'));
         Storage::fake('local');
+        $this->financieroSpeaks();
         Http::fake(fn (Request $request) => filled($request->data()['user_document'] ?? null)
-            ? Http::response(['ok' => true, 'id_recibos' => [1], 'numerotipo' => 9])
-            : Http::response(['error' => 'Missing field: user_document'], 422));
+            ? Http::response(['ok' => true, 'outcome' => str_ends_with($request->url(), '-reversal') ? 'reversed' : 'booked', 'id_recibos' => [1], 'numerotipo' => 9])
+            : Http::response(['ok' => false, 'code' => 'data.user_missing', 'message' => 'Falta el documento del usuario.'], 422));
 
         $this->creator = OfficeUserFactory::new()->create(['name' => 'Ana Creadora', 'identification_number' => '1010']);
         $this->withdrawer = OfficeUserFactory::new()->create(['name' => 'Beto Reversor', 'identification_number' => ' 2020 ']);
@@ -100,35 +100,33 @@ class FinancieroPostingUserTest extends TenantTestCase
         $this->creator->update(['identification_number' => null]);
         $this->abono();
 
-        ProcessFinancieroPosting::dispatchSync(FinancieroPosting::sole(), $this->withdrawer->id);
+        $this->retryAs($this->withdrawer, FinancieroPosting::sole());
 
-        $this->assertSame([['agreement-payment-voucher', '2020']], $this->sent());
+        $this->assertSame([['agreement-payment-voucher', null], ['agreement-payment-voucher', '2020']], $this->sent());
         $this->assertSame(FinancieroPostingStatus::POSTED, FinancieroPosting::sole()->status);
     }
 
-    public function test_without_any_identification_it_fails_telling_staff_what_to_do(): void
+    public function test_without_any_identification_financiero_decides(): void
     {
         $this->creator->update(['identification_number' => ' ']);
         $this->abono();
 
         $posting = FinancieroPosting::sole();
-        $this->assertSame([], $this->sent());
+        $this->assertSame([['agreement-payment-voucher', null]], $this->sent());
         $this->assertSame(FinancieroPostingStatus::FAILED, $posting->status);
+        $this->assertSame('data.user_missing', $posting->error_code);
+        $this->assertSame('Falta el documento del usuario.', $posting->last_error);
         $this->assertTrue($posting->isRetryable());
-        $this->assertStringContainsString('falta el de Ana Creadora. Complete el número de documento', $posting->last_error);
-
-        $this->withdrawer->update(['identification_number' => null]);
-        ProcessFinancieroPosting::dispatchSync($posting, $this->withdrawer->id);
-        $this->assertStringContainsString('falta el de Beto Reversor y el de Ana Creadora', $posting->fresh()->last_error);
 
         // Once completed, anybody's retry goes out.
+        $this->withdrawer->update(['identification_number' => null]);
         $this->creator->update(['identification_number' => '1010']);
-        ProcessFinancieroPosting::dispatchSync($posting, $this->withdrawer->id);
-        $this->assertSame([['agreement-payment-voucher', '1010']], $this->sent());
+        $this->retryAs($this->withdrawer, $posting);
+        $this->assertSame(['agreement-payment-voucher', '1010'], $this->sent()[1]);
         $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
     }
 
-    public function test_a_change_nobody_is_on_record_for_fails_until_staff_retry_it(): void
+    public function test_a_change_nobody_is_on_record_for_names_nobody_until_staff_retry_it(): void
     {
         $payment = $this->abono();
         // The bridge reverses payments as Financiero, not as a staff user.
@@ -137,11 +135,22 @@ class FinancieroPostingUserTest extends TenantTestCase
         $payment->reverse();
 
         $reversal = FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER_REVERSAL)->sole();
+        $this->assertNull($reversal->requested_by);
         $this->assertSame(FinancieroPostingStatus::FAILED, $reversal->status);
-        $this->assertStringContainsString('no tiene registrado quién fue', $reversal->last_error);
 
-        ProcessFinancieroPosting::dispatchSync($reversal, $this->withdrawer->id);
+        $this->retryAs($this->withdrawer, $reversal);
         $this->assertSame(FinancieroPostingStatus::POSTED, $reversal->fresh()->status);
+    }
+
+    public function test_the_row_keeps_who_asked_for_it_without_the_ledger(): void
+    {
+        $this->abono();
+        LedgerEvent::query()->delete();
+
+        $posting = FinancieroPosting::sole();
+
+        $this->assertSame($this->creator->id, $posting->requested_by);
+        $this->assertSame('1010', app(FinancieroPostingUser::class)->document($posting));
     }
 
     public function test_jobs_queued_before_the_posting_log_name_the_user_on_the_document_or_the_audit_trail(): void
@@ -178,6 +187,14 @@ class FinancieroPostingUserTest extends TenantTestCase
         app()->call([new PostSettlementVoucher($exemption, reversal: true), 'handle']);
 
         $this->assertSame(['exemption-voucher-reversal', '2020'], last($this->sent()));
+    }
+
+    /**
+     * Retries it as its screen does.
+     */
+    private function retryAs(OfficeUser $user, FinancieroPosting $posting): void
+    {
+        $this->actingAs($user, 'office')->post(route('office.treasury.financiero_postings.retry', $posting))->assertSessionHas('office.success');
     }
 
     private function abono(): AgreementPayment

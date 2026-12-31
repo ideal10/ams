@@ -18,23 +18,36 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 /**
  * Financiero Posting
  *
- * One booking AMS owes Financiero's Contabilidad for a payment or settlement
- * (the postable), with its status and every attempt to send it. Written by
- * `FinancieroPostingRecorder`, sent by `ProcessFinancieroPosting`.
+ * One message between AMS and Financiero, mostly a booking AMS owes its
+ * Contabilidad for a payment or settlement (the postable), with its status and
+ * every attempt to send it. Written by `FinancieroPostingRecorder`, sent by
+ * `ProcessFinancieroPosting`.
  *
  * @property string $id
+ * @property string|null $type The message, by its name in the contract (`BridgeMessage::TYPE`)
+ * @property string $direction `out` to Financiero, `in` from it
  * @property string|null $transaction_id
- * @property string $postable_type
- * @property string $postable_id
+ * @property string|null $postable_type
+ * @property string|null $postable_id
+ * @property string|null $document_number Survives the document's row
  * @property FinancieroPostingOperation $operation
  * @property int $booking_cycle How many times the document was booked and reversed before; a voucher and its reversal share it
  * @property FinancieroPostingStatus $status
+ * @property string|null $capability What a waiting one needs of Financiero
  * @property string $idempotency_key
+ * @property string|null $correlation_id Sent on every try and logged on both sides
+ * @property array<string, mixed>|null $payload The body last sent
+ * @property string|null $content_hash
  * @property int $attempts
+ * @property bool $may_be_booked Whether an earlier try may have been booked, its answer lost or unclear
  * @property CarbonInterface|null $last_attempted_at
+ * @property CarbonInterface|null $next_attempt_at When a pending one goes out again
+ * @property CarbonInterface|null $first_failed_at
  * @property CarbonInterface|null $posted_at
  * @property array<string, mixed>|null $financiero_reference What Financiero answered it was booked as (receipt ids, voucher number)
+ * @property string|null $error_code Its prefix says what to do (`BridgeAnswer`)
  * @property string|null $last_error
+ * @property string|null $requested_by The staff user behind it, when there is one
  * @property string|null $resolved_by
  * @property string|null $resolution_note
  * @property Model|null $postable
@@ -49,6 +62,9 @@ class FinancieroPosting extends Model
     /** Minutes after which a posting still `PROCESSING` is taken for a worker that died. */
     public const STALE_AFTER_MINUTES = 15;
 
+    /** Minutes after which one that has not gone through is shown to staff. */
+    public const OVERDUE_AFTER_MINUTES = 60;
+
     protected $table = 'financiero_postings';
 
     protected $guarded = [];
@@ -58,7 +74,11 @@ class FinancieroPosting extends Model
         return [
             'operation' => FinancieroPostingOperation::class,
             'status' => FinancieroPostingStatus::class,
+            'payload' => 'array',
+            'may_be_booked' => 'boolean',
             'last_attempted_at' => 'datetime',
+            'next_attempt_at' => 'datetime',
+            'first_failed_at' => 'datetime',
             'posted_at' => 'datetime',
             'financiero_reference' => 'array',
         ];
@@ -84,12 +104,21 @@ class FinancieroPosting extends Model
         return $this->belongsTo(OfficeUser::class, 'resolved_by');
     }
 
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(OfficeUser::class, 'requested_by');
+    }
+
     /**
      * The payment or settlement it books, annulled (soft-deleted) ones
      * included: a reversal is posted after its document is annulled.
      */
     public function loadPostable(): ?Model
     {
+        if ($this->postable_type === null) {
+            return null;
+        }
+
         /** @var Model $model */
         $model = new (self::getActualClassNameForMorph($this->postable_type));
 
@@ -97,18 +126,33 @@ class FinancieroPosting extends Model
     }
 
     /**
-     * Postings that still need someone to act: failed, or to be booked by hand.
+     * Postings staff must act on or know about: failed, to be booked by hand,
+     * or taking too long, whatever the reason.
      *
      * @param  Builder<FinancieroPosting>  $query
      */
     public function scopeNeedingAttention(Builder $query): void
     {
-        $query->whereIn('status', [FinancieroPostingStatus::FAILED, FinancieroPostingStatus::MANUAL_REQUIRED]);
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('status', [FinancieroPostingStatus::FAILED, FinancieroPostingStatus::MANUAL_REQUIRED])
+            ->orWhere(fn (Builder $query) => $query
+                ->whereIn('status', [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::WAITING, FinancieroPostingStatus::PROCESSING])
+                ->overdue()));
     }
 
     /**
-     * Postings a worker should be sending but apparently is not: pending for
-     * a while (the queue job was lost), or processing for too long (the
+     * Postings trying, or waiting to be tried, for too long.
+     *
+     * @param  Builder<FinancieroPosting>  $query
+     */
+    public function scopeOverdue(Builder $query): void
+    {
+        $query->whereRaw('coalesce(first_failed_at, created_at) < ?', [now()->subMinutes(self::OVERDUE_AFTER_MINUTES)]);
+    }
+
+    /**
+     * Postings a worker should be sending but apparently is not: pending past
+     * their time (the queue job was lost), or processing for too long (the
      * worker died).
      *
      * @param  Builder<FinancieroPosting>  $query
@@ -118,47 +162,54 @@ class FinancieroPosting extends Model
         $query->where(fn (Builder $query) => $query
             ->where(fn (Builder $query) => $query
                 ->where('status', FinancieroPostingStatus::PENDING)
-                ->where('updated_at', '<', now()->subMinutes($pendingMinutes)))
+                ->whereRaw('coalesce(next_attempt_at, updated_at) <= ?', [now()->subMinutes($pendingMinutes)]))
             ->orWhere(fn (Builder $query) => $query
                 ->where('status', FinancieroPostingStatus::PROCESSING)
                 ->where('updated_at', '<', now()->subMinutes(self::STALE_AFTER_MINUTES))));
     }
 
     /**
-     * Whether a worker may send it now.
+     * Whether a worker may send it, once its turn comes.
      */
     public function isSendable(): bool
     {
+        return $this->status === FinancieroPostingStatus::PENDING
+            || ($this->status === FinancieroPostingStatus::PROCESSING && $this->isStale());
+    }
+
+    /**
+     * Whether staff may send it again now: it failed, waits, or is stuck.
+     */
+    public function isRetryable(): bool
+    {
+        if ($this->operation === FinancieroPostingOperation::MANUAL_BOOKING) {
+            return false;
+        }
+
         return match ($this->status) {
-            FinancieroPostingStatus::PENDING, FinancieroPostingStatus::FAILED => true,
+            FinancieroPostingStatus::FAILED, FinancieroPostingStatus::WAITING => true,
+            FinancieroPostingStatus::PENDING => $this->first_failed_at !== null || $this->isStale(),
             FinancieroPostingStatus::PROCESSING => $this->isStale(),
             default => false,
         };
     }
 
     /**
-     * Whether staff may queue it again: it failed, or it is stuck.
+     * Whether staff may say they booked it by hand in Financiero.
      */
-    public function isRetryable(): bool
-    {
-        return $this->operation !== FinancieroPostingOperation::MANUAL_BOOKING
-            && ($this->status === FinancieroPostingStatus::FAILED
-                || (in_array($this->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::PROCESSING], true) && $this->isStale()));
-    }
-
     public function isResolvable(): bool
     {
-        return $this->status === FinancieroPostingStatus::MANUAL_REQUIRED;
+        return in_array($this->status, [FinancieroPostingStatus::MANUAL_REQUIRED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::WAITING], true);
     }
 
     /**
-     * Whether Financiero may have booked it: it was sent at least once, even if
-     * the answer was an error or staff asked for a retry that has not started.
+     * Whether Financiero may have booked it, so withdrawing its document takes
+     * a reversal.
      */
     public function mayHaveReachedFinanciero(): bool
     {
-        return in_array($this->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true)
-            || ($this->status === FinancieroPostingStatus::PENDING && $this->attempts > 0);
+        return $this->may_be_booked
+            || in_array($this->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
     }
 
     /**

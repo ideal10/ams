@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Http\Requests\Treasury\ResolveFinancieroPostingRequest;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -15,6 +16,7 @@ use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -28,7 +30,7 @@ use Inertia\Response;
 /**
  * The Financiero posting log: what AMS owes Financiero's Contabilidad, where
  * each booking stands, every attempt to send it, and the actions staff take
- * on the ones that need them (retry a failed one, confirm a manual booking).
+ * on the ones that need them (retry one, confirm it was booked by hand).
  */
 class FinancieroPostingController extends Controller
 {
@@ -122,11 +124,19 @@ class FinancieroPostingController extends Controller
     }
 
     /**
-     * Queues a failed (or stuck) posting again. Financiero is idempotent on
-     * the posting's document, so a retry never books it twice.
+     * Queues again a posting that failed, waits or is stuck, without waiting
+     * for its next try. Financiero is idempotent on the posting's document, so
+     * a retry never books it twice. While the entity is paused only the message
+     * that found out why may leave.
      */
     public function retry(Request $request, FinancieroPosting $financieroPosting): RedirectResponse
     {
+        $state = FinancieroBridgeState::current();
+
+        if ($state->isPaused() && $state->paused_by_posting_id !== $financieroPosting->id) {
+            return back()->with('office.error', "Los envíos a Financiero están detenidos: {$state->paused_message}");
+        }
+
         $retried = DB::transaction(function () use ($financieroPosting): bool {
             $posting = FinancieroPosting::query()->whereKey($financieroPosting->id)->lockForUpdate()->firstOrFail();
 
@@ -134,13 +144,13 @@ class FinancieroPostingController extends Controller
                 return false;
             }
 
-            $posting->update(['status' => FinancieroPostingStatus::PENDING]);
+            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null]);
 
             return true;
         });
 
         if (! $retried) {
-            return back()->with('office.error', 'Solo se puede reintentar una contabilización fallida o detenida.');
+            return back()->with('office.error', 'Solo se puede reintentar una contabilización fallida, en espera o detenida.');
         }
 
         ProcessFinancieroPosting::dispatch($financieroPosting->fresh(), $request->user('office')->id);
@@ -149,10 +159,9 @@ class FinancieroPostingController extends Controller
     }
 
     /**
-     * Staff confirm they booked by hand, in Financiero, what it has no
-     * endpoint for.
+     * Staff confirm they booked by hand, in Financiero, what AMS could not.
      */
-    public function resolve(ResolveFinancieroPostingRequest $request, FinancieroPosting $financieroPosting): RedirectResponse
+    public function resolve(ResolveFinancieroPostingRequest $request, FinancieroPosting $financieroPosting, FinancieroPostingDispatcher $dispatcher): RedirectResponse
     {
         $resolved = DB::transaction(function () use ($request, $financieroPosting): bool {
             $posting = FinancieroPosting::query()->whereKey($financieroPosting->id)->lockForUpdate()->firstOrFail();
@@ -176,8 +185,11 @@ class FinancieroPostingController extends Controller
         });
 
         if (! $resolved) {
-            return back()->with('office.error', 'Solo se puede marcar como registrada una contabilización que requiere registro manual.');
+            return back()->with('office.error', 'Solo se puede marcar como registrada una contabilización que falló, está en espera o requiere registro manual.');
         }
+
+        $dispatcher->resumeAfter($financieroPosting);
+        $dispatcher->dispatchNext($financieroPosting);
 
         return back()->with('office.success', 'Contabilización marcada como registrada en Financiero.');
     }
@@ -197,7 +209,7 @@ class FinancieroPostingController extends Controller
             'status' => $posting->status->value,
             'status_label' => $posting->status->label(),
             'status_variant' => $posting->status->variant(),
-            'source_label' => $source === false ? class_basename(Model::getActualClassNameForMorph($posting->postable_type)) : self::SOURCE_LABELS[$source],
+            'source_label' => $source === false ? class_basename(Model::getActualClassNameForMorph($posting->postable_type ?? '—')) : self::SOURCE_LABELS[$source],
             'document' => $this->describe($posting->loadPostable()),
             'attempts' => $posting->attempts,
             'last_attempted_at' => $posting->last_attempted_at?->toIso8601String(),

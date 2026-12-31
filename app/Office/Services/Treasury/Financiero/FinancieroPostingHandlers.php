@@ -3,14 +3,14 @@
 namespace App\Office\Services\Treasury\Financiero;
 
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Treasury\Financiero\Handlers\AgreementPaymentVoucherHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\FinancieroPostingHandler;
 use App\Office\Services\Treasury\Financiero\Handlers\SettlementVoucherHandler;
-use LogicException;
 
 /**
- * Picks the handler that sends a posting.
+ * Picks the handler that builds a posting's message.
  */
 class FinancieroPostingHandlers
 {
@@ -33,6 +33,6 @@ class FinancieroPostingHandlers
             }
         }
 
-        throw new LogicException("No Financiero posting handler sends {$posting->operation->value} for [{$posting->postable_type}].");
+        throw BridgeException::refused('data.unclassified', "AMS no sabe enviar este registro a Financiero ({$posting->type}).");
     }
 }

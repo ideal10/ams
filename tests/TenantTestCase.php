@@ -6,6 +6,8 @@ use App\Enums\TenantFeature;
 use App\Jobs\DeleteTenantStorage;
 use App\Models\Tenant;
 use App\Office\Models\EntitySetting;
+use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
+use App\Office\Services\Financiero\Bridge\Contract;
 use Database\Factories\EntityFactory;
 use Database\Factories\Office\Models\EntitySettingFactory;
 use Database\Factories\TenantFactory;
@@ -125,6 +127,9 @@ class TenantTestCase extends TestCase
         // start with a filled-in row, as every provisioned entity has one.
         activity()->withoutLogging(fn () => EntitySetting::write(EntitySettingFactory::new()->definition()));
 
+        // AMS asks an unknown Financiero what it is before the first message.
+        $this->financieroSpeaks(contract: 0);
+
         $this->baseUrl = "http://{$tenantHost}";
         $this->app['url']->forceRootUrl("http://{$tenantHost}");
     }
@@ -137,6 +142,21 @@ class TenantTestCase extends TestCase
     protected function updateEntitySettings(array $values): void
     {
         EntitySetting::write($values);
+    }
+
+    /**
+     * What the entity's Financiero last said it is: from before the contract
+     * (0) unless told otherwise.
+     *
+     * @param  list<string>  $capabilities
+     */
+    protected function financieroSpeaks(?int $contract = Contract::VERSION, array $capabilities = ['booking_cycles', 'electronic_reversal']): void
+    {
+        FinancieroBridgeState::current()->update([
+            'contract' => $contract,
+            'capabilities' => $contract >= Contract::VERSION ? $capabilities : [],
+            'checked_at' => $contract === null ? null : now(),
+        ]);
     }
 
     private function createProvisionedTenant(): Tenant

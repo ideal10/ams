@@ -22,6 +22,9 @@ class FinancieroPostingOrder
      */
     public const IN_FLIGHT_MINUTES = FinancieroPosting::STALE_AFTER_MINUTES;
 
+    /** Where a reversal stands once the booking is undone, by AMS or by hand. */
+    private const UNDONE = [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::RESOLVED, FinancieroPostingStatus::EXTERNAL];
+
     /**
      * Whether it is a voucher whose reversal was already asked for, which must
      * not go out any more.
@@ -48,7 +51,7 @@ class FinancieroPostingOrder
                 ->orderByDesc('booking_cycle')
                 ->first();
 
-            return $reversal === null || $reversal->status === FinancieroPostingStatus::POSTED ? 0 : null;
+            return $reversal === null || in_array($reversal->status, self::UNDONE, true) ? 0 : null;
         }
 
         $voucher = $this->siblings($posting)

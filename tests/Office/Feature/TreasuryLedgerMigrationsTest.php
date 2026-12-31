@@ -33,6 +33,9 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
 
     private const string RENAMES = '2026_12_06_*.php';
 
+    /** Extends the postings later on, so it is off while their table comes and goes. */
+    private const string BRIDGE = '2027_01_02_100000_*.php';
+
     /**
      * @var list<string>
      */
@@ -47,6 +50,7 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
 
     public function test_the_ledger_ends_up_the_same_before_or_after_the_renames(): void
     {
+        $this->rollBack(self::BRIDGE);
         $this->rollBack(self::RENAMES);
         $this->rollBack(self::LEDGER);
 
@@ -60,6 +64,7 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
         $this->migrate(self::LEDGER);
         $this->writeLedgerRows(fn (string $model): string => (new $model)->getMorphClass());
         $renamesFirst = [$this->schema(), $this->rows()];
+        $this->migrate(self::BRIDGE);
 
         $this->assertSame($renamesFirst, $ledgerFirst);
         $this->assertSame(['office_users'], $this->referencedUserTables());
@@ -67,6 +72,7 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
 
     public function test_the_renames_can_be_rolled_back_without_the_ledger_tables(): void
     {
+        $this->rollBack(self::BRIDGE);
         $this->rollBack(self::LEDGER);
         $this->rollBack(self::RENAMES);
 
@@ -74,6 +80,7 @@ class TreasuryLedgerMigrationsTest extends TenantTestCase
 
         $this->migrate(self::LEDGER);
         $this->migrate(self::RENAMES);
+        $this->migrate(self::BRIDGE);
 
         $this->assertSame(['office_users'], $this->referencedUserTables());
     }

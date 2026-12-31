@@ -1,6 +1,6 @@
 import type { Option } from '@/office/types/treasury/PropertyMutation';
 
-export type FinancieroPostingStatus = 'pending' | 'processing' | 'posted' | 'failed' | 'external' | 'manual_required' | 'resolved' | 'skipped';
+export type FinancieroPostingStatus = 'pending' | 'processing' | 'waiting' | 'posted' | 'failed' | 'external' | 'manual_required' | 'resolved' | 'skipped';
 
 export type FinancieroPostingOperation = 'voucher' | 'voucher_reversal' | 'manual_booking';
 

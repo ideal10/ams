@@ -7,9 +7,11 @@ use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Services\Financiero\Bridge\BridgeAnswer;
+use App\Office\Services\Financiero\Bridge\BridgeMessage;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
-use RuntimeException;
-use Throwable;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingUser;
 
 /**
  * A succeeded electronic payment's voucher: a property tax invoice's
@@ -24,7 +26,7 @@ class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
 
     public const REVERSAL_SERVICE_DATA_ACTION = 'financiero_voucher_reversal';
 
-    public function __construct(private FinancieroElectronicPaymentVoucher $voucher) {}
+    public function __construct(private FinancieroElectronicPaymentVoucher $voucher, private FinancieroPostingUser $user) {}
 
     public function supports(FinancieroPosting $posting): bool
     {
@@ -32,45 +34,42 @@ class ElectronicPaymentVoucherHandler implements FinancieroPostingHandler
             && $posting->operation !== FinancieroPostingOperation::MANUAL_BOOKING;
     }
 
-    public function send(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?array
+    public function message(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?BridgeMessage
+    {
+        $payment = $posting->loadPostable();
+        $isReversal = $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL;
+
+        if (! $payment instanceof ElectronicPayment || (! $isReversal && $payment->status !== TransactionStatus::SUCCEEDED)) {
+            return null;
+        }
+
+        $userDocument = $this->user->document($posting, $triggeredBy);
+
+        return $isReversal
+            ? $this->voucher->reversal($payment, $posting->booking_cycle, $userDocument)
+            : $this->voucher->voucher($payment, $posting->booking_cycle, $userDocument);
+    }
+
+    public function recordOutcome(FinancieroPosting $posting, BridgeAnswer $answer): void
     {
         $payment = $posting->loadPostable();
 
         if (! $payment instanceof ElectronicPayment) {
-            return null;
-        }
-
-        if ($posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL) {
-            return $this->voucher->reverse($payment, $posting->booking_cycle, $triggeredBy?->identification_number);
-        }
-
-        if ($payment->status !== TransactionStatus::SUCCEEDED) {
-            return null;
-        }
-
-        $response = $this->voucher->post($payment, $posting->booking_cycle);
-
-        // Nothing was booked, yet the payment stands: AMS and Financiero disagree on how many times it was reversed.
-        if (($response['already_reversed'] ?? false) === true) {
-            throw new RuntimeException("Financiero booked nothing: it has booking cycle {$posting->booking_cycle} of this payment as already reversed.");
-        }
-
-        return $response;
-    }
-
-    public function recordOutcome(FinancieroPosting $posting, ?array $response, ?Throwable $error): void
-    {
-        $payment = $posting->loadPostable();
-
-        if (! $payment instanceof ElectronicPayment || ($error === null && $response === null)) {
             return;
         }
 
-        $action = $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? self::REVERSAL_SERVICE_DATA_ACTION : self::SERVICE_DATA_ACTION;
+        $isReversal = $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL;
+        $payable = $payment->settledPayable();
 
-        $payment->insertServiceData($action, $error === null
+        if ($answer->isDone() && $payable instanceof IcaPayment) {
+            $payable->forceFill(['financiero_receipt_id' => $isReversal ? null : ($answer->body['id_recibos'] ?? null)])->save();
+        }
+
+        $action = $isReversal ? self::REVERSAL_SERVICE_DATA_ACTION : self::SERVICE_DATA_ACTION;
+
+        $payment->insertServiceData($action, $answer->isDone()
             ? ['posted' => true, 'attempt' => $posting->attempts]
-            : ['posted' => false, 'attempt' => $posting->attempts, 'error' => $error->getMessage()]);
+            : ['posted' => false, 'attempt' => $posting->attempts, 'error' => $answer->message]);
         $payment->save();
     }
 }

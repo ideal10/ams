@@ -21,6 +21,7 @@ use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -65,7 +66,8 @@ class DocumentLedgerTest extends TenantTestCase
 
     public function test_a_payment_leaving_succeeded_is_reversed_in_the_ledger_and_in_financiero(): void
     {
-        Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);
+        $this->financieroSpeaks();
+        Http::fake(fn (Request $request) => Http::response(['ok' => true, 'outcome' => str_ends_with($request->url(), '-reversal') ? 'reversed' : 'booked']));
         $payment = $this->payment();
         $payment->updateStatus(TransactionStatus::SUCCEEDED);
 

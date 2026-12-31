@@ -10,12 +10,12 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHandler;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -71,7 +71,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'payable_type' => (new Invoice)->getMorphClass(),
         ]);
 
-        app(FinancieroElectronicPaymentVoucher::class)->post($payment);
+        $this->send($payment);
 
         Http::assertSent(function ($request) use ($payment) {
             return str_contains($request->url(), 'electronic-payment-voucher')
@@ -105,20 +105,10 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         ]);
     }
 
-    public function test_throws_when_financiero_rejects_the_call(): void
-    {
-        Http::fake(['*' => Http::response(null, 500)]);
-
-        $this->expectException(RequestException::class);
-
-        app(FinancieroElectronicPaymentVoucher::class)->post($this->succeededInvoicePayment());
-    }
-
     public function test_payload_carries_the_debit_account_and_per_detail_discounts(): void
     {
         $this->updateEntitySettings(['bank_account' => '111005']);
         Http::fake(['*' => Http::response(['ok' => true])]);
-        $this->tenant->update(['bank_account' => '111005']);
 
         $payment = $this->succeededInvoicePayment();
         $record = PropertyRecordFactory::new()->for($payment->payable->property)->create(['fiscal_year' => 2024]);
@@ -132,7 +122,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         ]);
         $payment->payable->assessments()->attach($assessment);
 
-        app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
+        $this->send($payment->fresh());
 
         Http::assertSent(fn ($request) => $request['debit_account'] === '111005'
             && $request['administrative_charge'] === '0'
@@ -179,7 +169,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             $invoice->assessments()->attach($assessment);
         }
 
-        app(FinancieroElectronicPaymentVoucher::class)->post($payment->fresh());
+        $this->send($payment->fresh());
 
         Http::assertSent(function ($request) {
             $detailTotals = collect($request['assessments'])->flatMap(fn (array $a) => $a['details'])->pluck('total');
@@ -238,7 +228,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
             'payable_type' => (new IcaPayment)->getMorphClass(),
         ]);
 
-        $this->assertSame(48136, app(FinancieroElectronicPaymentVoucher::class)->post($payment)['id_recibos']);
+        app(FinancieroPostingRecorder::class)->queue($payment, FinancieroPostingOperation::VOUCHER);
 
         Http::assertSent(fn ($request) => str_contains($request->url(), 'ica-electronic-payment-voucher')
             && $request['electronic_payment_id'] === $payment->id
@@ -249,21 +239,36 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         $this->assertSame(48136, $ica->fresh()->financiero_receipt_id);
     }
 
-    public function test_throws_when_financiero_rejects_an_ica_voucher(): void
+    public function test_the_ica_voucher_debits_the_account_of_the_entity_settings(): void
     {
-        Http::fake(['*/ica-electronic-payment-voucher' => Http::response(['error' => 'not open'], 409)]);
-
-        $ica = IcaPayment::factory()->create();
+        $this->updateEntitySettings(['bank_account' => '111006']);
         $payment = ElectronicPayment::create([
             'status' => 'succeeded',
             'amount' => 1000000,
             'currency' => 'COP',
-            'payable_id' => $ica->id,
-            'payable_type' => (new IcaPayment)->getMorphClass(),
+            'payable_id' => ($ica = IcaPayment::factory()->create())->id,
+            'payable_type' => $ica->getMorphClass(),
         ]);
 
-        $this->expectException(RequestException::class);
+        $this->assertSame('111006', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment)->debitAccount);
+    }
 
-        app(FinancieroElectronicPaymentVoucher::class)->post($payment);
+    public function test_the_voucher_carries_the_local_day_of_the_payment(): void
+    {
+        $payment = $this->succeededInvoicePayment();
+
+        // 23:30 of 31 December in Bogotá, already next year in UTC.
+        $payment->forceFill(['processed_at' => '2027-01-01 04:30:00'])->save();
+        $this->assertSame('2026-12-31', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment->fresh())->paidOn);
+
+        $payment->forceFill(['processed_at' => null, 'created_at' => '2026-10-02 03:00:00'])->save();
+        $this->assertSame('2026-10-01', app(FinancieroElectronicPaymentVoucher::class)->voucher($payment->fresh())->paidOn);
+    }
+
+    private function send(ElectronicPayment $payment): void
+    {
+        $answer = app(FinancieroApiClient::class)->send(app(FinancieroElectronicPaymentVoucher::class)->voucher($payment));
+
+        $this->assertTrue($answer->isDone());
     }
 }

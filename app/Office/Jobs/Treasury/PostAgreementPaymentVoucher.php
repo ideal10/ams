@@ -5,8 +5,10 @@ namespace App\Office\Jobs\Treasury;
 use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
-use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
+use App\Office\Services\Financiero\Bridge\BridgeException;
+use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -46,7 +48,7 @@ class PostAgreementPaymentVoucher implements ShouldQueue
         return [30, 120, 600, 1800];
     }
 
-    public function handle(FinancieroAgreementPaymentVoucher $voucher, FinancieroPostingRecorder $postings): void
+    public function handle(FinancieroAgreementPaymentVoucher $voucher, FinancieroPostingRecorder $postings, FinancieroApiClient $client): void
     {
         if (TenantFeature::FinancieroPostingLog->active()) {
             $postings->queueFromLegacyJob($this->payment, $this->reversal ? FinancieroPostingOperation::VOUCHER_REVERSAL : FinancieroPostingOperation::VOUCHER);
@@ -62,7 +64,11 @@ class PostAgreementPaymentVoucher implements ShouldQueue
         }
 
         try {
-            $response = $this->reversal ? $voucher->reverse($payment) : $voucher->post($payment);
+            $answer = $client->send($this->reversal ? $voucher->reversal($payment) : $voucher->voucher($payment));
+
+            if (! $answer->isDone()) {
+                throw new BridgeException($answer);
+            }
         } catch (Throwable $e) {
             $payment->forceFill(['financiero_sync_error' => $e->getMessage()])->saveQuietly();
 
@@ -77,7 +83,7 @@ class PostAgreementPaymentVoucher implements ShouldQueue
         }
 
         $payment->forceFill([
-            'financiero_receipt_ids' => $this->reversal ? null : ($response['id_recibos'] ?? []),
+            'financiero_receipt_ids' => $this->reversal ? null : ($answer->body['id_recibos'] ?? []),
             'financiero_synced_at' => now(),
             'financiero_sync_error' => null,
         ])->saveQuietly();

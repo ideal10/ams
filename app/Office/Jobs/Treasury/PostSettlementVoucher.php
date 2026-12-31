@@ -6,6 +6,8 @@ use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Services\Financiero\Bridge\BridgeException;
+use App\Office\Services\Financiero\FinancieroApiClient;
 use App\Office\Services\Financiero\Treasury\FinancieroExemptionVoucher;
 use App\Office\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
@@ -48,7 +50,7 @@ class PostSettlementVoucher implements ShouldQueue
         return [30, 120, 600, 1800];
     }
 
-    public function handle(FinancieroPostingRecorder $postings): void
+    public function handle(FinancieroPostingRecorder $postings, FinancieroApiClient $client): void
     {
         if (TenantFeature::FinancieroPostingLog->active()) {
             $postings->queueFromLegacyJob($this->document, $this->reversal ? FinancieroPostingOperation::VOUCHER_REVERSAL : FinancieroPostingOperation::VOUCHER);
@@ -68,7 +70,11 @@ class PostSettlementVoucher implements ShouldQueue
             : app(FinancieroExemptionVoucher::class);
 
         try {
-            $response = $this->reversal ? $voucher->reverse($document) : $voucher->post($document);
+            $answer = $client->send($this->reversal ? $voucher->reversal($document) : $voucher->voucher($document));
+
+            if (! $answer->isDone()) {
+                throw new BridgeException($answer);
+            }
         } catch (Throwable $e) {
             $document->forceFill(['financiero_sync_error' => $e->getMessage()])->saveQuietly();
 
@@ -83,7 +89,7 @@ class PostSettlementVoucher implements ShouldQueue
         }
 
         $document->forceFill([
-            'financiero_voucher_number' => $this->reversal ? $document->financiero_voucher_number : ($response['numerotipo'] ?? $document->financiero_voucher_number),
+            'financiero_voucher_number' => $this->reversal ? $document->financiero_voucher_number : ($answer->body['numerotipo'] ?? $document->financiero_voucher_number),
             'financiero_synced_at' => now(),
             'financiero_sync_error' => null,
         ])->saveQuietly();

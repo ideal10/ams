@@ -23,6 +23,7 @@ use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -39,7 +40,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
 
         $this->actingAs(OfficeUserFactory::new()->create(['identification_number' => '1010']), 'office');
 
-        Http::fake(['*' => Http::response(['ok' => true, 'reversed' => true])]);
+        Http::fake(fn (Request $request) => Http::response(['ok' => true, 'reversed' => true, 'outcome' => str_ends_with($request->url(), '-reversal') ? 'reversed' : 'booked']));
 
         $property = PropertyFactory::new()->create();
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2023]);
@@ -125,6 +126,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         $abono->forceFill(['financiero_synced_at' => now()])->saveQuietly();
         FinancieroPosting::query()->delete();
 
+        $this->financieroSpeaks();
         $payment->updateStatus(TransactionStatus::CANCELLED);
         $abono->reverse();
         $this->artisan('treasury:backfill-financiero-postings', ['--tenant' => $this->tenant->id])->assertExitCode(0);

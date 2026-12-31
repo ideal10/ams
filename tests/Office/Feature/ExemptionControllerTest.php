@@ -41,7 +41,7 @@ class ExemptionControllerTest extends TenantTestCase
         Storage::fake('local');
         Http::fake(fn () => $this->financieroUnreachable
             ? Http::response(null, 500)
-            : Http::response(['ok' => true, 'numerotipo' => 12]));
+            : Http::response(['ok' => true, 'numerotipo' => 12, 'already_reversed' => false]));
 
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
         $this->property = $this->makeBillablePropertyForYears([2024, 2025, 2026]);

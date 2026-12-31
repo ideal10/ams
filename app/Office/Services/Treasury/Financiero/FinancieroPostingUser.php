@@ -10,34 +10,30 @@ use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use Illuminate\Database\Eloquent\Model;
-use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * The staff user Financiero is told about (`user_document`) when an abono or a
- * settlement is booked or reversed: it writes the voucher only if that user's
- * accounting period is open.
+ * The staff user Financiero is told about (`user_document`): it writes or undoes
+ * a voucher only if that user's accounting period is open.
  */
 class FinancieroPostingUser
 {
     /**
      * The identification number to send: of whoever retries the posting, or
-     * else of whoever made the change it books.
-     *
-     * @throws RuntimeException when neither has one; its message is shown to staff
+     * else of whoever made the change it books. Null when neither has one, and
+     * then Financiero decides whether it needs it.
      */
-    public function document(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): string
+    public function document(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?string
     {
-        $users = collect([$triggeredBy, $this->requester($posting)])->filter()->unique('id');
-        $document = $users->map(fn (OfficeUser $user): string => trim((string) $user->identification_number))->first(fn (string $document): bool => $document !== '');
+        foreach ([$triggeredBy, $this->requester($posting)] as $user) {
+            $document = trim((string) $user?->identification_number);
 
-        if ($document !== null) {
-            return $document;
+            if ($document !== '') {
+                return $document;
+            }
         }
 
-        throw new RuntimeException($users->isEmpty()
-            ? 'Financiero exige el número de documento de quien hizo el cambio, y AMS no tiene registrado quién fue. Un usuario que tenga número de documento debe reintentar la contabilización.'
-            : "Financiero exige el número de documento de quien hizo el cambio, y en AMS falta el de {$users->pluck('name')->implode(' y el de ')}. Complete el número de documento de ese usuario o pida a otro usuario que lo tenga que reintente la contabilización.");
+        return null;
     }
 
     /**
@@ -47,13 +43,17 @@ class FinancieroPostingUser
      */
     public function requester(FinancieroPosting $posting): ?OfficeUser
     {
+        if ($posting->requested_by !== null) {
+            return $posting->requester;
+        }
+
+        // Postings from before `requested_by` are looked up on their ledger event, or else on the document.
         $userId = LedgerEvent::query()->where('posting_id', $posting->id)->latest('id')->value('created_by');
 
         if ($userId !== null) {
             return OfficeUser::query()->find($userId);
         }
 
-        // Postings of documents from before the posting log have no event.
         $document = $posting->loadPostable();
 
         return match (true) {

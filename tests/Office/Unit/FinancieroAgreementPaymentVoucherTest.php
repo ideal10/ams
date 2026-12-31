@@ -16,7 +16,6 @@ use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Tests\TenantTestCase;
 
@@ -85,7 +84,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
 
     public function test_posts_the_collection_and_only_the_settled_years(): void
     {
-        Http::fake();
+        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [41]])]);
         $this->updateEntitySettings(['bank_account' => '111005']);
         $installments = $this->agreement->installments()->orderBy('number')->get();
 
@@ -131,7 +130,7 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
 
     public function test_reversal_clears_the_receipts_and_is_posted_once_synced(): void
     {
-        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [41]])]);
+        Http::fake(['*' => Http::response(['ok' => true, 'id_recibos' => [41], 'already_reversed' => false])]);
         $installments = $this->agreement->installments()->orderBy('number')->get();
         $payment = AgreementPayment::record($this->agreement, [$installments[0]->id => 600]);
 
@@ -157,14 +156,18 @@ class FinancieroAgreementPaymentVoucherTest extends TenantTestCase
         $this->assertSame(FinancieroPostingStatus::SKIPPED, $posting->fresh()->status);
     }
 
-    public function test_the_service_throws_when_financiero_rejects_the_call(): void
+    public function test_the_message_says_where_the_agreement_stands_after_the_payment(): void
     {
-        Http::fake(['*' => Http::response(null, 500)]);
         $installments = $this->agreement->installments()->orderBy('number')->get();
-        $payment = AgreementPayment::record($this->agreement, [$installments[0]->id => 600], syncToFinanciero: false);
+        $first = AgreementPayment::record($this->agreement, [$installments[0]->id => 600], syncToFinanciero: false);
+        $reversed = AgreementPayment::record($this->agreement, [$installments[1]->id => 100], syncToFinanciero: false);
+        $reversed->reverse();
+        $last = AgreementPayment::record($this->agreement, [$installments[1]->id => 900], syncToFinanciero: false);
 
-        $this->expectException(RequestException::class);
+        $voucher = app(FinancieroAgreementPaymentVoucher::class);
 
-        app(FinancieroAgreementPaymentVoucher::class)->post($payment, '1010');
+        // As of each payment, whatever came after it.
+        $this->assertSame(['total' => '1500', 'paid_to_date' => '600', 'settled_to_date' => '500', 'is_final' => false], $voucher->voucher($first->fresh())->agreement);
+        $this->assertSame(['total' => '1500', 'paid_to_date' => '1500', 'settled_to_date' => '1500', 'is_final' => true], $voucher->voucher($last->fresh())->agreement);
     }
 }

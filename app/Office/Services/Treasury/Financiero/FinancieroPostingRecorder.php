@@ -5,16 +5,19 @@ namespace App\Office\Services\Treasury\Financiero;
 use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
-use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
-use App\Office\Models\Treasury\Financiero\FinancieroPosting;
-use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Jobs\Treasury\PostAgreementPaymentVoucher;
 use App\Office\Jobs\Treasury\PostElectronicPaymentVoucher;
 use App\Office\Jobs\Treasury\PostSettlementVoucher;
+use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -36,10 +39,7 @@ use Illuminate\Support\Facades\Log;
  *
  * While the tenant has the posting log off (`TenantFeature::FinancieroPostingLog`)
  * nothing is written: bookings go out through the per-document jobs, as they
- * did before the log, and the methods return null. While its Financiero is not
- * on the `main` line (`TenantFeature::FinancieroMainLine`), the bookings that
- * line alone can take (reversing an electronic payment, booking one again after
- * that) are left to staff as manual bookings.
+ * did before the log, and the methods return null.
  */
 class FinancieroPostingRecorder
 {
@@ -56,10 +56,6 @@ class FinancieroPostingRecorder
 
         $cycle = $this->nextCycle($postable, $operation);
 
-        if ($this->needsMainLine($postable, $operation, $cycle)) {
-            return $this->manual($postable, $operation->value.':'.$cycle, ['booking_cycle' => $cycle], $transaction);
-        }
-
         $posting = $this->firstOrCreate($postable, $operation, $cycle, [
             'status' => FinancieroPostingStatus::PENDING,
             'transaction_id' => $transaction?->id,
@@ -67,7 +63,11 @@ class FinancieroPostingRecorder
 
         // A voucher skipped because its document was annulled before it went out is due again once the document is restored.
         if ($posting->status === FinancieroPostingStatus::SKIPPED) {
-            $posting->update(['status' => FinancieroPostingStatus::PENDING]);
+            $posting->update([
+                'status' => FinancieroPostingStatus::PENDING,
+                'next_attempt_at' => null,
+                'requested_by' => auth('office')->id(),
+            ]);
         } elseif (! $posting->wasRecentlyCreated) {
             return $posting;
         }
@@ -82,7 +82,7 @@ class FinancieroPostingRecorder
      * withdraws it, when a payment is reversed or a document annulled. A voucher
      * that never started is called off and needs no reversal; one that may have
      * reached Financiero gets a reversal, which waits until that voucher can no
-     * longer be on its way.
+     * longer be on its way. One staff booked by hand must be undone by hand.
      *
      * @param  bool  $bookedBeforeLog  whether a postable with no voucher posting may have been booked anyway, before the posting log
      * @return FinancieroPosting|null the reversal, or null when there is nothing to undo
@@ -107,19 +107,20 @@ class FinancieroPostingRecorder
             // The job claims a posting under this same lock, so it either started before and is seen here, or never starts.
             $voucher = FinancieroPosting::query()->whereKey($voucher->id)->lockForUpdate()->firstOrFail();
 
-            if (! $voucher->mayHaveReachedFinanciero()) {
-                if ($voucher->status === FinancieroPostingStatus::PENDING) {
-                    $voucher->update(['status' => FinancieroPostingStatus::SKIPPED]);
-                }
-
-                return null;
+            if ($voucher->status === FinancieroPostingStatus::RESOLVED) {
+                return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER_REVERSAL, $voucher->booking_cycle, [
+                    'status' => FinancieroPostingStatus::MANUAL_REQUIRED,
+                    'financiero_reference' => $voucher->financiero_reference,
+                ]);
             }
 
-            if (in_array($voucher->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::FAILED], true)) {
+            $needsReversal = $voucher->mayHaveReachedFinanciero();
+
+            if (in_array($voucher->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::WAITING, FinancieroPostingStatus::FAILED], true)) {
                 $voucher->update(['status' => FinancieroPostingStatus::SKIPPED]);
             }
 
-            return $this->queue($postable, FinancieroPostingOperation::VOUCHER_REVERSAL);
+            return $needsReversal ? $this->queue($postable, FinancieroPostingOperation::VOUCHER_REVERSAL) : null;
         });
     }
 
@@ -141,7 +142,7 @@ class FinancieroPostingRecorder
                 return null;
             }
 
-            $posting->update(['status' => FinancieroPostingStatus::PENDING]);
+            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null]);
 
             return $posting;
         });
@@ -221,18 +222,6 @@ class FinancieroPostingRecorder
     }
 
     /**
-     * Whether the booking needs a Financiero on its `main` line, which the
-     * tenant's is not: an electronic payment's reversal, or its voucher again
-     * after one (Financiero `master` would answer it as already booked).
-     */
-    private function needsMainLine(Model $postable, FinancieroPostingOperation $operation, int $cycle): bool
-    {
-        return $postable instanceof ElectronicPayment
-            && ($operation === FinancieroPostingOperation::VOUCHER_REVERSAL || $cycle > 0)
-            && ! TenantFeature::FinancieroMainLine->active();
-    }
-
-    /**
      * Books the way AMS did before the posting log: one job per document,
      * with its outcome kept on the document's own columns. An electronic
      * payment's reversal had no job; it is only logged, as it was then.
@@ -281,6 +270,11 @@ class FinancieroPostingRecorder
 
         try {
             return FinancieroPosting::query()->create([
+                'type' => $this->type($postable, $operation),
+                // A cash-desk receipt is told by Financiero, which booked it.
+                'direction' => $postable instanceof PaymentReceipt ? 'in' : 'out',
+                'document_number' => $postable->getAttribute('consecutive'),
+                'requested_by' => auth('office')->id(),
                 'postable_type' => $postable->getMorphClass(),
                 'postable_id' => $postable->getKey(),
                 'operation' => $operation,
@@ -292,5 +286,20 @@ class FinancieroPostingRecorder
             // A locking read: the row may be newer than this transaction's snapshot.
             return FinancieroPosting::query()->where('idempotency_key', $key)->lockForUpdate()->firstOrFail();
         }
+    }
+
+    /**
+     * The message's name in the contract. An electronic payment of an ICA
+     * liquidation has its own voucher, and shares the reversal.
+     */
+    private function type(Model $postable, FinancieroPostingOperation $operation): string
+    {
+        return match (true) {
+            $postable instanceof PaymentReceipt => 'payment_receipt',
+            $operation === FinancieroPostingOperation::VOUCHER
+                && $postable instanceof ElectronicPayment
+                && $postable->payable_type === (new IcaPayment)->getMorphClass() => IcaElectronicPaymentVoucher::TYPE,
+            default => $postable->getMorphClass().'_'.$operation->value,
+        };
     }
 }

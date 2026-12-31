@@ -6,9 +6,10 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Financiero\Bridge\BridgeAnswer;
+use App\Office\Services\Financiero\Bridge\BridgeMessage;
 use App\Office\Services\Financiero\Treasury\FinancieroAgreementPaymentVoucher;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingUser;
-use Throwable;
 
 /**
  * An agreement payment's (abono's) voucher and its reversal.
@@ -22,7 +23,7 @@ class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
         return $posting->postable_type === (new AgreementPayment)->getMorphClass();
     }
 
-    public function send(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?array
+    public function message(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?BridgeMessage
     {
         $payment = $posting->loadPostable();
 
@@ -35,11 +36,11 @@ class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
         $userDocument = $this->user->document($posting, $triggeredBy);
 
         return $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
-            ? $this->voucher->reverse($payment, $userDocument)
-            : $this->voucher->post($payment, $userDocument);
+            ? $this->voucher->reversal($payment, $posting->booking_cycle, $userDocument)
+            : $this->voucher->voucher($payment, $posting->booking_cycle, $userDocument);
     }
 
-    public function recordOutcome(FinancieroPosting $posting, ?array $response, ?Throwable $error): void
+    public function recordOutcome(FinancieroPosting $posting, BridgeAnswer $answer): void
     {
         $payment = $posting->loadPostable();
 
@@ -47,14 +48,14 @@ class AgreementPaymentVoucherHandler implements FinancieroPostingHandler
             return;
         }
 
-        if ($error !== null) {
-            $payment->forceFill(['financiero_sync_error' => $error->getMessage()])->saveQuietly();
+        if (! $answer->isDone()) {
+            $payment->forceFill(['financiero_sync_error' => $answer->message])->saveQuietly();
 
             return;
         }
 
         $payment->forceFill([
-            'financiero_receipt_ids' => $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? null : ($response['id_recibos'] ?? []),
+            'financiero_receipt_ids' => $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? null : ($answer->body['id_recibos'] ?? []),
             'financiero_synced_at' => now(),
             'financiero_sync_error' => null,
         ])->saveQuietly();

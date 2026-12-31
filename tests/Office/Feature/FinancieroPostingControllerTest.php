@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
@@ -24,7 +25,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
 
     private AgreementPayment $payment;
 
-    private bool $financieroUnreachable = true;
+    private bool $financieroRefuses = true;
 
     protected function setUp(): void
     {
@@ -34,8 +35,8 @@ class FinancieroPostingControllerTest extends TenantTestCase
         $this->enableTenantFeatures();
 
         $this->user = OfficeUserFactory::new()->create(['identification_number' => '1010']);
-        Http::fake(fn () => $this->financieroUnreachable
-            ? Http::response(null, 500)
+        Http::fake(fn () => $this->financieroRefuses
+            ? Http::response(['error' => 'El período está cerrado.'], 422)
             : Http::response(['ok' => true, 'id_recibos' => [41]]));
 
         $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
@@ -127,7 +128,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
     public function test_retry_sends_a_failed_posting_again_on_behalf_of_the_user(): void
     {
         $posting = $this->failedPosting();
-        $this->financieroUnreachable = false;
+        $this->financieroRefuses = false;
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.financiero_postings.retry', $posting))
@@ -189,15 +190,59 @@ class FinancieroPostingControllerTest extends TenantTestCase
         $this->assertNotNull($posting->posted_at);
     }
 
-    public function test_only_a_manual_booking_can_be_resolved(): void
+    public function test_what_failed_or_waits_can_be_booked_by_hand_too(): void
+    {
+        foreach ([FinancieroPostingStatus::FAILED, FinancieroPostingStatus::WAITING] as $status) {
+            $posting = $this->failedPosting();
+            $posting->update(['status' => $status]);
+
+            $this->actingAs($this->user, 'office')
+                ->post(route('office.treasury.financiero_postings.resolve', $posting))
+                ->assertSessionHas('office.success');
+
+            $this->assertSame(FinancieroPostingStatus::RESOLVED, $posting->fresh()->status);
+        }
+    }
+
+    public function test_what_was_booked_cannot_be_resolved(): void
     {
         $posting = $this->failedPosting();
+        $posting->update(['status' => FinancieroPostingStatus::POSTED]);
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.financiero_postings.resolve', $posting))
             ->assertSessionHas('office.error');
 
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+    }
+
+    public function test_a_retry_does_not_wait_for_the_next_try(): void
+    {
+        $posting = $this->failedPosting();
+        $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => now()->addHour()]);
+        $this->financieroRefuses = false;
+
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.financiero_postings.retry', $posting))->assertSessionHas('office.success');
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+    }
+
+    public function test_while_the_entity_is_paused_only_the_message_that_found_out_can_be_retried(): void
+    {
+        $posting = $this->failedPosting();
+        $state = FinancieroBridgeState::current();
+        $state->update(['paused_at' => now(), 'paused_code' => 'config.token_invalid', 'paused_message' => 'Token inválido.', 'paused_by_posting_id' => '01OTHER']);
+        $this->financieroRefuses = false;
+
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.financiero_postings.retry', $posting))
+            ->assertSessionHas('office.error', 'Los envíos a Financiero están detenidos: Token inválido.');
         $this->assertSame(FinancieroPostingStatus::FAILED, $posting->fresh()->status);
+
+        $state->update(['paused_by_posting_id' => $posting->id]);
+        $this->actingAs($this->user, 'office')->post(route('office.treasury.financiero_postings.retry', $posting))->assertSessionHas('office.success');
+
+        $this->assertSame(FinancieroPostingStatus::POSTED, $posting->fresh()->status);
+        $this->assertFalse($state->fresh()->isPaused());
     }
 
     public function test_resolve_requires_the_resolve_permission(): void

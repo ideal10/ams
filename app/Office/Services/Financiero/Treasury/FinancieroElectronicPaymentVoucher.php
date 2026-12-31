@@ -10,23 +10,22 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
-use App\Office\Services\Financiero\FinancieroApiClient;
+use App\Office\Services\Financiero\Bridge\BridgeException;
+use App\Office\Services\Financiero\Bridge\Messages\ElectronicPaymentVoucher;
+use App\Office\Services\Financiero\Bridge\Messages\ElectronicPaymentVoucherReversal;
+use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
-use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Str;
 use Money\Money;
-use RuntimeException;
 
 /**
- * Pushes an electronic payment's accounting breakdown into Financiero, which
- * remains the system of record for treasury accounting entries. AMS's
- * electronic-payment path creates its own `property_tax_invoices` row with no
- * Financiero write-back, so, unlike `FinancieroForgivenessVoucher`, which
- * references an existing Financiero record, this payload is self-contained:
- * Financiero has nothing to look up by legacy ID for an AMS-originated payment.
- *
- * Failures throw so the caller (`ProcessFinancieroPosting`) can retry and
- * record them; the citizen's payment confirmation never waits on this.
+ * Builds the messages that book an electronic payment in Financiero, which
+ * remains the system of record for treasury accounting entries, and that undo
+ * it. AMS's electronic-payment path creates its own `property_tax_invoices` row
+ * with no Financiero write-back, so, unlike `FinancieroForgivenessVoucher`,
+ * which references an existing Financiero record, this payload is
+ * self-contained: Financiero has nothing to look up by legacy ID for an
+ * AMS-originated payment.
  */
 class FinancieroElectronicPaymentVoucher
 {
@@ -40,115 +39,74 @@ class FinancieroElectronicPaymentVoucher
 
     /**
      * @param  int  $bookingCycle  how many times this payment was booked and reversed before; Financiero books again only in a later cycle than the reversed one
-     * @return array<string, mixed>|null null when the payment settles nothing Financiero books here, Financiero's answer once it accepted it
+     * @param  string|null  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
+     * @return ElectronicPaymentVoucher|IcaElectronicPaymentVoucher|null null when the payment settles nothing Financiero books here
      *
-     * @throws RequestException
-     * @throws RuntimeException when Financiero answered without confirming it
+     * @throws BridgeException when the document it settled is gone
      */
-    public function post(ElectronicPayment $payment, int $bookingCycle = 0): ?array
+    public function voucher(ElectronicPayment $payment, int $bookingCycle = 0, ?string $userDocument = null): ElectronicPaymentVoucher|IcaElectronicPaymentVoucher|null
     {
         $payable = $payment->settledPayable();
 
         if ($payable === null && $payment->payable_id !== null) {
-            throw new RuntimeException("The document this payment settled [{$payment->payable_type} {$payment->payable_id}] no longer exists, so its voucher cannot be built.");
+            throw BridgeException::refused('data.document_missing', 'El documento que este pago saldó ya no existe, así que no se puede armar su comprobante.');
         }
 
         if (! self::supports($payable)) {
             return null;
         }
 
-        if ($payable instanceof IcaPayment) {
-            $response = self::confirmed(app(FinancieroIcaLiquidation::class)->postVoucher($payment, $payable, $bookingCycle));
-
-            $payable->forceFill(['financiero_receipt_id' => $response['id_recibos'] ?? null])->save();
-
-            return $response;
-        }
-
-        return self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher', [
-            ...$this->buildPayload($payment, $payable),
-            ...FinancieroApiClient::mainLineFields(['booking_cycle' => $bookingCycle]),
-        ]));
+        return $payable instanceof IcaPayment
+            ? $this->icaVoucher($payment, $payable, $bookingCycle, $userDocument)
+            : $this->propertyTaxVoucher($payment, $payable, $bookingCycle, $userDocument);
     }
 
     /**
-     * Undoes what `post()` booked in the given cycle, of either kind. Idempotent:
-     * a cycle never booked or already reversed answers ok, and a later cycle is
-     * never touched. The voucher's accounting period must be open in Financiero:
-     * for the user given, or for anyone when AMS reverses it by itself.
-     *
-     * @param  string|null  $userDocument  the identification number of the staff user who asked for it
-     * @return array{ok: true, reversed?: bool, nothing_to_reverse?: bool, already_reversed?: bool}
-     *
-     * @throws RequestException
-     * @throws RuntimeException when Financiero answered without confirming it
+     * Undoes what the voucher booked in the given cycle, of either kind.
      */
-    public function reverse(ElectronicPayment $payment, int $bookingCycle, ?string $userDocument = null): array
+    public function reversal(ElectronicPayment $payment, int $bookingCycle = 0, ?string $userDocument = null): ElectronicPaymentVoucherReversal
     {
-        $response = self::confirmed(app(FinancieroApiClient::class)->post('/electronic-payment-voucher-reversal', [
-            'electronic_payment_id' => $payment->id,
-            'booking_cycle' => $bookingCycle,
-            ...(filled($userDocument) ? ['user_document' => $userDocument] : []),
-        ]), ['reversed', 'nothing_to_reverse', 'already_reversed']);
-
-        $payable = $payment->settledPayable();
-
-        if ($payable instanceof IcaPayment) {
-            $payable->forceFill(['financiero_receipt_id' => null])->save();
-        }
-
-        return $response;
+        return new ElectronicPaymentVoucherReversal($payment->id, $bookingCycle, $userDocument);
     }
 
-    /**
-     * Any other answer, such as the login page of a Financiero without the
-     * endpoint, must not pass for a booking or a reversal.
-     *
-     * @param  array<string, mixed>  $response
-     * @param  list<string>  $outcomes  the outcomes it must report one of; none when `ok` is enough
-     * @return array<string, mixed>
-     *
-     * @throws RuntimeException
-     */
-    private static function confirmed(array $response, array $outcomes = []): array
+    private function icaVoucher(ElectronicPayment $payment, IcaPayment $icaPayment, int $bookingCycle, ?string $userDocument): IcaElectronicPaymentVoucher
     {
-        $hasOutcome = $outcomes === [] || array_filter($outcomes, fn (string $outcome): bool => ($response[$outcome] ?? null) === true) !== [];
-
-        if (($response['ok'] ?? null) !== true || ! $hasOutcome) {
-            throw new RuntimeException('Financiero did not confirm the operation. It answered: '.($response === [] ? 'nothing AMS can read (is it up to date?)' : Str::limit((string) json_encode($response), 300)));
-        }
-
-        return $response;
+        return new IcaElectronicPaymentVoucher(
+            electronicPaymentId: $payment->id,
+            bookingCycle: $bookingCycle,
+            paymentProvider: $payment->provider,
+            idIndustria: (int) $icaPayment->financiero_liquidation_id,
+            installment: (int) $icaPayment->installment,
+            amount: MoneyFactory::toWholeUnitDecimalString($payment->amount),
+            paidOn: LocalDate::of($payment->processed_at ?? $payment->created_at),
+            debitAccount: EntitySetting::current()->bank_account,
+            userDocument: $userDocument,
+        );
     }
 
-    /**
-     * @param  Invoice|AuthorizedInvoice|Agreement  $payable
-     * @return array<string, mixed>
-     */
-    private function buildPayload(ElectronicPayment $payment, mixed $payable): array
+    private function propertyTaxVoucher(ElectronicPayment $payment, Invoice|AuthorizedInvoice|Agreement $payable, int $bookingCycle, ?string $userDocument): ElectronicPaymentVoucher
     {
         $property = $payable->property;
         $administrativeCharge = $payable->administrative_charge ?? MoneyFactory::zero();
 
-        return [
-            'electronic_payment_id' => $payment->id,
-            'payable_type' => match ($payable::class) {
-                Invoice::class => 'invoice',
-                AuthorizedInvoice::class => 'authorized_invoice',
-                Agreement::class => 'agreement',
-            },
-            'payable_consecutive' => $payable->consecutive,
-            'cadastral_code' => $property?->cadastral_code,
-            'payer_identification' => $property?->owners()->mainAsOf(max($payable->years))->first()?->identification_number,
-            'payment_provider' => $payment->provider,
-            'amount' => MoneyFactory::toWholeUnitDecimalString($payment->amount),
-            'debit_account' => EntitySetting::current()->bank_account,
-            'administrative_charge' => MoneyFactory::toWholeUnitDecimalString($administrativeCharge),
-            'assessments' => self::reconcileDetailTotals(
+        return new ElectronicPaymentVoucher(
+            electronicPaymentId: $payment->id,
+            bookingCycle: $bookingCycle,
+            payableType: $payable->getMorphClass(),
+            payableConsecutive: (int) $payable->consecutive,
+            cadastralCode: $property?->cadastral_code,
+            payerIdentification: $property?->owners()->mainAsOf(max($payable->years))->first()?->identification_number,
+            paymentProvider: $payment->provider,
+            amount: MoneyFactory::toWholeUnitDecimalString($payment->amount),
+            paidOn: LocalDate::of($payment->processed_at ?? $payment->created_at),
+            debitAccount: EntitySetting::current()->bank_account,
+            administrativeCharge: MoneyFactory::toWholeUnitDecimalString($administrativeCharge),
+            assessments: self::reconcileDetailTotals(
                 self::assessmentsPayload($payable->assessments),
                 MoneyFactory::ceilToMajorUnit($payment->amount)->subtract(MoneyFactory::ceilToMajorUnit($administrativeCharge)),
             ),
-        ];
+            userDocument: $userDocument,
+        );
     }
 
     /**
@@ -160,7 +118,7 @@ class FinancieroElectronicPaymentVoucher
     public static function assessmentsPayload(iterable $assessments): array
     {
         return collect($assessments)->map(fn (Assessment $assessment) => [
-            'fiscal_year' => $assessment->fiscal_year,
+            'fiscal_year' => (int) $assessment->fiscal_year,
             'details' => $assessment->details->map(fn (AssessmentDetail $detail) => self::balanceDetail([
                 'type' => $detail->type,
                 'gross_value' => MoneyFactory::toWholeUnitDecimalString($detail->gross_value ?? $detail->net_value ?? MoneyFactory::zero()),

@@ -25,13 +25,6 @@ enum TenantFeature: string
     case FinancieroPostingLog = 'financiero-posting-log';
 
     /**
-     * The tenant's Financiero runs its `main` line: it takes the booking
-     * cycle and the staff document on vouchers, and reverses electronic
-     * payments. Not an API version; the API is v1 either way.
-     */
-    case FinancieroMainLine = 'financiero-main-line';
-
-    /**
      * Reads the entity's business data and payment settings from its tenant
      * database and lets its staff edit them in Office. Off, they are read
      * from the central database and edited in Admin, as before. Both copies
@@ -44,7 +37,6 @@ enum TenantFeature: string
         return match ($this) {
             self::TreasuryLedger => 'Registro de cuenta del contribuyente',
             self::FinancieroPostingLog => 'Registro de contabilizaciones en Financiero',
-            self::FinancieroMainLine => 'Financiero actualizado (línea main)',
             self::TenantSettings => 'Datos de la entidad en su propia base de datos',
         };
     }

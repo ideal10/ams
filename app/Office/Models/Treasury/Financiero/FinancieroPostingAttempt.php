@@ -16,7 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $posting_id
  * @property CarbonInterface $started_at
  * @property CarbonInterface|null $finished_at
- * @property string|null $outcome `posted` or `failed`
+ * @property string|null $outcome `posted`, `skipped` or `failed`
+ * @property string|null $error_code
+ * @property int|null $http_status Null when Financiero never answered
+ * @property array<string, mixed>|null $payload The body sent
  * @property string|null $error
  * @property array<string, mixed>|null $response
  * @property string|null $triggered_by The user who asked for the retry; null when the queue or the scheduler did
@@ -34,6 +37,7 @@ class FinancieroPostingAttempt extends Model
         return [
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'payload' => 'array',
             'response' => 'array',
         ];
     }
