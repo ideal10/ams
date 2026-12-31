@@ -10,11 +10,15 @@ use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
+use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Financiero\Treasury\FinancieroElectronicPaymentVoucher;
+use App\Office\Services\Financiero\Treasury\FinancieroExemptionVoucher;
+use App\Office\Services\Financiero\Treasury\FinancieroForgivenessVoucher;
 use App\Office\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\PropertyTaxBarcodeService;
@@ -73,7 +77,57 @@ class DocumentAmountsAgreeTest extends TenantTestCase
                 $context,
             );
             $this->assertSameEverywhere($authorized->refresh(), $context);
+
+            $rows = YearAmounts::copy($statement->year_amounts, $chosen->pluck('fiscal_year')->all());
+            $owed = YearAmounts::total($rows);
+
+            if ($owed->isPositive()) {
+                $agreement = app(PropertyTaxDocumentGenerationService::class)->createAgreementFromAccountStatement(
+                    $statement,
+                    [['due_date' => now()->addMonth(), 'amount' => MoneyFactory::toDecimalString($owed)]],
+                    $chosen->modelKeys(),
+                );
+                $this->assertSame($rows, $agreement->refresh()->year_amounts, $context);
+            }
+
+            $total = $statement->total;
+            $this->assertSame($total, $statement->forceFill(['year_amounts' => null])->total, "{$context} A statement from before it kept its amounts.");
         }
+    }
+
+    public function test_a_settlement_whose_years_do_not_add_up_to_it_is_refused_before_sending(): void
+    {
+        $statement = $this->statement(1);
+        $rows = YearAmounts::copy($statement->year_amounts, $statement->years);
+        $attributes = ['property_id' => $statement->property_id, 'consecutive' => 1, 'year_amounts' => $rows, 'amount' => YearAmounts::total($rows)];
+
+        foreach ([
+            [new FinancieroForgivenessVoucher, Forgiveness::create([...$attributes, 'years' => $statement->years])],
+            [new FinancieroExemptionVoucher, Exemption::create([...$attributes, 'kind' => 'exoneration'])],
+        ] as [$voucher, $settlement]) {
+            $this->assertSame(MoneyFactory::toWholeUnitDecimalString($settlement->amount), $voucher->voucher($settlement)->body()['amount']);
+
+            $settlement->amount = $settlement->amount->add(MoneyFactory::fromDecimalString('1'));
+
+            try {
+                $voucher->voucher($settlement);
+                $this->fail($settlement::class.' was built with another total.');
+            } catch (BridgeException $exception) {
+                $this->assertSame('data.amount_mismatch', $exception->answer->code);
+            }
+        }
+    }
+
+    public function test_the_ledger_records_a_payment_in_cents_as_it_was_booked(): void
+    {
+        $property = PropertyFactory::new()->create();
+        $invoice = Invoice::create(['property_id' => $property->id, 'consecutive' => 1, 'years' => [2025], 'due_date' => now()->addMonth(), 'amount' => '100.50']);
+        $invoice->assessments()->attach($this->saveAssessmentsOf($property, [$this->yearOf(2025, '100.50')]));
+
+        $paid = app(DocumentLedger::class)->recordPayment($this->paymentOf($invoice), $invoice, $invoice->amount);
+
+        $this->assertSame('101.00', MoneyFactory::toDecimalString($paid->amount));
+        $this->assertSame('0.00', MoneyFactory::toDecimalString($paid->account->balance()));
     }
 
     public function test_a_payment_that_is_not_what_the_document_charges_is_refused_before_sending(): void

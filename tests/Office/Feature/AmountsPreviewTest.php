@@ -138,6 +138,7 @@ class AmountsPreviewTest extends TenantTestCase
         $this->post(route("{$page}.store", $this->property), [...$input, 'years' => [2025, 2026], 'document' => UploadedFile::fake()->create('acuerdo.pdf', 10)])->assertSessionHasNoErrors();
         $settlement = $document::sole();
         $this->assertSame('201.00', MoneyFactory::toDecimalString($settlement->amount));
+        $this->assertSame(201, array_sum(array_column($settlement->year_amounts ?? [], 'total')));
 
         $this->get(route("{$page}.show", [$this->property, $settlement]))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('yearRows', fn ($rows) => collect($rows)->sum('total') === 201));
