@@ -560,7 +560,8 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
 - **Electronic-payment voucher (`/electronic-payment-voucher`)**: built on the
   `feat/electronic-payment-voucher` branch of `ams/financiero`
   (`api/electronic-payment-voucher.php` + `Modelos/Tesoreria/Predial/ContabilidadPredialShared.php`,
-  2026-10-08), replacing the retired abono flow's accounting. It records the
+  2026-10-08; Financiero's `main` has since moved that accounting to
+  `modules/Tesoreria/ImpuestoPredial/Contabilizacion/ContabilizacionReciboCaja.php`), replacing the retired abono flow's accounting. It records the
   payment as a predial cash receipt (comprobante type 5) debiting the tenant's
   `bank_account`, is idempotent on `electronic_payment_id`
   (`ams_electronic_payment_vouchers` table, created on first use), checks that the

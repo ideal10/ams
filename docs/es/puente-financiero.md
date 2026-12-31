@@ -208,6 +208,14 @@ reversan automáticamente al entrar y salir de `SUCCEEDED`:
   `reversed`, `nothing_to_reverse` o `already_reversed`, y nunca toca un registro
   de un ciclo mayor. Otros errores dejan la contabilización `failed` para
   reintentarla.
+- **Dónde está esto en Financiero.** La `main` de Financiero (`092c2da5c`) pasó sus
+  clases a `modules/` con nombres en español: el registro de contabilizaciones es
+  `Modules\Tesoreria\PagoElectronico\ContabilizacionRegistry` y la reversa es
+  `PagoElectronicoReversal` (con `ReversalRefused`), todo en
+  `modules/Tesoreria/PagoElectronico/`. La revisión del periodo cerrado es
+  `Modules\Contabilidad\PeriodoCerrado::isOpenForAnyone()` junto con
+  `Modules\Contabilidad\Comprobante\WriteGuard::forAnyUser()`. Los endpoints
+  `api/*.php` conservan sus rutas.
 - **Periodo contable cerrado.** El comprobante lleva la fecha en que se registra y
   no se revisa; la reversa cambia uno anterior y responde 422 si esa fecha está
   cerrada. Cuando la envía AMS por sí solo, la fecha debe estar abierta para al

@@ -309,7 +309,10 @@ under PropertyTax).
   - One conflict, in the imports of `PaymentNotificationTest`: kept `ProcessFinancieroPosting` (this
     branch) and main's `SyncPropertyTaxLiquidation` and `AuthorizedInvoice`; the now unused
     `PostElectronicPaymentVoucher` import is gone.
-  - The `financiero` submodule points at the companion branch, `828a88480` (2026-12-17; main's is `c60a9b17`).
+  - The `financiero` submodule points at the companion branch, `e1eaf6e6e` (2026-12-17). The companion was rebased
+    on Financiero's `main` `092c2da5c`, which moved its classes to `modules/` with Spanish names (the old
+    pointer was `828a88480`, on `main` `24751b5ab`; its backup is
+    `backup/treasury-transaction-interim-log-pre-rebase-20261217`). Push order: Financiero first, then this branch.
   - Backup of the previous tip `66a723ce`: local branch
     `backup/treasury-transaction-interim-log-pre-restack-20261217`.
   - Pushed (2026-12-17); the remote is level with local.
@@ -446,14 +449,19 @@ All six findings were confirmed in the code and fixed, each with a test that cov
 | Finding | What was done | Where |
 |---|---|---|
 | A reversal sent to a Financiero without the endpoint ended `posted` (302 to the home page, then a 200 page) | POST calls do not follow redirects; electronic payment vouchers need `ok: true`, reversals also an outcome | `FinancieroApiClient::post()`, `FinancieroElectronicPaymentVoucher::confirmed()` |
-| A closed period did not stop a reversal | Financiero checks it: for `user_document` when sent, else for any active user with a lock date. AMS sends the retrying user's `identification_number` | Financiero `WriteGuard::forAnyUser()`, `ClosedPeriod::isOpenForAnyone()`; AMS `ElectronicPaymentVoucherHandler` |
+| A closed period did not stop a reversal | Financiero checks it: for `user_document` when sent, else for any active user with a lock date. AMS sends the retrying user's `identification_number` | Financiero `Modules\Contabilidad\Comprobante\WriteGuard::forAnyUser()`, `Modules\Contabilidad\PeriodoCerrado::isOpenForAnyone()` (before the 2026-12-17 rebase on `main` `092c2da5c`: `App\Accounting\Voucher\WriteGuard`, `App\Accounting\ClosedPeriod`); AMS `ElectronicPaymentVoucherHandler` |
 | The backfill invented a cycle for documents withdrawn after the deploy | Skips documents with a voucher or reversal posting | `BackfillFinancieroPostings::once()` |
 | The voucher of a payment whose invoice was annulled was skipped silently | Loads annulled documents; fails if the row is gone | `ElectronicPayment::settledPayable()` |
 | `treasury_ledger_events` was not checked by the migrations test | Added | `TreasuryLedgerMigrationsTest` |
 | Financiero's endpoint tests never ran in CI | MariaDB 10.11 service, non-strict as production | Financiero `.github/workflows/tests.yml` |
 
-- Financiero commits, on its branch `feature/treasury-transaction-interim-log`: `9b89e55d2` (CI) and
-  `828a88480` (closed period). Its full suite passed against a throwaway MariaDB 10.11 (2759 tests, 4
+- Financiero commits, on its branch `feature/treasury-transaction-interim-log`, rebased on `main` `092c2da5c`
+  (2026-12-17; before: `94b862117`..`828a88480` on `24751b5ab`). The five commits are `94b862117` (booking
+  cycles), `53b81ad4c` (reversal), `d1a7417c0` (docs), `7b2ff224e` (CI) and `e1eaf6e6e` (closed period; the tip).
+  The endpoint code is now `modules/Tesoreria/PagoElectronico/` (`ContabilizacionRegistry`,
+  `PagoElectronicoReversal`, `ReversalRefused`), the tests `tests/Unit/Modules/Tesoreria/PagoElectronico/`; the
+  endpoints in `api/` keep their paths. The old hashes are `9b89e55d2` (CI) and `828a88480` (closed period).
+  The results below are from before the rebase. Its full suite passed against a throwaway MariaDB 10.11 (2759 tests, 4
   skipped). The workflow itself has not run on GitHub.
 - AMS: the paths listed under "Verified" passed again, one process at a time (471 passed, then 70
   passed, two test classes repeated). AMS and the real endpoints have still not been tried together.
@@ -477,7 +485,7 @@ all six endpoints: the retrying user's `identification_number`, else that of who
 - An abono or agreement undone through the bridge names no staff user. If AMS booked the abono, its reversal
   fails until staff retry it.
 
-**Everything AMS calls on Financiero, `c60a9b17` against `828a88480`** (read and compared, not run). All 18
+**Everything AMS calls on Financiero, `c60a9b17` against `828a88480`** (read and compared, not run; Financiero's `main` has since moved to `092c2da5c` and the companion to `e1eaf6e6e`, and this comparison was not repeated). All 18
 endpoints exist and keep their paths, token check and answers. Differences that matter:
 
 | What | Effect on AMS |
@@ -570,7 +578,7 @@ Minor items (no decision needed; fix if cheap):
 
 ## Next steps for the next session
 
-1. Done and pushed 2026-12-17: this branch, Financiero's `828a88480` and the backups. Work is paused at the user's
+1. Done 2026-12-17: this branch, Financiero's companion (now `e1eaf6e6e`, rebased on `main` `092c2da5c`; it was `828a88480`) and the backups. The earlier pushes carried the old hashes; push the rebased Financiero first, then this branch. Work is paused at the user's
    request; see `ideal10-ecosystem.md`, "Resume here".
 2. `feature/entity-portals` is restacked on it and pushed (ledger files in `Office`, morph aliases, the `*_type`
    columns and the morph-name prefixes of `stream` and both `idempotency_key` columns in the alias conversion). Do

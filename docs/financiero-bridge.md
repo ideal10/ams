@@ -227,6 +227,14 @@ reversed automatically as they enter and leave `SUCCEEDED`:
   `reversed`, `nothing_to_reverse` or `already_reversed`, and never touches a
   booking of a higher cycle. Other errors leave the posting `failed`, to retry
   once fixed.
+- **Where this lives in Financiero.** Financiero's `main` (`092c2da5c`) moved its
+  classes to `modules/` with Spanish names, so the booking registry is
+  `Modules\Tesoreria\PagoElectronico\ContabilizacionRegistry` and the reversal is
+  `PagoElectronicoReversal` (with `ReversalRefused`), all under
+  `modules/Tesoreria/PagoElectronico/`. The closed-period check is
+  `Modules\Contabilidad\PeriodoCerrado::isOpenForAnyone()` with
+  `Modules\Contabilidad\Comprobante\WriteGuard::forAnyUser()`. The `api/*.php`
+  endpoints keep their paths.
 - **Closed accounting period.** A voucher is dated the day it is booked and is not
   checked; a reversal changes an older one and answers 422 when that date is
   closed. Sent by AMS itself, it needs the date open for at least one active

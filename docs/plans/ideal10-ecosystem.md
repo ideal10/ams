@@ -9,7 +9,8 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 - **Pushed (verified 2026-12-17, remotes level with local):**
   - AMS `feature/treasury-transaction-interim-log` and `feature/entity-portals` (rebased on branch 1's tip).
   - AMS backups: `backup/treasury-transaction-interim-log-pre-restack-20261217`, `backup/entity-portals-pre-restack-20261217` (`c67d04b4`), `backup/entity-portals-pre-restack-20261217-2` (`bd49eca3`).
-  - Financiero: `feature/treasury-transaction-interim-log` and `feature/entity-portals`, both `828a88480` (the latter force-updated from `ea220aca5`), and `backup/entity-portals-pre-restack-20261217` (`ea220aca5`).
+  - Financiero: `feature/treasury-transaction-interim-log` and `feature/entity-portals`, both `828a88480` as last pushed (the latter force-updated from `ea220aca5`), and `backup/entity-portals-pre-restack-20261217` (`ea220aca5`).
+  - **Financiero companions rebased on its `main` `092c2da5c` (2026-12-17, local until pushed):** `feature/treasury-transaction-interim-log` and `feature/entity-portals` are both `e1eaf6e6e` (the ledger companion's five commits; entity-portals still has none of its own); `feature/ideal10-oauth-sso` is `037ec5945`. Backups: `backup/treasury-transaction-interim-log-pre-rebase-20261217` (`828a88480`) and `backup/ideal10-oauth-sso-pre-rebase-20261217` (`f20f9bd41`). Push Financiero first, with `--force-with-lease`, then the AMS branches that pin it.
   - The ICA original is archived at `archive/ica-tax-original`; the plan is on `feature/ica-tax` (`96c7f08e`).
 - **Do not restack branch 2 again** unless branch 1 changes; then rebase only branch 2's own commits (`git rebase --onto <branch 1 tip> <branch 1 tip it sits on> feature/entity-portals`).
 - **Next action when resuming, in this order** (back up first, `--force-with-lease` everywhere, never a plain `--force`):
@@ -35,7 +36,7 @@ Last updated: 2026-12-17. Keep this block current after every workflow and befor
 | 7 | `feature/parties` | not created | |
 | 8 | `feature/ica-tax` | `96c7f08e` (documents only, on the old base) | no; rebuilt last |
 
-All branches match their remotes. The backups named above are all pushed (`backup/treasury-transaction-interim-log-pre-restack-20261217` is `66a723ce`). Financiero: `feature/treasury-transaction-interim-log` `828a88480` (pushed); `feature/entity-portals` `828a88480` (pushed), no commits of its own; `feature/ideal10-oauth-sso` `f20f9bd41`; `main` `24751b5ab`. Both AMS branches pin `828a88480`.
+All branches match their remotes. The backups named above are all pushed (`backup/treasury-transaction-interim-log-pre-restack-20261217` is `66a723ce`). Financiero as last pushed: `feature/treasury-transaction-interim-log` `828a88480`; `feature/entity-portals` `828a88480`, no commits of its own; `feature/ideal10-oauth-sso` `f20f9bd41`; `main` `24751b5ab`. Financiero's `main` is now `092c2da5c`, and its companions were rebased on it locally: `e1eaf6e6e` (ledger and entity-portals) and `037ec5945` (oauth-sso). Both AMS branches pin `e1eaf6e6e` in their local commits.
 
 **Reading order:**
 
@@ -77,8 +78,8 @@ Financiero (the `financiero` submodule, `github.com/ideal10/financiero`) carries
 
 | AMS branch | Financiero branch | Delivers on the financiero side | Submodule pointer |
 |---|---|---|---|
-| `feature/treasury-transaction-interim-log` | `feature/treasury-transaction-interim-log`, on `main` `24751b5ab` | Booking cycles and reversal of electronic payments, their closed-period check, database tests in CI | pinned at `828a88480` |
-| `feature/entity-portals` | `feature/entity-portals` | The AMS client calls the Office portal under `/office`. Financiero's `main` has since made the same change (`b827e8840`), so its restack onto #1's companion left no commits of its own | pinned at `828a88480`, the same commit as #1's companion (restacked and pushed 2026-12-17) |
+| `feature/treasury-transaction-interim-log` | `feature/treasury-transaction-interim-log`, on `main` `092c2da5c` (rebased from `24751b5ab`; `main` then moved its classes to `modules/` with Spanish names) | Booking cycles and reversal of electronic payments (`modules/Tesoreria/PagoElectronico/`), their closed-period check, database tests in CI | pinned at `e1eaf6e6e` (was `828a88480`) |
+| `feature/entity-portals` | `feature/entity-portals` | The AMS client calls the Office portal under `/office`. Financiero's `main` has since made the same change (`b827e8840`), so its restack onto #1's companion left no commits of its own | pinned at `e1eaf6e6e`, the same commit as #1's companion (was `828a88480`; rebased on `main` `092c2da5c` 2026-12-17) |
 | `feature/tenant-settings`, `feature/pdf-document-restyle`, `feature/ideal10-site-merge` | none | | inherited once restacked (`pdf-document-restyle` still has `c60a9b178`) |
 | `feature/ideal10-oauth-sso` | `feature/ideal10-oauth-sso`, stacked on financiero's `feature/entity-portals` | `App\Identity`: the `usuarios` inventory and guard, `UserDirectory`, `LoginSession`, `IDENTITY_MODE`; sign-in through the central AMS issuer later | not pinned; the pairing is documented only (user decision 2026-12-10) |
 | `feature/parties` | `feature/parties`, to be created | Create/update and fingerprint endpoints for `terceros` | pin when it exists |
@@ -237,6 +238,7 @@ Issuer model (decided 2026-12-10): **one central issuer** with entity-scoped acc
   - The full test suite runs only at milestones, on the top of the stack. Every other run covers the affected suites.
   - **Correction:** the older rule of one full test run per branch does not apply.
   - This file moves from entity-portals to branch 1, `feature/treasury-transaction-interim-log`.
+- 2026-12-17 (Financiero `main` moved): `main` is now `092c2da5c` and moved its classes to `modules/` with Spanish names (for example `app/Accounting/ClosedPeriod.php` is `modules/Contabilidad/PeriodoCerrado.php`). The ledger companion's five commits were rebased on it and adapted (tip `e1eaf6e6e`); entity-portals' companion is the same commit; oauth-sso's is `037ec5945`. The docs that named Financiero paths and classes were updated. Pending: push (Financiero first), restack of the other branches.
 
 ## Open questions
 
