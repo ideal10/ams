@@ -5,6 +5,8 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Financiero\Bridge\Contract;
+use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +17,8 @@ class AgreementPaymentController extends Controller
      * own abono flow, so they are not posted back to it.
      *
      * financiero identifies agreements/installments by `consecutive`/`number`
-     * (its own legacy int ids), not the AMS ULID.
+     * (its own legacy int ids), not the AMS ULID. One from before the contract
+     * may send cents, which are rounded up as its own voucher does.
      */
     public function store(Request $request): JsonResponse
     {
@@ -25,7 +28,7 @@ class AgreementPaymentController extends Controller
             'agreement_consecutive' => 'required|integer|exists:property_tax_agreements,consecutive',
             'installments' => 'required|array|min:1',
             'installments.*.number' => 'required|integer|min:1',
-            'installments.*.amount' => 'required|numeric|min:0.01',
+            'installments.*.amount' => Contract::isSpokenBy($request) ? 'required|integer|min:1' : 'required|numeric|min:0.01',
             'ip' => 'nullable|string',
         ]);
 
@@ -38,7 +41,7 @@ class AgreementPaymentController extends Controller
         foreach ($validated['installments'] as $row) {
             $installment = $installmentsByNumber->get($row['number']);
             abort_if($installment === null, 422, "No existe la cuota Nro. {$row['number']} en el acuerdo.");
-            $installmentAmounts[$installment->id] = $row['amount'];
+            $installmentAmounts[$installment->id] = MoneyFactory::toWholeUnitDecimalString(MoneyFactory::fromDecimalString((string) $row['amount']));
         }
 
         $payment = AgreementPayment::record(

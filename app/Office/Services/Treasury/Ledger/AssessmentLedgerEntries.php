@@ -4,66 +4,52 @@ namespace App\Office\Services\Treasury\Ledger;
 
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
-use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Support\Facades\Log;
 use Money\Money;
 
 /**
- * Turns persisted assessments into what they charge, per fiscal year and
- * concept: each detail's net amount as its capital concept, and its interest
- * net of the interest discount as its interest concept. A document-level
- * administrative charge has no fiscal year.
+ * Turns a document's amounts into what it charges, per fiscal year and
+ * concept: each net value as its capital concept, and its interest net of the
+ * interest discount as its interest concept. The administrative charge is the
+ * document's, so it has no fiscal year.
  */
 class AssessmentLedgerEntries
 {
     /**
-     * @param  iterable<Assessment>  $assessments  with `details` and `record` loaded or loadable
-     * @param  Money|null  $target  what the document totals; when it differs from the
-     *                              assessments by less than one currency unit per entry (the
-     *                              rounding of whole-peso documents), the last entry absorbs it
+     * @param  list<array<string, int|string|null>>  $yearAmounts  the document's `printedYearAmounts()`
+     * @param  iterable<Assessment>  $assessments  the document's, with `record` loaded or loadable
+     * @param  Money  $target  what the document totals, in whole pesos. Only one from before
+     *                         documents kept their amounts can differ from them; when it is by
+     *                         less than one currency unit per entry, the last entry absorbs it
      * @return list<LedgerEntry> positive amounts
      */
-    public function forAssessments(iterable $assessments, ?Money $administrativeCharge = null, ?Money $target = null): array
+    public function forYears(array $yearAmounts, iterable $assessments, Money $target): array
     {
-        $entries = [];
+        $byYear = collect($assessments)->keyBy('fiscal_year');
+        $charge = array_sum(array_map(intval(...), array_column($yearAmounts, 'administrative_charge')));
+        $entries = $charge === 0 ? [] : [new LedgerEntry(LedgerConcept::ADMINISTRATIVE_CHARGE, MoneyFactory::fromDecimalString((string) $charge))];
 
-        if ($administrativeCharge !== null && $administrativeCharge->isPositive()) {
-            $entries[] = new LedgerEntry(LedgerConcept::ADMINISTRATIVE_CHARGE, $administrativeCharge);
-        }
+        foreach ($yearAmounts as $year) {
+            $assessment = $byYear->get($year['fiscal_year']);
 
-        foreach (collect($assessments)->sortBy('fiscal_year') as $assessment) {
-            $amounts = [];
-
-            /** @var AssessmentDetail $detail */
-            foreach ($assessment->details as $detail) {
-                $capital = LedgerConcept::forDetailType($detail->type);
-                $amounts[$capital->value] = ($amounts[$capital->value] ?? MoneyFactory::zero())->add($detail->net_amount);
-
-                $interestConcept = LedgerConcept::interestForDetailType($detail->type);
-
-                if ($interestConcept !== null) {
-                    $interest = ($detail->interest ?? MoneyFactory::zero())->subtract($detail->interest_discount ?? MoneyFactory::zero());
-                    $amounts[$interestConcept->value] = ($amounts[$interestConcept->value] ?? MoneyFactory::zero())->add($interest);
-                }
-            }
-
-            foreach ($amounts as $concept => $amount) {
-                if ($amount->isZero()) {
+            foreach (YearAmounts::componentsOf($year) as $component => $pesos) {
+                if ($pesos === 0 || $component === LedgerConcept::ADMINISTRATIVE_CHARGE->value) {
                     continue;
                 }
 
                 $entries[] = new LedgerEntry(
-                    LedgerConcept::from($concept),
-                    $amount,
-                    (int) $assessment->fiscal_year,
-                    $assessment->record?->property_id,
-                    $assessment->record_id,
+                    LedgerConcept::from($component),
+                    MoneyFactory::fromDecimalString((string) $pesos),
+                    (int) $year['fiscal_year'],
+                    $assessment?->record?->property_id,
+                    $assessment?->record_id,
                 );
             }
         }
 
-        return $target === null ? $entries : $this->reconcile($entries, $target);
+        return $this->reconcile($entries, $target);
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Money\Money;
@@ -72,7 +73,9 @@ class DocumentLedger
             return $this->ledger->payAllocated($account, $source, $entries, $paidOn, $createdBy, $label);
         }
 
-        $entries = $this->assessmentEntries->forAssessments($assessments, $payable->administrative_charge, $payable->amount);
+        // In whole pesos, as the document is charged and the payment collected and booked.
+        $amount = MoneyFactory::ceilToMajorUnit($amount);
+        $entries = $this->entries($payable->setRelation('assessments', $assessments), $payable->amount);
         $charge = $this->ledger->charge($account, $source, $entries, $paidOn, $createdBy, $label);
 
         return $this->ledger->pay($account, $source, $amount, $this->ledger->outstanding($this->ledger->ofSource($source)->whereKey($charge->id)), $paidOn, $createdBy, $label);
@@ -110,7 +113,7 @@ class DocumentLedger
         $property = Property::query()->withTrashed()->findOrFail($document->property_id);
         $assessments = $document->assessments()->with(['details', 'record'])->get();
         $account = $this->accounts->forProperty($property, (int) ($assessments->max('fiscal_year') ?? now()->year));
-        $entries = $this->assessmentEntries->forAssessments($assessments, target: $document->amount);
+        $entries = $this->entries($document->setRelation('assessments', $assessments), $document->amount);
         $label = ($document instanceof Forgiveness ? 'Prescripción' : 'Exoneración/Exento')." Nro. {$document->consecutive}";
 
         $this->ledger->charge($account, $document, $entries, $occurredOn, createdBy: $document->created_by, notes: $label);
@@ -124,5 +127,14 @@ class DocumentLedger
         $this->ledger->reverseLatest($document, TransactionKind::CHARGE, $occurredOn, $createdBy);
 
         return $reversal;
+    }
+
+    /**
+     * @param  Invoice|AuthorizedInvoice|Forgiveness|Exemption  $document  with its assessments loaded
+     * @return list<LedgerEntry> what it charges, positive amounts
+     */
+    private function entries(Invoice|AuthorizedInvoice|Forgiveness|Exemption $document, Money $total): array
+    {
+        return $this->assessmentEntries->forYears($document->printedYearAmounts(), $document->assessments, MoneyFactory::ceilToMajorUnit($total));
     }
 }

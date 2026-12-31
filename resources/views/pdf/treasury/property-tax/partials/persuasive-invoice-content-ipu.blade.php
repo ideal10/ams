@@ -26,6 +26,7 @@
 --}}
 @php
     use App\Office\Helpers\Treasury\TreasurySignatureHelper;
+    use App\Office\Services\Financiero\PropertyTax\YearAmounts;
     use App\Office\Support\Money\MoneyFactory;
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
@@ -52,29 +53,28 @@
     $whole = static fn (?\Money\Money $money): int => (int) MoneyFactory::toWholeUnitDecimalString($money ?? MoneyFactory::zero());
     $formatted = static fn (int $amount): string => number_format($amount);
 
-    $rows = $invoice->assessments->sortBy('fiscal_year')->values()->map(function ($assessment) use ($whole) {
-        $propertyDetail = $assessment->property_detail;
-        $environmentalDetail = $assessment->environmental_detail;
-        $fireDetail = $assessment->fire_department_detail;
+    $yearAmounts = array_column($invoice->printedYearAmounts(), null, 'fiscal_year');
 
-        $netInterest = static fn ($detail): int => $whole($detail?->interest) - $whole($detail?->interest_discount);
+    $rows = $invoice->assessments->sortBy('fiscal_year')->values()->map(function ($assessment) use ($yearAmounts) {
+        $year = $yearAmounts[(int) $assessment->fiscal_year];
+        $components = YearAmounts::componentsOf($year);
 
-        $rate = $propertyDetail?->conceptRate;
+        $rate = $assessment->property_detail?->conceptRate;
         $ratePerMille = $rate !== null
             ? (float) $rate->value / ((float) $rate->divisor ?: 1.0) * 1000
             : $assessment->record?->rate_per_mille;
 
         return [
             'fiscal_year' => $assessment->fiscal_year,
-            'appraisal' => $whole($assessment->record?->appraisal_value),
+            'appraisal' => (int) $year['appraisal'],
             'rate_per_mille' => $ratePerMille === null ? '' : rtrim(rtrim(number_format((float) $ratePerMille, 2), '0'), '.'),
-            'tax' => $whole($propertyDetail?->net_amount),
-            'tax_interest' => $netInterest($propertyDetail),
-            'environmental' => $whole($environmentalDetail?->net_amount),
-            'environmental_interest' => $netInterest($environmentalDetail),
-            'fire' => $whole($fireDetail?->net_amount),
-            'fire_interest' => $netInterest($fireDetail),
-            'total' => $whole($assessment->total),
+            'tax' => $components['property'],
+            'tax_interest' => $components['property_interest'],
+            'environmental' => $components['environmental'],
+            'environmental_interest' => $components['environmental_interest'],
+            'fire' => $components['fire_department'],
+            'fire_interest' => $components['fire_department_interest'],
+            'total' => (int) $year['total'] - $components['administrative_charge'],
         ];
     });
 

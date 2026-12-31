@@ -25,10 +25,13 @@ use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 class BackfillTreasuryLedgerTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     private Agreement $agreement;
 
     protected function setUp(): void
@@ -94,7 +97,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
         $posted->forceFill(['financiero_synced_at' => now(), 'financiero_receipt_ids' => [9]])->saveQuietly();
         $failed->forceFill(['financiero_sync_error' => 'timeout'])->saveQuietly();
 
-        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()]);
         $unsent = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
         $reversible = ElectronicPayment::create(['status' => TransactionStatus::CANCELLED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
         $reversible->insertServiceData(ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION, ['posted' => true]);
@@ -118,7 +121,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
 
     public function test_documents_withdrawn_between_the_deploy_and_the_backfill_owe_nothing_more(): void
     {
-        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()]);
         $payment = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
         $payment->insertServiceData(ElectronicPaymentVoucherHandler::SERVICE_DATA_ACTION, ['posted' => true]);
         $payment->save();
@@ -145,7 +148,7 @@ class BackfillTreasuryLedgerTest extends TenantTestCase
 
     public function test_the_payment_of_an_annulled_invoice_gets_its_posting_too(): void
     {
-        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $invoice = Invoice::create(['property_id' => $this->agreement->property_id, 'consecutive' => 1, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()]);
         $payment = ElectronicPayment::create(['status' => TransactionStatus::SUCCEEDED, 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => (new Invoice)->getMorphClass()]);
         $invoice->annul();
 

@@ -17,10 +17,13 @@ use App\Office\Services\Treasury\Financiero\Handlers\ElectronicPaymentVoucherHan
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Support\Facades\Http;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -85,13 +88,14 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         });
     }
 
-    private function succeededInvoicePayment(): ElectronicPayment
+    private function succeededInvoicePayment(bool $withYearAmounts = true): ElectronicPayment
     {
         $property = PropertyFactory::new()->create();
         $invoice = Invoice::create([
             'property_id' => $property->id,
             'consecutive' => 1,
             'amount' => 1000,
+            'year_amounts' => $withYearAmounts ? $this->yearAmounts(1000) : null,
             'years' => [2024],
             'due_date' => now()->addMonth(),
         ]);
@@ -110,7 +114,7 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
         $this->updateEntitySettings(['bank_account' => '111005']);
         Http::fake(['*' => Http::response(['ok' => true])]);
 
-        $payment = $this->succeededInvoicePayment();
+        $payment = $this->succeededInvoicePayment(withYearAmounts: false);
         $record = PropertyRecordFactory::new()->for($payment->payable->property)->create(['fiscal_year' => 2024]);
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2024]);
         $assessment = Assessment::forceCreate([
@@ -132,12 +136,8 @@ class FinancieroElectronicPaymentVoucherTest extends TenantTestCase
 
     public function test_detail_totals_are_reconciled_to_sum_to_the_paid_amount(): void
     {
-        // Each detail total (524.50, 524.49) ceils to 525 on its own, summing
-        // to 1050 — but the invoice total 1048.99 ceils to 1049. Financiero
-        // rejects the voucher unless the breakdown's whole-peso totals are
-        // reconciled (last detail absorbs the drift) to sum exactly to the
-        // once-ceiled paid amount, the same technique
-        // FinancieroPropertyTaxLiquidation uses for its per-year totals.
+        // Each year alone would be 525 pesos, 1050 in all, but the invoice is
+        // 1048.99, that is 1049: only the one with the most cents gets the peso.
         Http::fake(['*' => Http::response(['ok' => true])]);
 
         $property = PropertyFactory::new()->create();

@@ -14,6 +14,7 @@ use App\Office\Services\Financiero\Bridge\Messages\IcaElectronicPaymentVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSync;
 use App\Office\Services\Financiero\Bridge\Messages\InvoiceSyncDeleted;
 use App\Office\Services\Financiero\Bridge\Messages\PayrollSheetAudit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -65,6 +66,15 @@ final class Contract
             'X-Correlation-Id' => $correlationId ?? (string) Str::ulid(),
             ...($key === null ? [] : ['Idempotency-Key' => $key]),
         ];
+    }
+
+    /**
+     * Whether whoever calls AMS speaks the contract. A Financiero from before
+     * it sends no version, and may still send amounts with cents.
+     */
+    public static function isSpokenBy(Request $request): bool
+    {
+        return $request->hasHeader('X-Bridge-Contract');
     }
 
     /**

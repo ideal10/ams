@@ -20,6 +20,8 @@ class AccountStatementController extends Controller
 
         $accountStatement = AccountStatement::where('consecutive', $consecutive)->firstOrFail();
 
+        $accountStatement->setAttribute('year_amounts', $accountStatement->printedYearAmounts())->makeVisible('year_amounts');
+
         // The property, its owners and each year's record let financiero's legacy
         // "predial autorizado" screen build its per-year breakdown without a second call.
         return response()->json($accountStatement->load([
@@ -55,6 +57,10 @@ class AccountStatementController extends Controller
             $query->whereDate('created_at', now()->toDateString());
         }
 
-        return response()->json($query->with(['property', 'assessments.details'])->latest()->get());
+        return response()->json(
+            $query->with(['property', 'assessments.details', 'assessments.record'])->latest()->get()->each(
+                fn (AccountStatement $statement) => $statement->setAttribute('year_amounts', $statement->printedYearAmounts())->makeVisible('year_amounts'),
+            ),
+        );
     }
 }

@@ -121,7 +121,7 @@ class AgreementController extends Controller
             'assessment_ids.*' => 'string',
             'installments' => 'required|array|min:1',
             'installments.*.due_date' => 'required|date',
-            'installments.*.amount' => 'required|numeric|min:0.01',
+            'installments.*.amount' => 'required|integer|min:1',
         ]);
 
         $accountStatement = AccountStatement::findOrFail($validated['account_statement_id']);

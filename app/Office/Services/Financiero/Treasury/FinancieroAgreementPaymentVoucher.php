@@ -5,8 +5,10 @@ namespace App\Office\Services\Financiero\Treasury;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\AgreementPaymentVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\AgreementPaymentVoucherReversal;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Money\MoneyFactory;
 use Money\Money;
 
@@ -22,12 +24,18 @@ class FinancieroAgreementPaymentVoucher
     /**
      * @param  int  $bookingCycle  how many times it was booked and reversed before
      * @param  string|null  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
+     *
+     * @throws BridgeException when its amounts do not add up
      */
     public function voucher(AgreementPayment $payment, int $bookingCycle = 0, ?string $userDocument = null): AgreementPaymentVoucher
     {
         $agreement = $payment->agreement;
         $property = $agreement->property;
         $settledYears = $payment->settled_years ?? [];
+        $yearAmounts = VoucherAmounts::of($agreement);
+        $settledAssessments = $this->assessments($yearAmounts, $settledYears);
+
+        VoucherAmounts::assertAddUp($settledAssessments, []);
 
         return new AgreementPaymentVoucher(
             paymentConsecutive: (int) $payment->consecutive,
@@ -40,8 +48,8 @@ class FinancieroAgreementPaymentVoucher
             concept: $payment->concept ?? "Abono Nro. {$payment->consecutive} del acuerdo de pago predial Nro. {$agreement->consecutive}",
             paymentMethod: $payment->payment_method ?? 'bank',
             debitAccount: $payment->bank_account ?? EntitySetting::current()->bank_account,
-            settledAssessments: $this->assessments($agreement, $settledYears),
-            agreement: $this->standing($agreement, $payment),
+            settledAssessments: $settledAssessments,
+            agreement: $this->standing($agreement, $payment, $yearAmounts),
             userDocument: $userDocument,
         );
     }
@@ -56,9 +64,12 @@ class FinancieroAgreementPaymentVoucher
      * prove its bridge account ends at zero. In whole pesos, as every payment
      * is booked.
      *
+     * @param  list<array<string, int|string|null>>  $yearAmounts
      * @return array{total: string, paid_to_date: string, settled_to_date: string, is_final: bool}
+     *
+     * @throws BridgeException when the last payment does not leave everything paid and settled
      */
-    private function standing(Agreement $agreement, AgreementPayment $payment): array
+    private function standing(Agreement $agreement, AgreementPayment $payment, array $yearAmounts): array
     {
         $payments = $agreement->payments()->whereNull('reversed_at')->where('consecutive', '<=', $payment->consecutive)->get();
         $total = MoneyFactory::ceilToMajorUnit($agreement->total_amount);
@@ -66,26 +77,41 @@ class FinancieroAgreementPaymentVoucher
             fn (Money $sum, AgreementPayment $payment): Money => $sum->add(MoneyFactory::ceilToMajorUnit($payment->amount)),
             MoneyFactory::zero(),
         );
-        $settled = collect($this->assessments($agreement, $payments->pluck('settled_years')->flatten()->filter()->all()))
-            ->flatMap(fn (array $assessment): array => $assessment['details'])
-            ->sum(fn (array $detail): int => (int) $detail['total']);
+        $settled = YearAmounts::total($this->ofYears($yearAmounts, $payments->pluck('settled_years')->flatten()->filter()->all()));
+        $isFinal = $paid->greaterThanOrEqual($total);
+
+        if ($isFinal && ! ($paid->equals($total) && $settled->equals($total))) {
+            throw VoucherAmounts::mismatch(sprintf(
+                'El acuerdo es de %s y con este abono, que es el último, se han pagado %s y saldado vigencias por %s.',
+                ...array_map(MoneyFactory::toWholeUnitDecimalString(...), [$total, $paid, $settled]),
+            ));
+        }
 
         return [
             'total' => MoneyFactory::toWholeUnitDecimalString($total),
             'paid_to_date' => MoneyFactory::toWholeUnitDecimalString($paid),
-            'settled_to_date' => (string) $settled,
-            'is_final' => $paid->greaterThanOrEqual($total),
+            'settled_to_date' => MoneyFactory::toWholeUnitDecimalString($settled),
+            'is_final' => $isFinal,
         ];
     }
 
     /**
+     * @param  list<array<string, int|string|null>>  $yearAmounts
      * @param  array<int, int>  $years
-     * @return list<array<string, mixed>>
+     * @return list<array{fiscal_year: int, details: list<array<string, string>>}>
      */
-    private function assessments(Agreement $agreement, array $years): array
+    private function assessments(array $yearAmounts, array $years): array
     {
-        return FinancieroElectronicPaymentVoucher::assessmentsPayload(
-            $agreement->assessments()->with('details')->whereIn('fiscal_year', $years)->orderBy('fiscal_year')->get(),
-        );
+        return YearAmounts::assessments($this->ofYears($yearAmounts, $years));
+    }
+
+    /**
+     * @param  list<array<string, int|string|null>>  $yearAmounts
+     * @param  array<int, int>  $years
+     * @return list<array<string, int|string|null>>
+     */
+    private function ofYears(array $yearAmounts, array $years): array
+    {
+        return array_values(array_filter($yearAmounts, fn (array $row): bool => in_array((int) $row['fiscal_year'], array_map(intval(...), $years), true)));
     }
 }

@@ -44,7 +44,7 @@ class AgreementPaymentController extends Controller
                     ->where('agreement_id', $agreement->id)
                     ->whereNull('paid_at'),
             ],
-            'installments.*.amount' => 'required|numeric|min:0.01',
+            'installments.*.amount' => 'required|integer|min:1',
             'payment_method' => 'required|in:bank,cash',
             'bank_account' => ['nullable', 'required_if:payment_method,bank', 'string', 'max:50'],
             'paid_on' => 'required|date',

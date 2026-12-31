@@ -3,8 +3,10 @@
 namespace App\Office\Services\Financiero\Treasury;
 
 use App\Office\Models\Treasury\PropertyTax\Exemption;
+use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\ExemptionVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\ExemptionVoucherReversal;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Money\MoneyFactory;
 
 /**
@@ -18,11 +20,16 @@ class FinancieroExemptionVoucher
     /**
      * @param  int  $bookingCycle  how many times it was booked and reversed before
      * @param  string|null  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
+     *
+     * @throws BridgeException when its years do not add up to its amount
      */
     public function voucher(Exemption $exemption, int $bookingCycle = 0, ?string $userDocument = null): ExemptionVoucher
     {
         $property = $exemption->property;
-        $amount = $exemption->amount ?? MoneyFactory::zero();
+        $amount = MoneyFactory::toWholeUnitDecimalString($exemption->amount ?? MoneyFactory::zero());
+        $assessments = YearAmounts::assessments(VoucherAmounts::of($exemption));
+
+        VoucherAmounts::assertAddUp($assessments, ['el total del documento' => $amount]);
 
         return new ExemptionVoucher(
             kind: $exemption->kind->value,
@@ -32,13 +39,8 @@ class FinancieroExemptionVoucher
             cadastralCode: $property?->cadastral_code,
             ownerIdentification: $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first()?->identification_number,
             date: $exemption->created_at->format('Y-m-d'),
-            amount: MoneyFactory::toWholeUnitDecimalString($amount),
-            assessments: FinancieroElectronicPaymentVoucher::reconcileDetailTotals(
-                FinancieroElectronicPaymentVoucher::assessmentsPayload(
-                    $exemption->assessments()->with('details')->orderBy('fiscal_year')->get(),
-                ),
-                MoneyFactory::ceilToMajorUnit($amount),
-            ),
+            amount: $amount,
+            assessments: $assessments,
             userDocument: $userDocument,
         );
     }

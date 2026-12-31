@@ -31,6 +31,7 @@ class AgreementLedger
         private TreasuryLedger $ledger,
         private AssessmentLedgerEntries $assessmentEntries,
         private TaxpayerAccountResolver $accounts,
+        private ImputationAllocator $allocator,
     ) {}
 
     /**
@@ -45,12 +46,10 @@ class AgreementLedger
             return $standing;
         }
 
-        $assessments = $agreement->assessments()->with(['details', 'record'])->orderBy('fiscal_year')->get();
-
         return $this->ledger->charge(
             $this->accountFor($agreement),
             $agreement,
-            $this->assessmentEntries->forAssessments($assessments, target: $agreement->total_amount),
+            $this->entries($agreement),
             $agreement->agreed_at,
             notes: "Acuerdo de pago Nro. {$agreement->consecutive}",
         );
@@ -102,7 +101,7 @@ class AgreementLedger
         return $this->ledger->pay(
             $charge->account,
             $payment,
-            $payment->amount,
+            MoneyFactory::ceilToMajorUnit($payment->amount),
             $this->outstanding($agreement),
             $payment->paid_on ?? $payment->created_at,
             $payment->office_user_id,
@@ -117,11 +116,50 @@ class AgreementLedger
 
     /**
      * An annulled agreement no longer holds the debt: its charge is reversed
-     * (its payments are reversed one by one before).
+     * (its payments are reversed one by one before), with what adjusted it.
      */
     public function annul(Agreement $agreement, ?CarbonInterface $occurredOn = null, ?string $createdBy = null): ?Transaction
     {
+        $this->ledger->reverseLatest($agreement, TransactionKind::ADJUSTMENT, $occurredOn, $createdBy);
+
         return $this->ledger->reverseLatest($agreement, TransactionKind::CHARGE, $occurredOn, $createdBy);
+    }
+
+    /**
+     * Takes an agreement charged in cents to the whole pesos it was given
+     * since (`treasury:freeze-document-amounts`), so what is still owed is
+     * what its next payments will collect.
+     *
+     * @param  Money  $received  what its standing payments collected, in whole pesos
+     * @return Transaction|null null when it was never charged, or nothing changes
+     */
+    public function adjust(Agreement $agreement, Money $received): ?Transaction
+    {
+        $charge = $this->ledger->latestStanding($agreement, TransactionKind::CHARGE);
+
+        if ($charge === null) {
+            return null;
+        }
+
+        $owed = $this->entries($agreement);
+        $changes = [];
+
+        foreach ([[$owed, 1], [$this->allocator->allocate($received, $owed), -1], [$this->outstanding($agreement), -1]] as [$entries, $sign]) {
+            foreach ($entries as $entry) {
+                $key = ($entry->fiscalYear ?? '').'|'.$entry->concept->value;
+                $amount = $entry->amount->multiply($sign);
+                $changes[$key] = isset($changes[$key]) ? $changes[$key]->withAmount($changes[$key]->amount->add($amount)) : $entry->withAmount($amount);
+            }
+        }
+
+        $changes = array_values(array_filter($changes, fn (LedgerEntry $entry): bool => ! $entry->amount->isZero()));
+
+        return $changes === [] ? null : $this->ledger->adjust(
+            $charge->account,
+            $agreement,
+            $changes,
+            notes: "Paso a pesos enteros del acuerdo de pago Nro. {$agreement->consecutive}",
+        );
     }
 
     /**
@@ -160,7 +198,7 @@ class AgreementLedger
                 'paid' => MoneyFactory::zero(),
             ];
 
-            // Lines of the agreement's own transactions (its charge and that charge's reversal) are the debt; the rest are its payments.
+            // Lines of the agreement's own transactions (its charge, its adjustment and their reversals) are the debt; the rest are its payments.
             $column = $line->transaction->source_type === $agreementMorph ? 'charged' : 'paid';
             $amount = $column === 'charged' ? $line->amount : $line->amount->negative();
             $rows[$key][$column] = $rows[$key][$column]->add($amount);
@@ -175,7 +213,7 @@ class AgreementLedger
     }
 
     /**
-     * The agreement's transactions: its own (charge) and its payments'.
+     * The agreement's transactions: its own (charge and adjustment) and its payments'.
      *
      * @return Builder<Transaction>
      */
@@ -188,6 +226,16 @@ class AgreementLedger
             ->orWhere(fn (Builder $query) => $query
                 ->where('source_type', (new AgreementPayment)->getMorphClass())
                 ->whereIn('source_id', $agreement->payments()->select('id'))));
+    }
+
+    /**
+     * @return list<LedgerEntry> the debt the agreement holds, positive amounts
+     */
+    private function entries(Agreement $agreement): array
+    {
+        $agreement->loadMissing(['assessments.details', 'assessments.record']);
+
+        return $this->assessmentEntries->forYears($agreement->printedYearAmounts(), $agreement->assessments, MoneyFactory::ceilToMajorUnit($agreement->total_amount));
     }
 
     private function accountFor(Agreement $agreement): TaxpayerAccount

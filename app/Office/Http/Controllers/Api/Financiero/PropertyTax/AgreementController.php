@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
+use App\Office\Services\Financiero\Bridge\Contract;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,9 +16,16 @@ class AgreementController extends Controller
         protected PropertyTaxDocumentGenerationService $documentService
     ) {}
 
+    /**
+     * The installments are whole pesos and add up to the agreement's total. A
+     * Financiero from before the contract may send cents: each one is rounded
+     * up and the last takes the difference.
+     */
     public function store(Request $request): JsonResponse
     {
         $request->user()->tokenCan('property-tax:write') || abort(403);
+
+        $speaksContract = Contract::isSpokenBy($request);
 
         $validated = $request->validate([
             'account_statement_consecutive' => 'required|integer|exists:property_tax_account_statements,consecutive',
@@ -25,7 +33,7 @@ class AgreementController extends Controller
             'assessment_ids.*' => 'string',
             'installments' => 'required|array|min:1',
             'installments.*.due_date' => 'required|date',
-            'installments.*.amount' => 'required|numeric|min:0.01',
+            'installments.*.amount' => $speaksContract ? 'required|integer|min:1' : 'required|numeric|min:0.01',
         ]);
 
         $accountStatement = AccountStatement::where('consecutive', $validated['account_statement_consecutive'])->firstOrFail();
@@ -34,6 +42,7 @@ class AgreementController extends Controller
             $accountStatement,
             $validated['installments'],
             $validated['assessment_ids'] ?? null,
+            roundInstallments: ! $speaksContract,
         );
 
         return response()->json($agreement->load('installments'), 201);

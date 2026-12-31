@@ -5,13 +5,13 @@
     Parameters:
     - iterable<\App\Office\Models\Treasury\PropertyTax\Assessment> $assessments
     - array $flags       Column flags from AssessmentLiquidationTable::flags().
+    - array $rows        What each fiscal year charges, from AssessmentLiquidationTable::rows().
     - array|null $totals Optional column totals; renders the "Total" row.
 --}}
 @php
-    use App\Office\Support\Money\MoneyFactory;
     use App\Office\Support\Treasury\PropertyTax\PropertyRateDisplay;
 
-    $money = fn ($value): string => '$'.number_format(MoneyFactory::toWholeUnitDecimalString($value ?? MoneyFactory::zero()), 0, ',', '.');
+    $money = fn (int $value): string => '$'.number_format($value, 0, ',', '.');
 @endphp
 <table class="doc-table">
     <thead>
@@ -44,34 +44,32 @@
     <tbody>
         @foreach($assessments as $assessment)
             @php
-                $propertyDetail = $assessment->property_detail;
-                $grossPredial = ($propertyDetail?->net_amount ?? MoneyFactory::zero())
-                    ->add($propertyDetail?->incentive_discount ?? MoneyFactory::zero());
+                $row = $rows[(int) $assessment->fiscal_year];
             @endphp
             <tr>
                 <td class="doc-center">{{ $assessment->fiscal_year }}</td>
-                <td class="doc-money">{{ $money($assessment->record?->appraisal_value) }}</td>
-                <td class="doc-center">{{ PropertyRateDisplay::forDetail($propertyDetail, $assessment->record) }}</td>
+                <td class="doc-money">{{ $money($row['avaluo']) }}</td>
+                <td class="doc-center">{{ PropertyRateDisplay::forDetail($assessment->property_detail, $assessment->record) }}</td>
                 @if($flags['descuento_incentivo'])
-                    <td class="doc-money">{{ $money($grossPredial) }}</td>
-                    <td class="doc-money">{{ $money($propertyDetail?->incentive_discount) }}</td>
+                    <td class="doc-money">{{ $money($row['predial_bruto']) }}</td>
+                    <td class="doc-money">{{ $money($row['predial_descuento']) }}</td>
                 @endif
-                <td class="doc-money">{{ $money($propertyDetail?->net_amount) }}</td>
-                <td class="doc-money">{{ $money($propertyDetail?->interest) }}</td>
+                <td class="doc-money">{{ $money($row['predial']) }}</td>
+                <td class="doc-money">{{ $money($row['predial_intereses']) }}</td>
                 @if($flags['descuento_interes'])
-                    <td class="doc-money">{{ $money($propertyDetail?->interest_discount) }}</td>
+                    <td class="doc-money">{{ $money($row['predial_descuento_intereses']) }}</td>
                 @endif
                 @if($flags['bomberil'])
-                    <td class="doc-money">{{ $money($assessment->fire_department_detail?->net_amount) }}</td>
+                    <td class="doc-money">{{ $money($row['bomberil']) }}</td>
                 @endif
                 @if($flags['ambiental'])
-                    <td class="doc-money">{{ $money($assessment->environmental_detail?->net_amount) }}</td>
+                    <td class="doc-money">{{ $money($row['ambiental']) }}</td>
                 @endif
                 @if($flags['alumbrado'])
-                    <td class="doc-money">{{ $money($assessment->street_lighting_detail?->net_amount) }}</td>
+                    <td class="doc-money">{{ $money($row['alumbrado']) }}</td>
                 @endif
-                <td class="doc-money">{{ $money($assessment->surcharge_interest) }}</td>
-                <td class="doc-money doc-bold">{{ $money($assessment->total) }}</td>
+                <td class="doc-money">{{ $money($row['sobretasas_intereses']) }}</td>
+                <td class="doc-money doc-bold">{{ $money($row['total']) }}</td>
             </tr>
         @endforeach
 
@@ -79,7 +77,7 @@
             <tr class="doc-totals">
                 <td class="doc-right" colspan="3">TOTAL</td>
                 @if($flags['descuento_incentivo'])
-                    <td class="doc-money">{{ $money($totals['predial']->add($totals['predial_descuento'])) }}</td>
+                    <td class="doc-money">{{ $money($totals['predial_bruto']) }}</td>
                     <td class="doc-money">{{ $money($totals['predial_descuento']) }}</td>
                 @endif
                 <td class="doc-money">{{ $money($totals['predial']) }}</td>

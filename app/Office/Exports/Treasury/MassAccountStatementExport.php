@@ -2,9 +2,9 @@
 
 namespace App\Office\Exports\Treasury;
 
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
-use App\Office\Support\Money\MoneyFactory;
 use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -51,6 +51,9 @@ class MassAccountStatementExport
         AccountStatement::where('mass_account_statement_generation_id', $generation->id)
             ->with(['assessments.details', 'assessments.record.property.owners'])
             ->each(function (AccountStatement $statement) use ($detail, &$row, &$totalsByYear, &$byProperty) {
+                $yearAmounts = array_column($statement->printedYearAmounts(), null, 'fiscal_year');
+                $summaryRows = AssessmentLiquidationTable::summaryRows($yearAmounts);
+
                 foreach ($statement->assessments as $assessment) {
                     $property = $assessment->record->property;
                     $owner = $property?->owners
@@ -58,8 +61,8 @@ class MassAccountStatementExport
                         ->sortByDesc('is_main')
                         ->first();
 
-                    $conceptValue = fn (string $type) => $assessment->details->firstWhere('type', $type)?->value ?? MoneyFactory::zero();
-                    $conceptInterest = fn (string $type) => $assessment->details->firstWhere('type', $type)?->interest ?? MoneyFactory::zero();
+                    $amounts = $yearAmounts[(int) $assessment->fiscal_year];
+                    $sums = $summaryRows[(int) $assessment->fiscal_year];
 
                     $detail->fromArray([
                         $property?->cadastral_code,
@@ -68,29 +71,29 @@ class MassAccountStatementExport
                         $owner?->identification_number,
                         $assessment->record->address,
                         $assessment->fiscal_year,
-                        MoneyFactory::toWholeUnitDecimalString($assessment->record->appraisal_value),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue('property')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue('fire_department')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue('environmental')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue('street_lighting')),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_value),
+                        $amounts['appraisal'],
+                        $amounts['gross_property'],
+                        $amounts['fire_department'],
+                        $amounts['environmental'],
+                        $amounts['street_lighting'],
+                        $sums['total_value'],
                         $assessment->days_of_delay,
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest('property')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest('fire_department')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest('environmental')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest('street_lighting')),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_interest),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_incentive_discount),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_interest_discount),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total),
-                    ], null, "A{$row}");
+                        $amounts['property_interest'],
+                        $amounts['fire_department_interest'],
+                        $amounts['environmental_interest'],
+                        0,
+                        $sums['total_interest'],
+                        $sums['total_incentive_discount'],
+                        $sums['total_interest_discount'],
+                        $sums['total'],
+                    ], null, "A{$row}", true);
 
                     $year = $assessment->fiscal_year;
-                    $totalsByYear[$year] ??= ['count' => 0, 'value' => MoneyFactory::zero(), 'interest' => MoneyFactory::zero(), 'total' => MoneyFactory::zero()];
+                    $totalsByYear[$year] ??= ['count' => 0, 'value' => 0, 'interest' => 0, 'total' => 0];
                     $totalsByYear[$year]['count']++;
-                    $totalsByYear[$year]['value'] = $totalsByYear[$year]['value']->add($assessment->total_value);
-                    $totalsByYear[$year]['interest'] = $totalsByYear[$year]['interest']->add($assessment->total_interest);
-                    $totalsByYear[$year]['total'] = $totalsByYear[$year]['total']->add($assessment->total);
+                    $totalsByYear[$year]['value'] += $sums['total_value'];
+                    $totalsByYear[$year]['interest'] += $sums['total_interest'];
+                    $totalsByYear[$year]['total'] += $sums['total'];
 
                     // Accumulate per-property cartera data
                     $code = $property?->cadastral_code ?? $property?->id ?? 'unknown';
@@ -101,18 +104,18 @@ class MassAccountStatementExport
                         'owner_doc' => $owner?->identification_number,
                         'address' => $assessment->record->address,
                         'years' => [],
-                        'total_value' => MoneyFactory::zero(),
-                        'total_interest' => MoneyFactory::zero(),
-                        'total_incentive_discount' => MoneyFactory::zero(),
-                        'total_interest_discount' => MoneyFactory::zero(),
-                        'total' => MoneyFactory::zero(),
+                        'total_value' => 0,
+                        'total_interest' => 0,
+                        'total_incentive_discount' => 0,
+                        'total_interest_discount' => 0,
+                        'total' => 0,
                     ];
                     $byProperty[$code]['years'][] = $assessment->fiscal_year;
-                    $byProperty[$code]['total_value'] = $byProperty[$code]['total_value']->add($assessment->total_value);
-                    $byProperty[$code]['total_interest'] = $byProperty[$code]['total_interest']->add($assessment->total_interest);
-                    $byProperty[$code]['total_incentive_discount'] = $byProperty[$code]['total_incentive_discount']->add($assessment->total_incentive_discount);
-                    $byProperty[$code]['total_interest_discount'] = $byProperty[$code]['total_interest_discount']->add($assessment->total_interest_discount);
-                    $byProperty[$code]['total'] = $byProperty[$code]['total']->add($assessment->total);
+                    $byProperty[$code]['total_value'] += $sums['total_value'];
+                    $byProperty[$code]['total_interest'] += $sums['total_interest'];
+                    $byProperty[$code]['total_incentive_discount'] += $sums['total_incentive_discount'];
+                    $byProperty[$code]['total_interest_discount'] += $sums['total_interest_discount'];
+                    $byProperty[$code]['total'] += $sums['total'];
 
                     $row++;
                 }
@@ -125,31 +128,32 @@ class MassAccountStatementExport
 
         ksort($totalsByYear);
         $summaryRow = 2;
-        $grand = ['count' => 0, 'value' => MoneyFactory::zero(), 'interest' => MoneyFactory::zero(), 'total' => MoneyFactory::zero()];
+        $grand = ['count' => 0, 'value' => 0, 'interest' => 0, 'total' => 0];
 
         foreach ($totalsByYear as $year => $totals) {
             $summary->fromArray([
                 $year, $totals['count'],
-                MoneyFactory::toWholeUnitDecimalString($totals['value']),
-                MoneyFactory::toWholeUnitDecimalString($totals['interest']),
-                MoneyFactory::toWholeUnitDecimalString($totals['total']),
-            ], null, "A{$summaryRow}");
+                $totals['value'],
+                $totals['interest'],
+                $totals['total'],
+            ], null, "A{$summaryRow}", true);
             $grand['count'] += $totals['count'];
-            $grand['value'] = $grand['value']->add($totals['value']);
-            $grand['interest'] = $grand['interest']->add($totals['interest']);
-            $grand['total'] = $grand['total']->add($totals['total']);
+            $grand['value'] += $totals['value'];
+            $grand['interest'] += $totals['interest'];
+            $grand['total'] += $totals['total'];
             $summaryRow++;
         }
 
         $summary->fromArray(
             [
                 'TOTAL', $grand['count'],
-                MoneyFactory::toWholeUnitDecimalString($grand['value']),
-                MoneyFactory::toWholeUnitDecimalString($grand['interest']),
-                MoneyFactory::toWholeUnitDecimalString($grand['total']),
+                $grand['value'],
+                $grand['interest'],
+                $grand['total'],
             ],
             null,
-            "A{$summaryRow}"
+            "A{$summaryRow}",
+            true,
         );
 
         // ── Cartera sheet (aggregated per property, inserted first) ──────
@@ -175,12 +179,12 @@ class MassAccountStatementExport
                 $data['address'],
                 implode(', ', $years),
                 count($years),
-                MoneyFactory::toWholeUnitDecimalString($data['total_value']),
-                MoneyFactory::toWholeUnitDecimalString($data['total_interest']),
-                MoneyFactory::toWholeUnitDecimalString($data['total_incentive_discount']),
-                MoneyFactory::toWholeUnitDecimalString($data['total_interest_discount']),
-                MoneyFactory::toWholeUnitDecimalString($data['total']),
-            ], null, "A{$carteraRow}");
+                $data['total_value'],
+                $data['total_interest'],
+                $data['total_incentive_discount'],
+                $data['total_interest_discount'],
+                $data['total'],
+            ], null, "A{$carteraRow}", true);
             $carteraRow++;
         }
 

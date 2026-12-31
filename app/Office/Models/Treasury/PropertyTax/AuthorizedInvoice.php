@@ -5,6 +5,7 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
 use App\Office\Models\Treasury\PropertyTax\Concerns\IsPayableInvoice;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -52,7 +53,7 @@ use Money\Money;
  */
 class AuthorizedInvoice extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, IsPayableInvoice, SearchesByProperty;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, HasYearAmounts, IsPayableInvoice, SearchesByProperty;
 
     protected $table = 'property_tax_authorized_invoices';
 

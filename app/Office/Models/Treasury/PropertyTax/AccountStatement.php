@@ -5,6 +5,8 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -35,7 +37,7 @@ use Money\Money;
  */
 class AccountStatement extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, HasYearAmounts, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_account_statements';
 
@@ -85,6 +87,11 @@ class AccountStatement extends Model
     {
         return Attribute::make(
             get: function (): string {
+                if ($this->year_amounts !== null) {
+                    return MoneyFactory::toDecimalString(YearAmounts::total($this->year_amounts));
+                }
+
+                // A statement from before it kept its amounts adds up to the same: the exact sum rounded up.
                 $assessments = $this->relationLoaded('assessments')
                     ? $this->assessments
                     : $this->assessments()->get();
@@ -98,7 +105,7 @@ class AccountStatement extends Model
                     $total = $total->add($this->administrative_charge);
                 }
 
-                return MoneyFactory::toDecimalString($total);
+                return MoneyFactory::toDecimalString(MoneyFactory::ceilToMajorUnit($total));
             },
         );
     }

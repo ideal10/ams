@@ -6,19 +6,19 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Enums\Treasury\PropertyTax\ExemptionKind;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
-use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Money\Money;
 use Throwable;
 
 /**
@@ -39,24 +39,32 @@ class PropertyTaxSettlementDocumentService
         protected PropertyTaxStatuteOfLimitations $statute_of_limitations,
         protected FinancieroPostingRecorder $postings,
         protected LedgerOutbox $ledger,
+        protected YearAmounts $year_amounts,
     ) {}
 
     /**
-     * The property's outstanding fiscal years, as the create pages list them.
+     * The property's outstanding fiscal years, as the create pages list them,
+     * in whole pesos: a document of all of them has these same amounts.
      *
      * @return list<array{fiscal_year: int, total_value: string, total_interest: string, total: string, prescribed: bool}>
+     *
+     * @throws PropertyTaxCalculationException
      */
     public function outstandingYears(Property $property, ?CarbonInterface $now = null): array
     {
         $now ??= Carbon::now();
 
-        return array_map(fn (Assessment $assessment): array => [
-            'fiscal_year' => (int) $assessment->fiscal_year,
-            'total_value' => MoneyFactory::toDecimalString($assessment->total_value),
-            'total_interest' => MoneyFactory::toDecimalString($assessment->total_interest ?? MoneyFactory::zero()),
-            'total' => MoneyFactory::toDecimalString($assessment->total),
-            'prescribed' => $this->statute_of_limitations->isPrescribed((int) $assessment->fiscal_year, $assessment->statute, $now),
-        ], $this->calculation_service->calculate($property, now: $now));
+        $assessments = $this->calculation_service->calculate($property, now: $now);
+        $statutes = collect($assessments)->pluck('statute', 'fiscal_year');
+        $rows = AssessmentLiquidationTable::summaryRows($this->year_amounts->allocate($assessments));
+
+        return array_map(fn (int $year, array $row): array => [
+            'fiscal_year' => $year,
+            'total_value' => (string) $row['total_value'],
+            'total_interest' => (string) $row['total_interest'],
+            'total' => (string) $row['total'],
+            'prescribed' => $this->statute_of_limitations->isPrescribed($year, $statutes[$year], $now),
+        ], array_keys($rows), $rows);
     }
 
     /**
@@ -85,10 +93,9 @@ class PropertyTaxSettlementDocumentService
         }
 
         return $this->settle($property, $years, $document, 'forgiveness-proofs', $now,
-            fn (array $assessments, Money $amount, array $documentAttributes): Forgiveness => Forgiveness::create([
+            fn (array $assessments, array $documentAttributes): Forgiveness => Forgiveness::create([
                 'property_id' => $property->id,
                 'years' => array_map(fn (Assessment $assessment): int => (int) $assessment->fiscal_year, $assessments),
-                'amount' => $amount,
                 'consecutive' => Forgiveness::nextConsecutive(),
                 ...$documentAttributes,
             ]));
@@ -109,10 +116,9 @@ class PropertyTaxSettlementDocumentService
         $now ??= Carbon::now();
 
         return $this->settle($property, $years, $document, 'exemption-proofs', $now,
-            fn (array $assessments, Money $amount, array $documentAttributes): Exemption => Exemption::create([
+            fn (array $assessments, array $documentAttributes): Exemption => Exemption::create([
                 'kind' => $kind,
                 'property_id' => $property->id,
-                'amount' => $amount,
                 'consecutive' => Exemption::nextConsecutiveFor($kind),
                 ...$documentAttributes,
             ]));
@@ -161,7 +167,7 @@ class PropertyTaxSettlementDocumentService
      * @template T of Forgiveness|Exemption
      *
      * @param  array<int>  $years
-     * @param  callable(array<Assessment>, Money, array<string, mixed>): T  $createDocument
+     * @param  callable(array<Assessment>, array<string, mixed>): T  $createDocument
      * @return T
      *
      * @throws PropertyTaxCalculationException
@@ -184,22 +190,20 @@ class PropertyTaxSettlementDocumentService
             fn (Assessment $assessment): bool => in_array((int) $assessment->fiscal_year, $years, true),
         ));
 
-        $amount = array_reduce(
-            $assessments,
-            fn (Money $carry, Assessment $assessment): Money => $carry->add($assessment->total),
-            MoneyFactory::zero(),
-        );
+        $yearAmounts = $this->year_amounts->allocate($assessments);
 
         $documentPath = $document->store($directory);
 
         try {
-            $settled = DB::transaction(function () use ($property, $years, $assessments, $amount, $document, $documentPath, $now, $createDocument): Forgiveness|Exemption {
+            $settled = DB::transaction(function () use ($property, $years, $assessments, $yearAmounts, $document, $documentPath, $now, $createDocument): Forgiveness|Exemption {
                 // Serialize concurrent settlements of the same property so the check and the writes cannot interleave.
                 Property::query()->whereKey($property->id)->lockForUpdate()->first();
 
                 $this->settlement_service->assertYearsSettleable($property, $years);
 
-                $settled = $createDocument($assessments, $amount, [
+                $settled = $createDocument($assessments, [
+                    'amount' => YearAmounts::total($yearAmounts),
+                    'year_amounts' => $yearAmounts,
                     'document_path' => $documentPath,
                     'document_filename' => $document->getClientOriginalName(),
                     'ip' => request()?->ip(),

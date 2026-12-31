@@ -1,8 +1,11 @@
 @php
+    use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
     use App\Office\Support\Money\MoneyFactory;
     use App\Services\Pdf\DocumentDate;
 
     $money = fn ($value) => '$'.number_format((float) MoneyFactory::toWholeUnitDecimalString($value ?? MoneyFactory::zero()), 0, ',', '.');
+    $pesos = fn (int $value) => '$'.number_format($value, 0, ',', '.');
+    $rows = AssessmentLiquidationTable::summaryRows($document->printedYearAmounts());
     $processed_by_name = $document->creator?->name;
 @endphp
 
@@ -68,12 +71,12 @@
             </tr>
         </thead>
         <tbody>
-            @forelse($document->assessments as $assessment)
+            @forelse($rows as $fiscal_year => $row)
                 <tr>
-                    <td class="doc-center">{{ $assessment->fiscal_year }}</td>
-                    <td class="doc-money">{{ $money($assessment->total_value) }}</td>
-                    <td class="doc-money">{{ $money($assessment->total_interest) }}</td>
-                    <td class="doc-money">{{ $money($assessment->total) }}</td>
+                    <td class="doc-center">{{ $fiscal_year }}</td>
+                    <td class="doc-money">{{ $pesos($row['total_value']) }}</td>
+                    <td class="doc-money">{{ $pesos($row['total_interest']) }}</td>
+                    <td class="doc-money">{{ $pesos($row['total']) }}</td>
                 </tr>
             @empty
                 <tr>

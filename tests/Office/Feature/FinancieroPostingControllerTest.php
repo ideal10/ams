@@ -17,10 +17,13 @@ use App\Office\Services\Treasury\Ledger\TreasuryLedger;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 class FinancieroPostingControllerTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     private OfficeUser $user;
 
     private AgreementPayment $payment;
@@ -39,7 +42,7 @@ class FinancieroPostingControllerTest extends TenantTestCase
             ? Http::response(['error' => 'El período está cerrado.'], 422)
             : Http::response(['ok' => true, 'id_recibos' => [41]]));
 
-        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
+        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'year_amounts' => $this->yearAmounts(600), 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
         $this->payment = AgreementPayment::record($agreement, [$installment->id => 600], syncToFinanciero: false);
 

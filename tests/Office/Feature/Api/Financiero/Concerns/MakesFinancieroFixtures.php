@@ -6,8 +6,8 @@ use App\Models\FinancieroServicePrincipal;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
-use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\Statute;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -59,6 +59,8 @@ trait MakesFinancieroFixtures
             'record_id' => $record->id,
             'statute_id' => $statute->id,
         ]);
+
+        AssessmentDetail::forceCreate(['type' => 'property', 'value' => $total, 'net_value' => $total, 'total' => $total, 'assessment_id' => $assessment->id]);
 
         $accountStatement = AccountStatement::create([
             'property_id' => $property->id,

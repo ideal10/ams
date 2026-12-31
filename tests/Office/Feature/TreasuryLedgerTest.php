@@ -13,6 +13,7 @@ use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\Ledger\AssessmentLedgerEntries;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
 use App\Office\Services\Treasury\Ledger\TaxpayerAccountResolver;
@@ -212,7 +213,7 @@ class TreasuryLedgerTest extends TenantTestCase
         $assessment = Assessment::forceCreate(['fiscal_year' => 2023, 'total_value' => 100, 'total' => 100, 'record_id' => $record->id, 'statute_id' => $statute->id]);
         AssessmentDetail::forceCreate(['type' => 'property', 'value' => 100, 'net_value' => 100, 'total' => 100, 'assessment_id' => $assessment->id]);
 
-        $entries = app(AssessmentLedgerEntries::class)->forAssessments([$assessment], target: MoneyFactory::fromDecimalString('130'));
+        $entries = app(AssessmentLedgerEntries::class)->forYears(app(YearAmounts::class)->allocate([$assessment]), [$assessment], MoneyFactory::fromDecimalString('130'));
 
         $this->assertSame('100.00', MoneyFactory::toDecimalString($entries[0]->amount));
         Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context['document_total'] === '130.00' && $context['assessments_total'] === '100.00');
@@ -260,17 +261,17 @@ class TreasuryLedgerTest extends TenantTestCase
         AssessmentDetail::forceCreate(['type' => 'property', 'value' => 100, 'net_value' => 100, 'interest' => 30, 'interest_discount' => 10, 'total' => 120, 'assessment_id' => $assessment->id]);
         AssessmentDetail::forceCreate(['type' => 'street_lighting', 'value' => 5, 'net_value' => 5, 'total' => 5, 'assessment_id' => $assessment->id]);
 
-        $entries = app(AssessmentLedgerEntries::class)->forAssessments(
-            [$assessment->load('details', 'record')],
-            MoneyFactory::fromDecimalString('7'),
-            MoneyFactory::fromDecimalString('132.40'),
+        $entries = app(AssessmentLedgerEntries::class)->forYears(
+            app(YearAmounts::class)->allocate([$assessment->load('details', 'record')], MoneyFactory::fromDecimalString('7')),
+            [$assessment],
+            MoneyFactory::fromDecimalString('133'),
         );
 
         $this->assertSame([
             ['', 'administrative_charge', '7.00'],
             ['2023', 'property', '100.00'],
             ['2023', 'property_interest', '20.00'],
-            ['2023', 'street_lighting', '5.40'],
+            ['2023', 'street_lighting', '6.00'],
         ], array_map(fn (LedgerEntry $entry) => [(string) $entry->fiscalYear, $entry->concept->value, MoneyFactory::toDecimalString($entry->amount)], $entries));
         $this->assertSame($record->id, $entries[1]->propertyRecordId);
         $this->assertSame($property->id, $entries[1]->propertyId);

@@ -18,10 +18,13 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 class ProcessFinancieroPostingTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     private AgreementPayment $payment;
 
     protected function setUp(): void
@@ -31,7 +34,7 @@ class ProcessFinancieroPostingTest extends TenantTestCase
         // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
         $this->enableTenantFeatures();
 
-        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
+        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'year_amounts' => $this->yearAmounts(600), 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
         $this->payment = AgreementPayment::record($agreement, [$installment->id => 600], officeUserId: OfficeUserFactory::new()->create(['identification_number' => '1010'])->id, syncToFinanciero: false);
 

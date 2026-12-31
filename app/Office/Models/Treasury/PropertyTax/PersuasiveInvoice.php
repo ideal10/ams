@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
@@ -50,7 +51,7 @@ use Money\Money;
  */
 class PersuasiveInvoice extends Model
 {
-    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, SearchesByProperty;
+    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, HasYearAmounts, SearchesByProperty;
 
     protected $table = 'property_tax_persuasive_invoices';
 

@@ -7,6 +7,7 @@ use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
 use App\Office\Models\Treasury\PropertyTax\Concerns\SettlesPropertyRecords;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
@@ -44,7 +45,7 @@ use Money\Money;
  */
 class Forgiveness extends Model
 {
-    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SettlesPropertyRecords;
+    use AuditsChanges, HasAnnulment, HasConsecutive, HasFactory, HasUlids, HasYearAmounts, SearchesByProperty, SettlesPropertyRecords;
 
     protected $table = 'property_tax_forgiveness';
 

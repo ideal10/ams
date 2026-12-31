@@ -39,6 +39,7 @@ trait AuditsChanges
         'settings',
         'exception',
         'log_entries',
+        'year_amounts',
     ];
 
     /**

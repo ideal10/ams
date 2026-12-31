@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 /**
@@ -36,6 +37,8 @@ use Tests\TenantTestCase;
  */
 class SendingTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     /** @var list<array<string, mixed>> The messages Financiero received, without the health checks */
     private array $received = [];
 
@@ -595,7 +598,7 @@ class SendingTest extends TenantTestCase
 
     private function agreementPayment(): AgreementPayment
     {
-        $agreement = Agreement::create(['consecutive' => Agreement::count() + 1, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
+        $agreement = Agreement::create(['consecutive' => Agreement::count() + 1, 'total_amount' => 600, 'year_amounts' => $this->yearAmounts(600), 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
         $payment = AgreementPayment::record($agreement, [$installment->id => 600], syncToFinanciero: false);
         FinancieroPosting::query()->where('postable_id', $payment->id)->delete();
@@ -605,7 +608,7 @@ class SendingTest extends TenantTestCase
 
     private function electronicPayment(): ElectronicPayment
     {
-        $invoice = Invoice::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $invoice = Invoice::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()]);
 
         return ElectronicPayment::create(['status' => 'succeeded', 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => $invoice->getMorphClass()]);
     }

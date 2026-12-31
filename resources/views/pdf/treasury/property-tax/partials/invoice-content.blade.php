@@ -6,7 +6,8 @@
 
     $assessments = $invoice->assessments->sortByDesc('fiscal_year')->values();
     $flags = AssessmentLiquidationTable::flags($assessments);
-    $totals = $assessments->count() > 1 ? AssessmentLiquidationTable::totals($assessments) : null;
+    $rows = AssessmentLiquidationTable::rows($invoice->printedYearAmounts());
+    $totals = $assessments->count() > 1 ? AssessmentLiquidationTable::totals($rows) : null;
 
     $years = $invoice->years ?? [];
     $billedPeriod = $years ? min($years).' - '.max($years) : '';
@@ -140,6 +141,7 @@
         @include('pdf.document.liquidation-table', [
             'assessments' => $chunk,
             'flags' => $flags,
+            'rows' => $rows,
             'totals' => $loop->last ? $totals : null,
         ])
     @endforeach

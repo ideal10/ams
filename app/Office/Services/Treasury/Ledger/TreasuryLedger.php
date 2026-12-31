@@ -77,6 +77,16 @@ class TreasuryLedger
     }
 
     /**
+     * Changes what the source charged without a payment or a settlement.
+     *
+     * @param  list<LedgerEntry>  $entries  signed amounts: positive is more debt
+     */
+    public function adjust(TaxpayerAccount $account, Model $source, array $entries, ?CarbonInterface $occurredOn = null, ?string $createdBy = null, ?string $notes = null): Transaction
+    {
+        return $this->record($account, TransactionKind::ADJUSTMENT, $source, $entries, ImputationAllocator::total($entries), $occurredOn, $createdBy, $notes);
+    }
+
+    /**
      * Undoes a transaction with a new one whose lines are its lines negated.
      * A transaction already reversed returns its existing reversal; a reversal
      * itself cannot be reversed.

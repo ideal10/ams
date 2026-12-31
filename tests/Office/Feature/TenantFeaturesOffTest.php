@@ -19,6 +19,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\Http;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 /**
@@ -27,6 +28,8 @@ use Tests\TenantTestCase;
  */
 class TenantFeaturesOffTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     private OfficeUser $user;
 
     protected function setUp(): void
@@ -110,7 +113,7 @@ class TenantFeaturesOffTest extends TenantTestCase
 
     private function electronicPayment(): ElectronicPayment
     {
-        $invoice = Invoice::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()]);
+        $invoice = Invoice::create(['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => 1, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()]);
 
         return ElectronicPayment::create(['status' => 'created', 'provider' => 'ecollect', 'amount' => 1000, 'currency' => 'COP', 'payable_id' => $invoice->id, 'payable_type' => $invoice->getMorphClass()]);
     }
@@ -127,6 +130,7 @@ class TenantFeaturesOffTest extends TenantTestCase
             'account_statement_id' => $statement->id,
             'consecutive' => 1,
             'total_amount' => 1000,
+            'year_amounts' => $this->yearAmounts(1000),
             'years' => [2024],
             'agreed_at' => now(),
         ]);

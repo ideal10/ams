@@ -6,7 +6,8 @@
 
     $assessments = $authorizedInvoice->assessments->sortByDesc('fiscal_year')->values();
     $flags = AssessmentLiquidationTable::flags($assessments);
-    $totals = $assessments->count() > 1 ? AssessmentLiquidationTable::totals($assessments) : null;
+    $rows = AssessmentLiquidationTable::rows($authorizedInvoice->printedYearAmounts());
+    $totals = $assessments->count() > 1 ? AssessmentLiquidationTable::totals($rows) : null;
 
     $showBarcode = ! tenant()->mostrar_barcode || tenant()->mostrar_barcode === 'S';
     $barcodePng = ($showBarcode && $authorizedInvoice->barcode_bytes)
@@ -75,6 +76,7 @@
             @include('pdf.document.liquidation-table', [
                 'assessments' => $assessments,
                 'flags' => $flags,
+                'rows' => $rows,
                 'totals' => $totals,
             ])
 

@@ -106,8 +106,9 @@ class PaymentNotificationController extends Controller
                     return $this->recordAgreementInstallment($payables, $attempt, (string) $validated['TransValue']);
                 }
 
+                // Each invoice was quoted in whole pesos, so the ticket is the sum of those.
                 $this->assertPaidAmountMatches(
-                    $payables->reduce(fn (Money $total, Model $payable) => $total->add($payable->amount), MoneyFactory::zero()),
+                    $payables->reduce(fn (Money $total, Model $payable) => $total->add(MoneyFactory::ceilToMajorUnit($payable->amount)), MoneyFactory::zero()),
                     (string) $validated['TransValue'],
                 );
 

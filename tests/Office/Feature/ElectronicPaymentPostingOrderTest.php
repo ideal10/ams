@@ -25,6 +25,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 /**
@@ -37,6 +38,8 @@ use Tests\TenantTestCase;
  */
 class ElectronicPaymentPostingOrderTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     /** The latest booking Financiero holds: its cycle and whether it was reversed. */
     private ?array $booking = null;
 
@@ -645,7 +648,7 @@ class ElectronicPaymentPostingOrderTest extends TenantTestCase
 
     private function payment(string $kind = 'invoice', int $consecutive = 1): ElectronicPayment
     {
-        $document = fn (): array => ['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => $consecutive, 'amount' => 1000, 'years' => [2024], 'due_date' => now()->addMonth()];
+        $document = fn (): array => ['property_id' => PropertyFactory::new()->create()->id, 'consecutive' => $consecutive, 'amount' => 1000, 'year_amounts' => $this->yearAmounts(1000), 'years' => [2024], 'due_date' => now()->addMonth()];
         $payable = match ($kind) {
             'invoice' => Invoice::create($document()),
             'authorized_invoice' => AuthorizedInvoice::create($document()),

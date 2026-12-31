@@ -2,6 +2,7 @@
 
 namespace App\Office\Exports\Treasury;
 
+use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Support\Money\MoneyFactory;
@@ -84,22 +85,13 @@ class MassPersuasiveInvoiceExport
                 $ownerDoc = $owner?->identification_number;
 
                 $years = [];
-                $totalValue = MoneyFactory::zero();
-                $totalInterest = MoneyFactory::zero();
-                $totalIncentiveDiscount = MoneyFactory::zero();
-                $totalInterestDiscount = MoneyFactory::zero();
-                $total = MoneyFactory::zero();
-
-                $conceptValue = fn ($assessment, string $type) => $assessment->details->firstWhere('type', $type)?->value ?? MoneyFactory::zero();
-                $conceptInterest = fn ($assessment, string $type) => $assessment->details->firstWhere('type', $type)?->interest ?? MoneyFactory::zero();
+                $yearAmounts = array_column($invoice->printedYearAmounts(), null, 'fiscal_year');
+                $summaryRows = AssessmentLiquidationTable::summaryRows($yearAmounts);
 
                 foreach ($invoice->assessments->sortByDesc('fiscal_year') as $assessment) {
                     $years[] = $assessment->fiscal_year;
-                    $totalValue = $totalValue->add($assessment->total_value);
-                    $totalInterest = $totalInterest->add($assessment->total_interest);
-                    $totalIncentiveDiscount = $totalIncentiveDiscount->add($assessment->total_incentive_discount);
-                    $totalInterestDiscount = $totalInterestDiscount->add($assessment->total_interest_discount);
-                    $total = $total->add($assessment->total);
+                    $amounts = $yearAmounts[(int) $assessment->fiscal_year];
+                    $sums = $summaryRows[(int) $assessment->fiscal_year];
 
                     $address = $assessment->record?->address;
 
@@ -111,24 +103,24 @@ class MassPersuasiveInvoiceExport
                         $address,
                         $invoice->consecutive,
                         $assessment->fiscal_year,
-                        MoneyFactory::toWholeUnitDecimalString($assessment->record?->appraisal_value ?? MoneyFactory::zero()),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue($assessment, 'property')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue($assessment, 'fire_department')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue($assessment, 'environmental')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptValue($assessment, 'street_lighting')),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_value),
+                        (int) $amounts['appraisal'],
+                        $amounts['gross_property'],
+                        $amounts['fire_department'],
+                        $amounts['environmental'],
+                        $amounts['street_lighting'],
+                        $sums['total_value'],
                         $assessment->days_of_delay,
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest($assessment, 'property')),
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest($assessment, 'fire_department')->add($conceptInterest($assessment, 'environmental'))),
-                        MoneyFactory::toWholeUnitDecimalString($conceptInterest($assessment, 'street_lighting')),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_interest),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_incentive_discount),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total_interest_discount),
-                        MoneyFactory::toWholeUnitDecimalString($assessment->total),
+                        $amounts['property_interest'],
+                        (int) $amounts['fire_department_interest'] + (int) $amounts['environmental_interest'],
+                        0,
+                        $sums['total_interest'],
+                        $sums['total_incentive_discount'],
+                        $sums['total_interest_discount'],
+                        $sums['total'],
                     ];
 
-                    $porEdades->fromArray($assessmentRow, null, "A{$porEdadesRow}");
-                    $porEdadesConAnt->fromArray($assessmentRow, null, "A{$porEdadesConAntRow}");
+                    $porEdades->fromArray($assessmentRow, null, "A{$porEdadesRow}", true);
+                    $porEdadesConAnt->fromArray($assessmentRow, null, "A{$porEdadesConAntRow}", true);
 
                     $porEdadesRow++;
                     $porEdadesConAntRow++;
@@ -166,7 +158,7 @@ class MassPersuasiveInvoiceExport
                         MoneyFactory::toWholeUnitDecimalString($invoice->prior_years_descuento ?? MoneyFactory::zero()),
                         null,
                         MoneyFactory::toWholeUnitDecimalString($priorAmount),
-                    ], null, "A{$porEdadesConAntRow}");
+                    ], null, "A{$porEdadesConAntRow}", true);
 
                     $porEdadesConAntRow++;
                 }
@@ -184,12 +176,12 @@ class MassPersuasiveInvoiceExport
                     implode(', ', $years),
                     count($years),
                     $invoice->consecutive,
-                    MoneyFactory::toWholeUnitDecimalString($totalValue),
-                    MoneyFactory::toWholeUnitDecimalString($totalInterest),
-                    MoneyFactory::toWholeUnitDecimalString($totalIncentiveDiscount),
-                    MoneyFactory::toWholeUnitDecimalString($totalInterestDiscount),
-                    MoneyFactory::toWholeUnitDecimalString($total),
-                ], null, "A{$facturacionRow}");
+                    array_sum(array_column($summaryRows, 'total_value')),
+                    array_sum(array_column($summaryRows, 'total_interest')),
+                    array_sum(array_column($summaryRows, 'total_incentive_discount')),
+                    array_sum(array_column($summaryRows, 'total_interest_discount')),
+                    array_sum(array_column($summaryRows, 'total')),
+                ], null, "A{$facturacionRow}", true);
 
                 $facturacionRow++;
             });

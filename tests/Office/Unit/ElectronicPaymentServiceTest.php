@@ -21,10 +21,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 class ElectronicPaymentServiceTest extends TenantTestCase
 {
+    use MakesYearAmounts;
+
     public function test_ecollect_can_create_electronic_payment(): void
     {
         Http::fake([
@@ -409,6 +412,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'property_id' => $property->id,
             'consecutive' => 1,
             'amount' => 1000,
+            'year_amounts' => $this->yearAmounts(1000, 2026),
             'years' => [2026],
             'due_date' => now()->addMonth(),
         ]);
@@ -441,6 +445,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
             'property_id' => $property->id,
             'consecutive' => 1,
             'amount' => 1000,
+            'year_amounts' => $this->yearAmounts(1000, 2026),
             'years' => [2026],
             'due_date' => now()->addMonth(),
         ]);
@@ -463,6 +468,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         $invoice = Invoice::create([
             'consecutive' => 1,
             'amount' => $amount,
+            'year_amounts' => $this->yearAmounts((int) $amount, 2026),
             'years' => [2026],
             'due_date' => now()->addMonth(),
         ]);

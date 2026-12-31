@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
@@ -17,7 +18,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Money\Money;
 
 /**
  * What a property owes as of a date, calculated by AMS's own rules without
@@ -30,6 +30,7 @@ class PropertyDebtController extends Controller
     public function __construct(
         protected PropertyTaxCalculationService $calculation_service,
         protected BridgePresenter $presenter,
+        protected YearAmounts $year_amounts,
     ) {}
 
     /**
@@ -105,6 +106,8 @@ class PropertyDebtController extends Controller
 
         try {
             $assessments = $this->calculation_service->calculate(property: $property, now: $asOf);
+            // Together, so the total is the one a document of these years would have.
+            $yearAmounts = $this->year_amounts->allocate($assessments);
         } catch (PropertyTaxCalculationException $e) {
             return $base + ['total' => '0', 'years' => [], 'error' => $e->getMessage()];
         }
@@ -117,15 +120,15 @@ class PropertyDebtController extends Controller
             ->get(['consecutive', 'years']);
         $pendingInvoices = InvoiceSeries::pending($property, $asOf);
 
-        // Each year goes out rounded up, so the total is the sum of those, not a separately rounded sum.
-        $total = array_reduce($assessments, fn (Money $sum, Assessment $assessment) => $sum->add(MoneyFactory::ceilToMajorUnit($assessment->total)), MoneyFactory::zero());
+        $daysOfDelay = collect($assessments)->pluck('days_of_delay', 'fiscal_year');
 
         return $base + [
-            'total' => MoneyFactory::toWholeUnitDecimalString($total),
-            'years' => array_map(fn (Assessment $assessment) => $this->presenter->debtYear($assessment) + [
-                'agreement_consecutive' => $agreementYears->first(fn (Agreement $agreement) => in_array($assessment->fiscal_year, $agreement->years ?? []))?->consecutive,
-                'pending_invoice_consecutive' => $pendingInvoices->first(fn (Invoice|AuthorizedInvoice $invoice) => in_array($assessment->fiscal_year, $invoice->years ?? []))?->consecutive,
-            ], $assessments),
+            'total' => MoneyFactory::toWholeUnitDecimalString(YearAmounts::total($yearAmounts)),
+            'years' => array_map(fn (array $year): array => $year + [
+                'days_of_delay' => $daysOfDelay[$year['fiscal_year']],
+                'agreement_consecutive' => $agreementYears->first(fn (Agreement $agreement) => in_array($year['fiscal_year'], $agreement->years ?? []))?->consecutive,
+                'pending_invoice_consecutive' => $pendingInvoices->first(fn (Invoice|AuthorizedInvoice $invoice) => in_array($year['fiscal_year'], $invoice->years ?? []))?->consecutive,
+            ], YearAmounts::forBridge($yearAmounts)),
             'oldest_year' => $years === [] ? null : min($years),
             'latest_year' => $years === [] ? null : max($years),
             'error' => null,

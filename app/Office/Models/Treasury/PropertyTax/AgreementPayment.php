@@ -89,7 +89,7 @@ class AgreementPayment extends Model
     }
 
     /**
-     * @param  array<string, float>  $installmentAmounts  installment id => amount covered by this payment
+     * @param  array<string, int|float|string>  $installmentAmounts  installment id => amount covered by this payment, in whole pesos
      * @param  array{payment_method?: string|null, bank_account?: string|null, paid_on?: string|null, concept?: string|null}  $details  how and when the money was collected
      * @param  bool  $syncToFinanciero  false for historical payments whose books already exist in Financiero
      */
@@ -105,10 +105,10 @@ class AgreementPayment extends Model
             // Two abonos at once would both count the same years as covered.
             Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->first();
 
-            $amount = array_sum($installmentAmounts);
-
-            $paidBefore = $agreement->activePaidAmount();
-            $paidAfter = $paidBefore->add(MoneyFactory::fromDecimalString((string) $amount));
+            $installmentAmounts = array_map(fn (int|float|string $amount): Money => MoneyFactory::fromDecimalString((string) $amount), $installmentAmounts);
+            $amount = array_reduce($installmentAmounts, fn (Money $sum, Money $covered): Money => $sum->add($covered), MoneyFactory::zero());
+            $settledBefore = $agreement->settledYears();
+            $paidAfter = $agreement->activePaidAmount()->add(MoneyFactory::ceilToMajorUnit($amount));
 
             $payment = new self([
                 'agreement_id' => $agreement->id,
@@ -120,22 +120,22 @@ class AgreementPayment extends Model
                 'bank_account' => $details['bank_account'] ?? null,
                 'paid_on' => $details['paid_on'] ?? null,
                 'concept' => $details['concept'] ?? null,
-                'settled_years' => array_values(array_diff($agreement->coveredYears($paidAfter), $agreement->coveredYears($paidBefore))),
+                'settled_years' => array_values(array_diff($agreement->coveredYears($paidAfter), $settledBefore)),
             ]);
             $payment->save();
 
             foreach ($installmentAmounts as $installmentId => $installmentAmount) {
-                $payment->installments()->attach($installmentId, ['amount' => $installmentAmount]);
+                $payment->installments()->attach($installmentId, ['amount' => MoneyFactory::toDecimalString($installmentAmount)]);
             }
 
             $installments = $agreement->installments()->whereIn('id', array_keys($installmentAmounts))->get();
 
             foreach ($installments as $installment) {
-                $covered = $installment->payments()
+                $covered = MoneyFactory::fromDecimalString((string) $installment->payments()
                     ->whereNull('property_tax_agreement_payments.reversed_at')
-                    ->sum('property_tax_agreement_payment_installments.amount');
+                    ->sum('property_tax_agreement_payment_installments.amount'));
 
-                if (bccomp((string) $covered, MoneyFactory::toDecimalString($installment->amount), 2) >= 0) {
+                if ($covered->greaterThanOrEqual($installment->amount)) {
                     $installment->forceFill(['paid_at' => $installment->paid_at ?? now()])->save();
                 }
             }

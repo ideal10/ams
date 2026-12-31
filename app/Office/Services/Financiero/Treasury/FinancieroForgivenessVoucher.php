@@ -3,8 +3,10 @@
 namespace App\Office\Services\Financiero\Treasury;
 
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucherReversal;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Money\MoneyFactory;
 
 /**
@@ -18,11 +20,16 @@ class FinancieroForgivenessVoucher
     /**
      * @param  int  $bookingCycle  how many times it was booked and reversed before
      * @param  string|null  $userDocument  the identification number of the staff user behind it, whose period Financiero checks
+     *
+     * @throws BridgeException when its years do not add up to its amount
      */
     public function voucher(Forgiveness $forgiveness, int $bookingCycle = 0, ?string $userDocument = null): ForgivenessVoucher
     {
         $property = $forgiveness->property;
-        $amount = $forgiveness->amount ?? MoneyFactory::zero();
+        $amount = MoneyFactory::toWholeUnitDecimalString($forgiveness->amount ?? MoneyFactory::zero());
+        $assessments = YearAmounts::assessments(VoucherAmounts::of($forgiveness));
+
+        VoucherAmounts::assertAddUp($assessments, ['el total del documento' => $amount]);
 
         return new ForgivenessVoucher(
             forgivenessConsecutive: (int) $forgiveness->consecutive,
@@ -30,13 +37,8 @@ class FinancieroForgivenessVoucher
             cadastralCode: $property?->cadastral_code,
             ownerIdentification: $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first()?->identification_number,
             date: $forgiveness->created_at->format('Y-m-d'),
-            amount: MoneyFactory::toWholeUnitDecimalString($amount),
-            assessments: FinancieroElectronicPaymentVoucher::reconcileDetailTotals(
-                FinancieroElectronicPaymentVoucher::assessmentsPayload(
-                    $forgiveness->assessments()->with('details')->orderBy('fiscal_year')->get(),
-                ),
-                MoneyFactory::ceilToMajorUnit($amount),
-            ),
+            amount: $amount,
+            assessments: $assessments,
             userDocument: $userDocument,
         );
     }

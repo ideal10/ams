@@ -5,12 +5,16 @@ namespace App\Office\Models\Treasury\PropertyTax;
 use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
+use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\Property;
+use App\Office\Models\Treasury\PropertyTax\Concerns\HasYearAmounts;
+use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use App\Traits\SearchesByProperty;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -53,7 +57,7 @@ use Money\Money;
  */
 class Agreement extends Model
 {
-    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, SearchesByProperty, SoftDeletes;
+    use AuditsChanges, HasConsecutive, HasFactory, HasUlids, HasYearAmounts, SearchesByProperty, SoftDeletes;
 
     protected $table = 'property_tax_agreements';
 
@@ -106,7 +110,7 @@ class Agreement extends Model
 
     /**
      * Adds `installments_count`, `paid_installments_count` and `paid_amount`
-     * (sum of the non-reversed abonos) for listings.
+     * (sum of the non-reversed abonos, in whole pesos) for listings.
      *
      * @param  Builder<Agreement>  $query
      */
@@ -117,7 +121,7 @@ class Agreement extends Model
                 'installments',
                 'installments as paid_installments_count' => fn (Builder $installments) => $installments->whereNotNull('paid_at'),
             ])
-            ->withSum(['payments as paid_amount' => fn (Builder $payments) => $payments->whereNull('reversed_at')], 'amount');
+            ->withSum(['payments as paid_amount' => fn (Builder $payments) => $payments->whereNull('reversed_at')], self::wholePayments());
     }
 
     /**
@@ -135,11 +139,21 @@ class Agreement extends Model
     }
 
     /**
-     * Sum of the agreement's payments that have not been reversed.
+     * Sum of the agreement's payments that have not been reversed, in whole
+     * pesos.
      */
     public function activePaidAmount(): Money
     {
-        return MoneyFactory::fromDecimalString((string) ($this->payments()->whereNull('reversed_at')->sum('amount') ?: '0'));
+        return MoneyFactory::fromDecimalString((string) ($this->payments()->whereNull('reversed_at')->sum(self::wholePayments()) ?: '0'));
+    }
+
+    /**
+     * What each payment was booked for. Older ones may have cents, which the
+     * voucher always rounded up.
+     */
+    private static function wholePayments(): Expression
+    {
+        return DB::raw('CEILING('.(new AgreementPayment)->qualifyColumn('amount').')');
     }
 
     /**
@@ -147,21 +161,42 @@ class Agreement extends Model
      * which is the order the legacy abono flow settled them in.
      *
      * @return array<int, int>
+     *
+     * @throws PropertyTaxCalculationException when the agreement cannot be told in whole pesos
      */
     public function coveredYears(Money $paid): array
     {
         $years = [];
 
-        foreach ($this->assessments()->orderBy('fiscal_year')->get() as $assessment) {
-            if ($paid->lessThan($assessment->total)) {
+        foreach ($this->yearAmounts() as $year) {
+            $total = YearAmounts::total([$year]);
+
+            if ($paid->lessThan($total)) {
                 break;
             }
 
-            $paid = $paid->subtract($assessment->total);
-            $years[] = (int) $assessment->fiscal_year;
+            $paid = $paid->subtract($total);
+            $years[] = (int) $year['fiscal_year'];
         }
 
         return $years;
+    }
+
+    /**
+     * Fiscal years the standing payments settled.
+     *
+     * @return array<int, int>
+     */
+    public function settledYears(): array
+    {
+        $payments = $this->payments()->whereNull('reversed_at')->get(['id', 'settled_years']);
+
+        // One from before each payment said what it settled.
+        if ($payments->contains(fn (AgreementPayment $payment): bool => $payment->settled_years === null)) {
+            return $this->coveredYears($this->activePaidAmount());
+        }
+
+        return $payments->pluck('settled_years')->flatten()->map(fn (int|string $year): int => (int) $year)->unique()->values()->all();
     }
 
     public function annul(): void

@@ -5,6 +5,7 @@ namespace Tests\Office\Feature\Api\Financiero;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
+use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -63,6 +64,7 @@ class AuthorizedInvoiceControllerTest extends TenantTestCase
             $assessment = Assessment::forceCreate([
                 'fiscal_year' => $year, 'total_value' => 500, 'total' => 500, 'record_id' => $records[$year]->id, 'statute_id' => $statute->id,
             ]);
+            AssessmentDetail::forceCreate(['type' => 'property', 'value' => 500, 'net_value' => 500, 'total' => 500, 'assessment_id' => $assessment->id]);
             $accountStatement->assessments()->attach($assessment);
             $assessmentIds[$year] = $assessment->id;
         }

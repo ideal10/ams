@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Assessment;
+use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use Database\Factories\FinancieroServicePrincipalFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -27,7 +28,7 @@ class AgreementControllerTest extends TenantTestCase
         ]);
     }
 
-    private function makeAccountStatementWithAssessments(float $total = 1000): AccountStatement
+    private function makeAccountStatementWithAssessments(float|string $total = 1000): AccountStatement
     {
         $property = PropertyFactory::new()->create();
         $record = PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => 2024]);
@@ -40,6 +41,8 @@ class AgreementControllerTest extends TenantTestCase
             'record_id' => $record->id,
             'statute_id' => $statute->id,
         ]);
+
+        AssessmentDetail::forceCreate(['type' => 'property', 'value' => $total, 'net_value' => $total, 'total' => $total, 'assessment_id' => $assessment->id]);
 
         $accountStatement = AccountStatement::create([
             'property_id' => $property->id,

@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\PropertyTax\AssessmentDetail;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
@@ -86,17 +87,36 @@ class FinancieroPropertyTaxLiquidationTest extends TenantTestCase
         $this->assertSame('N', $service->stateFor($invoice));
     }
 
-    public function test_amounts_are_rounded_up_to_whole_pesos_and_the_latest_year_absorbs_the_drift(): void
+    public function test_amounts_go_out_in_whole_pesos_that_add_up(): void
     {
         $invoice = $this->invoiceWithTwoYears();
+        $invoice->assessments->last()->details()->where('type', 'street_lighting')->update(['net_value' => '150.60', 'total' => '150.60']);
         $invoice->forceFill(['amount' => '1310.60'])->save();
 
-        $payload = app(FinancieroPropertyTaxLiquidation::class)->message($invoice->refresh(), revision: 1)->body();
+        $payload = app(FinancieroPropertyTaxLiquidation::class)->message($invoice->fresh(), revision: 1)->body();
 
         $this->assertSame('1311', $payload['total']);
-        $this->assertSame('1311', number_format(array_sum(array_column($payload['years'], 'total')), 0, '.', ''));
-        $this->assertSame('800', $payload['years'][0]['total']);
-        $this->assertSame('511', $payload['years'][1]['total']);
+        $this->assertSame(['800', '511'], array_column($payload['years'], 'total'));
+        $this->assertSame('151', $payload['years'][1]['street_lighting']);
+    }
+
+    public function test_an_open_invoice_whose_years_do_not_add_up_is_refused_and_a_closed_one_still_goes_out(): void
+    {
+        $service = app(FinancieroPropertyTaxLiquidation::class);
+        $invoice = $this->invoiceWithTwoYears();
+        $invoice->forceFill(['amount' => 1500])->save();
+
+        try {
+            $service->message($invoice, revision: 1);
+            $this->fail('An open invoice went out with years that do not add up.');
+        } catch (BridgeException $exception) {
+            $this->assertSame('data.amount_mismatch', $exception->answer->code);
+        }
+
+        $invoice->annul();
+        $payload = $service->message($invoice->fresh(), revision: 2)->body();
+
+        $this->assertSame(['N', '1500', ['800', '700']], [$payload['state'], $payload['total'], array_column($payload['years'], 'total')]);
     }
 
     /**

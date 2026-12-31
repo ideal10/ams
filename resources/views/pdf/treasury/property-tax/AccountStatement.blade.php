@@ -5,9 +5,11 @@
 
     $assessments = $account_statement->assessments->sortByDesc('fiscal_year')->values();
     $flags = AssessmentLiquidationTable::flags($assessments);
-    $totals = AssessmentLiquidationTable::totals($assessments);
+    $rows = AssessmentLiquidationTable::rows($account_statement->printedYearAmounts());
+    $totals = AssessmentLiquidationTable::totals($rows);
 
     $latestRecord = $property->latest_record;
+    $pesos = fn (int $value): string => '$'.number_format($value, 0, ',', '.');
     $money = fn ($value): string => '$'.number_format(MoneyFactory::toWholeUnitDecimalString($value ?? MoneyFactory::zero()), 0, ',', '.');
 @endphp
 
@@ -130,6 +132,7 @@
                 @include('pdf.document.liquidation-table', [
                     'assessments' => $assessments,
                     'flags' => $flags,
+                    'rows' => $rows,
                     'totals' => null,
                 ])
             @endif
@@ -155,20 +158,20 @@
                 </thead>
                 <tbody>
                     <tr class="doc-totals">
-                        <td class="doc-money">{{ $money($totals['predial']) }}</td>
+                        <td class="doc-money">{{ $pesos($totals['predial']) }}</td>
                         @if($flags['bomberil'])
-                            <td class="doc-money">{{ $money($totals['bomberil']) }}</td>
+                            <td class="doc-money">{{ $pesos($totals['bomberil']) }}</td>
                         @endif
                         @if($flags['ambiental'])
-                            <td class="doc-money">{{ $money($totals['ambiental']) }}</td>
+                            <td class="doc-money">{{ $pesos($totals['ambiental']) }}</td>
                         @endif
                         @if($flags['alumbrado'])
-                            <td class="doc-money">{{ $money($totals['alumbrado']) }}</td>
+                            <td class="doc-money">{{ $pesos($totals['alumbrado']) }}</td>
                         @endif
-                        <td class="doc-money">{{ $money($totals['predial_intereses']) }}</td>
-                        <td class="doc-money">{{ $money($totals['predial_descuento_intereses']) }}</td>
-                        <td class="doc-money">{{ $money($totals['sobretasas_intereses']) }}</td>
-                        <td class="doc-money">{{ $money($totals['total']) }}</td>
+                        <td class="doc-money">{{ $pesos($totals['predial_intereses']) }}</td>
+                        <td class="doc-money">{{ $pesos($totals['predial_descuento_intereses']) }}</td>
+                        <td class="doc-money">{{ $pesos($totals['sobretasas_intereses']) }}</td>
+                        <td class="doc-money">{{ $pesos($totals['total']) }}</td>
                     </tr>
                 </tbody>
             </table>

@@ -6,7 +6,6 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
-use App\Office\Models\Treasury\PropertyTax\Assessment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -50,8 +49,6 @@ class BridgePresenter
         'records.economic_destination',
     ];
 
-    public function __construct(protected YearAmounts $year_amounts) {}
-
     /**
      * An invoice or authorized invoice (they share one consecutive series),
      * with its payer and per-year amounts.
@@ -80,10 +77,7 @@ class BridgePresenter
             'property_id' => $property?->id,
             'address' => $property ? $this->recordAsOf($property, $latestYear)?->address : null,
             'payer' => $this->owner($payer, $property, $payer?->fiscal_year),
-            'years' => array_map(
-                fn (array $year) => YearAmounts::toWholeUnits($year),
-                $this->year_amounts->forDocument($document),
-            ),
+            'years' => YearAmounts::forBridge($document->printedYearAmounts()),
         ];
     }
 
@@ -184,12 +178,10 @@ class BridgePresenter
             'concept' => $payment->concept,
             'reversed_at' => $payment->reversed_at?->toDateTimeString(),
             'financiero_receipt_ids' => $payment->financiero_receipt_ids ?? [],
-            'settled_years' => $agreement === null ? [] : $agreement->assessments
-                ->filter(fn (Assessment $assessment) => in_array($assessment->fiscal_year, $settledYears))
-                ->sortBy('fiscal_year')
-                ->map(fn (Assessment $assessment) => YearAmounts::toWholeUnits($this->year_amounts->forAssessment($assessment)))
-                ->values()
-                ->all(),
+            'settled_years' => $settledYears === [] || $agreement === null ? [] : YearAmounts::forBridge(array_values(array_filter(
+                $agreement->printedYearAmounts(),
+                fn (array $year): bool => in_array((int) $year['fiscal_year'], $settledYears),
+            ))),
         ];
     }
 
@@ -209,22 +201,7 @@ class BridgePresenter
             'amount' => $this->wholeUnits($settlement->amount),
             'cadastral_code' => $settlement->property?->cadastral_code,
             'address' => $settlement->property ? $this->latestRecord($settlement->property)?->address : null,
-            'years' => $settlement->assessments->sortBy('fiscal_year')
-                ->map(fn (Assessment $assessment) => YearAmounts::toWholeUnits($this->year_amounts->forAssessment($assessment)))
-                ->values()
-                ->all(),
-        ];
-    }
-
-    /**
-     * Debt year: the amounts as calculated now, plus days of delay.
-     *
-     * @return array<string, mixed>
-     */
-    public function debtYear(Assessment $assessment): array
-    {
-        return YearAmounts::toWholeUnits($this->year_amounts->forAssessment($assessment)) + [
-            'days_of_delay' => $assessment->days_of_delay,
+            'years' => YearAmounts::forBridge($settlement->printedYearAmounts()),
         ];
     }
 

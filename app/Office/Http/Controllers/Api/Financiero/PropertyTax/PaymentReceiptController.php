@@ -7,7 +7,6 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
-use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,8 +74,8 @@ class PaymentReceiptController extends Controller
         }
 
         $payable->load(['assessments.details', 'assessments.record']);
-        $owed = collect(app(YearAmounts::class)->forDocument($payable))
-            ->mapWithKeys(fn (array $year) => [$year['fiscal_year'] => (float) MoneyFactory::toWholeUnitDecimalString($year['total'])]);
+        $owed = collect($payable->yearAmounts())
+            ->mapWithKeys(fn (array $year) => [$year['fiscal_year'] => (float) $year['total']]);
 
         if ($allocated->keys()->sort()->values()->all() !== $owed->keys()->sort()->values()->all()) {
             throw ValidationException::withMessages(['allocation' => 'The allocation must cover exactly the fiscal years of the document: '.$owed->keys()->implode(', ').'.']);

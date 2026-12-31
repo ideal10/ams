@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Office\Feature\Concerns\MakesBillableProperty;
+use Tests\Office\Feature\Concerns\MakesYearAmounts;
 use Tests\TenantTestCase;
 
 /**
@@ -32,6 +33,7 @@ use Tests\TenantTestCase;
 class FinancieroPostingUserTest extends TenantTestCase
 {
     use MakesBillableProperty;
+    use MakesYearAmounts;
 
     private OfficeUser $creator;
 
@@ -200,7 +202,7 @@ class FinancieroPostingUserTest extends TenantTestCase
     private function abono(): AgreementPayment
     {
         $this->actingAs($this->creator, 'office');
-        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'years' => [2024], 'agreed_at' => now()]);
+        $agreement = Agreement::create(['consecutive' => 3, 'total_amount' => 600, 'year_amounts' => $this->yearAmounts(600), 'years' => [2024], 'agreed_at' => now()]);
         $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 600]);
 
         return AgreementPayment::record($agreement, [$installment->id => 600], officeUserId: $this->creator->id);
