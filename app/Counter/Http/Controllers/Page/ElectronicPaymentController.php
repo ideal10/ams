@@ -8,6 +8,7 @@ use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Property;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -73,17 +74,20 @@ class ElectronicPaymentController extends Controller
 
     public function result(Property $property, ElectronicPayment $electronicPayment): Response
     {
-        $electronicPayment->load('payable');
+        // An annulled invoice still tells whose payment it was.
+        $payable = $electronicPayment->load(['payable' => fn (MorphTo $relation) => $relation->withTrashed()])->payable;
+
+        abort_if($payable === null || $payable->property_id !== $property->id, 404);
 
         return Inertia::render('property-tax/PaymentResult', [
-            'property' => $property,
+            'property' => $property->only(['id', 'registration_number', 'cadastral_code']),
             'payment' => [
                 'id' => $electronicPayment->id,
                 'status' => $electronicPayment->status->value,
                 'amount' => $electronicPayment->amount,
                 'currency' => $electronicPayment->currency,
                 'processed_at' => $electronicPayment->processed_at?->toIso8601String(),
-                'years' => $electronicPayment->payable?->years ?? [],
+                'years' => $payable->years ?? [],
             ],
         ]);
     }

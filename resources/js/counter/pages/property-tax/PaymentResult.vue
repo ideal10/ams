@@ -26,7 +26,7 @@ type Payment = {
 type PaymentStatusEvent = { status: PaymentStatus; processed_at: string | null };
 
 const props = defineProps<{
-    property: Property;
+    property: Pick<Property, 'id' | 'registration_number' | 'cadastral_code'>;
     payment: Payment;
 }>();
 
