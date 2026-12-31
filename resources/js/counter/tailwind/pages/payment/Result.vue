@@ -8,16 +8,16 @@ import StatusBadge from '@/counter/tailwind/components/StatusBadge.vue';
 import LoadingSpinner from '@/counter/tailwind/components/LoadingSpinner.vue';
 import DetailList from '@/counter/tailwind/components/DetailList.vue';
 import DetailItem from '@/counter/tailwind/components/DetailItem.vue';
-import { show } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
+import { index } from '@/actions/App/Counter/Http/Controllers/Page/PropertyTaxController';
 import { formatCurrency, formatTimestamp } from '@/counter/formatting';
 import type { Property } from '@/office/types/treasury/Property';
 
-type PaymentStatus = 'processing' | 'succeeded' | 'declined' | 'error';
+type PaymentStatus = 'created' | 'processing' | 'awaiting_payment' | 'succeeded' | 'declined' | 'error' | 'cancelled' | 'expired';
 
 type Payment = {
     id: string;
     status: PaymentStatus;
-    amount: number;
+    amount: string;
     currency: string | null;
     processed_at: string | null;
     years: number[];
@@ -26,7 +26,7 @@ type Payment = {
 type PaymentStatusEvent = { status: PaymentStatus; processed_at: string | null };
 
 const props = defineProps<{
-    property: Property;
+    property: Pick<Property, 'registration_number' | 'cadastral_code'> | null;
     payment: Payment;
 }>();
 
@@ -34,13 +34,28 @@ const status = ref<PaymentStatus>(props.payment.status as PaymentStatus);
 const processedAt = ref<string | null>(props.payment.processed_at);
 
 const statusLabel: Record<PaymentStatus, string> = {
+    created: 'Pendiente',
     processing: 'Pendiente',
+    awaiting_payment: 'Pendiente',
     succeeded: 'Aprobado',
     declined: 'Rechazado',
     error: 'Error',
+    cancelled: 'Cancelado',
+    expired: 'Vencido',
 };
 
-const isPending = computed(() => status.value === 'processing');
+const statusVariant = {
+    created: 'processing',
+    processing: 'processing',
+    awaiting_payment: 'processing',
+    succeeded: 'succeeded',
+    declined: 'declined',
+    error: 'error',
+    cancelled: 'warning',
+    expired: 'warning',
+} as const;
+
+const isPending = computed(() => statusVariant[status.value] === 'processing');
 
 let channel: ReturnType<typeof window.Echo.channel> | null = null;
 
@@ -65,18 +80,18 @@ onUnmounted(() => {
     <Layout>
         <PageContainer narrow>
             <div class="tw:mb-6">
-                <BackLink :href="show(property.id as string).url">Volver al predio</BackLink>
+                <BackLink :href="index.url({ query: { search: property?.cadastral_code } })">Volver a la consulta</BackLink>
             </div>
 
             <AppCard>
                 <h1 class="tw:mb-1 tw:text-xl tw:font-semibold tw:text-slate-900">Resultado del pago</h1>
-                <p class="tw:mb-6 tw:text-sm tw:text-slate-500">
+                <p v-if="property" class="tw:mb-6 tw:text-sm tw:text-slate-500">
                     Matrícula: {{ property.registration_number ?? 'N/A' }} —
                     Cédula catastral: {{ property.cadastral_code }}
                 </p>
 
                 <div class="tw:mb-6 tw:flex tw:items-center tw:gap-3">
-                    <StatusBadge :variant="status" :label="statusLabel[status]" />
+                    <StatusBadge :variant="statusVariant[status]" :label="statusLabel[status]" />
 
                     <LoadingSpinner v-if="isPending" label="Esperando confirmación de pago…" />
                 </div>
@@ -87,7 +102,7 @@ onUnmounted(() => {
                     </DetailItem>
 
                     <DetailItem label="Valor total">
-                        {{ formatCurrency(payment.amount) }}
+                        {{ formatCurrency(Number(payment.amount)) }}
                         <span v-if="payment.currency" class="tw:text-sm tw:text-slate-500">{{ payment.currency }}</span>
                     </DetailItem>
 
