@@ -523,6 +523,42 @@ Test coverage lives at `tests/Office/Unit/PropertyTaxDocumentGenerationTest.php`
 Add cases there when introducing a new tax document type or changing payload
 shape.
 
+### Whole Pesos per Fiscal Year (`year_amounts`)
+
+Assessments keep cents; documents charge whole pesos. Every document (account
+statement, invoice, authorized and persuasive invoice, agreement, forgiveness,
+exemption) stores when it is issued what each fiscal year charges, in
+`year_amounts`, and everything that says an amount reads those rows: the PDF, the
+barcode, eCollect and Wompi, the Financiero sync and vouchers, the ledger and the
+spreadsheets. Nothing else may round.
+
+- `App\Office\Services\Financiero\PropertyTax\YearAmounts::allocate()` is the only
+  place that rounds. The total is the exact sum of all the years rounded **up**, plus
+  the administrative charge (also rounded up, on the latest year). The pesos lost per
+  component go to the ones with the largest fractions, so every year and the document
+  add up. It refuses (`PropertyTaxCalculationException`) what cannot be told that way.
+- A document made from an account statement copies the statement's rows of its years
+  (`YearAmounts::copy()`). It never allocates again, so it charges what was quoted.
+- Agreements are made and paid in whole pesos: `total_amount`, every installment and
+  every abono. The Office forms require integers.
+- Read a document with `yearAmounts()` where money is charged or booked, and with
+  `printedYearAmounts()` where it is only shown: the second one still answers for old
+  documents that cannot be booked, each figure rounded up on its own.
+- The rows are hidden when a document is serialized; `exposeYearAmounts()` shows them.
+- Pages where years are ticked never add amounts up. The server sends the totals of the
+  ticked years (`PropertyTaxDocumentGenerationService::preview()`, or
+  `outstandingYears()` for settlements), and `useAmountsPreview` asks again when the
+  ticks change (`preview_years`, a partial reload).
+
+Documents issued before this have no rows. `treasury:freeze-document-amounts
+[--tenant=] [--dry-run]` gives them to the ones that can still be paid, once, at the
+go-live. The total stays the one on paper (the amount rounded up) and barcodes are not
+made again. A partly paid agreement keeps its total, its payments and the years they
+settled; its unpaid installments become whole pesos, the last one takes the
+difference, and the ledger gets an adjustment. An open invoice is sent to Financiero
+again. A document whose years do not add up to its total is listed and left alone:
+annul it and issue it again, because it can no longer be booked.
+
 ### PDF Templates (Document Kit)
 
 Since 2026-12 every Treasury PDF except the persuasive invoices (and the
@@ -766,7 +802,7 @@ per fiscal year and concept, including partial payments and balances in favor.
   year, falling back to `predio:{cadastral_code}` when the property has no
   owner.
 - **Transactions** (`Ledger\Transaction`, `treasury_transactions`) are
-  append-only: `charge`, `payment`, `settlement`, `reversal`. Every one points
+  append-only: `charge`, `payment`, `settlement`, `adjustment`, `reversal`. Every one points
   at its source document (morph `source`). A correction is a reversal whose
   lines negate the original (`reverses_transaction_id`); nothing is updated.
 - **Lines** (`TransactionLine`) carry the property, record, fiscal year,
@@ -813,7 +849,8 @@ What writes it (recorded through the outbox):
 |---|---|
 | Agreement made | `AgreementLedger::charge` — the frozen assessments, net of discounts |
 | Abono recorded / reversed | `AgreementLedger::recordPayment` (split over what the agreement still owes) / `reversePayment` |
-| Agreement annulled | the agreement's charge is reversed |
+| Agreement frozen in whole pesos | `AgreementLedger::adjust` — an `adjustment` with the difference per year and concept |
+| Agreement annulled | the agreement's charge, and its adjustment if any, are reversed |
 | Electronic payment settles an invoice, authorized invoice or ICA installment / leaves `SUCCEEDED` | `DocumentLedger::recordPayment` (charge + payment under the payment) / `reversePayment` |
 | Cash-desk receipt recorded / reversed | `DocumentLedger::recordPayment` / `reversePayment`; when Financiero sent its `allocation`, that split is kept as is |
 | Forgiveness or exemption created / annulled / restored | `DocumentLedger::recordSettlement` / `reverseSettlement` |
@@ -887,7 +924,8 @@ for the integration at this time.
   `SUCCESS` without reprocessing, per the manual's retry requirement),
   creates an `ElectronicPayment` and reconciles it through the same
   `updateStatus()`/`PaymentReconciliationService` path the outbound webhook
-  uses.
+  uses. A ticket for several invoices must pay the sum of what each was
+  quoted: an old invoice that still has cents counts rounded up on its own.
 
 Both endpoints share reference-resolution logic via
 `App\Office\Services\Treasury\EcollectAgentInvoiceLookupService`, since

@@ -480,6 +480,43 @@ La cobertura de pruebas vive en
 al introducir un nuevo tipo de documento tributario o cambiar la forma del
 payload.
 
+### Pesos enteros por vigencia (`year_amounts`)
+
+Las liquidaciones conservan centavos; los documentos cobran pesos enteros. Cada
+documento (estado de cuenta, factura, factura autorizada y persuasiva, acuerdo,
+prescripción, exoneración o exento) guarda al expedirse lo que cobra por vigencia en
+`year_amounts`, y todo lo que dice un valor lee esas filas: el PDF, el código de
+barras, eCollect y Wompi, el envío y los comprobantes de Financiero, el libro y los
+Excel. Nada más redondea.
+
+- `App\Office\Services\Financiero\PropertyTax\YearAmounts::allocate()` es el único lugar
+  que redondea. El total es la suma exacta de todas las vigencias redondeada **hacia
+  arriba**, más el cargo administrativo (también hacia arriba, en la última vigencia).
+  Los pesos que pierde cada componente van a los de mayor fracción, de modo que cada
+  vigencia y el documento cuadran. Lo que no se puede expresar así se rechaza
+  (`PropertyTaxCalculationException`).
+- Un documento hecho desde un estado de cuenta copia las filas de sus vigencias
+  (`YearAmounts::copy()`); no reparte otra vez, así que cobra lo que se informó.
+- Los acuerdos se hacen y se pagan en pesos enteros: `total_amount`, cada cuota y cada
+  abono. Los formularios de Office exigen enteros.
+- Se lee con `yearAmounts()` donde se cobra o se contabiliza, y con
+  `printedYearAmounts()` donde solo se muestra: este último también responde por los
+  documentos viejos que no se pueden contabilizar, con cada cifra redondeada aparte.
+- Las filas no salen al serializar un documento; `exposeYearAmounts()` las muestra.
+- Las páginas donde se marcan vigencias nunca suman valores: el servidor envía los
+  totales de las marcadas (`PropertyTaxDocumentGenerationService::preview()`, u
+  `outstandingYears()` para prescripciones y exoneraciones) y `useAmountsPreview` los
+  vuelve a pedir cuando cambian (`preview_years`, recarga parcial).
+
+Los documentos anteriores no tienen filas. `treasury:freeze-document-amounts
+[--tenant=] [--dry-run]` se las da, una sola vez en la salida a producción, a los que
+todavía se pueden pagar. El total sigue siendo el del papel (el valor redondeado hacia
+arriba) y los códigos de barras no se rehacen. Un acuerdo con abonos conserva su total,
+sus abonos y las vigencias que saldaron; las cuotas pendientes pasan a pesos enteros, la
+última toma la diferencia y el libro recibe un ajuste. Una factura abierta se envía de
+nuevo a Financiero. El documento cuyas vigencias no suman su total se lista y no se
+toca: hay que anularlo y expedirlo otra vez, porque ya no se puede contabilizar.
+
 ### Fecha de Vencimiento
 
 `PropertyTaxDueDateResolver::resolve()` calcula la fecha de vencimiento con
@@ -704,7 +741,7 @@ Contabilidad de Financiero.
 - **Cuentas** (`TaxpayerAccount`): una por identificación e impuesto
   (`property_tax`, `ica`).
 - **Transacciones** (`Ledger\Transaction`): de solo inserción (`charge`,
-  `payment`, `settlement`, `reversal`). Una corrección es una reversa que niega
+  `payment`, `settlement`, `adjustment`, `reversal`). Una corrección es una reversa que niega
   las líneas originales.
 - **Líneas** (`TransactionLine`): predio, registro, vigencia, concepto y valor
   con signo (positivo se debe, negativo reduce la deuda). `concept_code` y

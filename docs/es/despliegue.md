@@ -380,6 +380,11 @@ Después de cada despliegue a producción:
   cola vacía, ejecutar `treasury:backfill-financiero-postings` una vez, después de las
   migraciones y antes de que vuelvan el tráfico y los workers. Una prescripción o
   exoneración restaurada antes se enviaría como si nunca se hubiera contabilizado.
+- [ ] Solo en la versión que cobra los documentos en pesos enteros, después del backfill
+  anterior y antes de la versión de Financiero: ejecutar
+  `treasury:freeze-document-amounts --dry-run`, revisar la lista con tesorería,
+  ejecutarlo sin `--dry-run` y pedir a los funcionarios que anulen y expidan de nuevo los
+  documentos que dejó sin tocar.
 - [ ] Verificar login de Admin en `https://APP_DOMAIN/admin/login`.
 - [ ] Verificar login del funcionario en `https://<subdominio>.APP_DOMAIN/login`.
 - [ ] Verificar que la descarga de un PDF funciona (dompdf, con las fuentes PDF

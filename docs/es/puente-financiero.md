@@ -239,6 +239,27 @@ tiene intentos, y el job la envía de todos modos. Un abono sin columnas de
 sincronización queda `external`: nada en él distingue un job perdido de un abono
 que llegó de Financiero.
 
+`treasury:freeze-document-amounts [--tenant=] [--dry-run]` se ejecuta después, una vez por
+entorno: da a los documentos sin pagar anteriores a los pesos enteros sus valores por
+vigencia y vuelve a enviar las facturas abiertas. Ver `tesoreria-impuesto-predial.md`,
+"Pesos enteros por vigencia".
+
+### Los valores son pesos enteros
+
+Todo valor que cruza el puente sale de las `year_amounts` guardadas en el documento y es
+un número entero de pesos.
+
+- Un comprobante cuyo pago, total, vigencias o detalles no cuadran no se envía: su
+  contabilización falla con `data.amount_mismatch` (`VoucherAmounts`). El abono que
+  termina un acuerdo debe además haber pagado exactamente lo que saldan sus vigencias.
+- Una factura abierta cuyas vigencias no cuadran no se refleja. Una pagada o anulada sí,
+  porque Financiero debe conocer su estado; la última vigencia toma la diferencia.
+- `account-statements` responde `year_amounts` por estado de cuenta, con los nombres de
+  `YearAmounts`. Los acuerdos y las facturas autorizadas cobran esas filas.
+- `POST agreements` y `POST agreement-payments` exigen enteros a un Financiero que envía
+  `X-Bridge-Contract`. A uno anterior se le aceptan centavos, redondeados hacia arriba, y
+  la última cuota toma la diferencia.
+
 ### A quién se le informa a Financiero (`user_document`)
 
 Financiero registra o reversa el comprobante de un abono, una prescripción o una

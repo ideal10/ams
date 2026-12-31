@@ -234,6 +234,10 @@ before it is done, or by the maintenance below.
   retry. **Drain the queue before running it** (see below). An abono with no
   sync columns comes out `external`: nothing on it tells one whose job was lost
   from one that came from Financiero.
+- `treasury:freeze-document-amounts [--tenant=] [--dry-run]` runs after it, once per
+  environment: it gives the unpaid documents from before the whole pesos their amounts
+  per fiscal year, and sends the open invoices again. See
+  `treasury-property-tax.md`, "Whole Pesos per Fiscal Year".
 - Tesorería → Contabilización en Financiero lists the postings
   (`treasury.financiero_postings.view`). A posting that failed, waits or is stalled
   can be sent again (`treasury.financiero_postings.retry`); one that failed, waits
@@ -272,6 +276,22 @@ may wait for a staff retry.
 
 A reversal is also refused (422) when the voucher has lines in a closed bank
 reconciliation; it must be reopened in Financiero before retrying.
+
+### Amounts are whole pesos
+
+Every amount that crosses the bridge comes from the document's stored `year_amounts`
+and is a whole number of pesos.
+
+- A voucher whose payment, document total, years or details do not add up is not sent:
+  its posting fails with `data.amount_mismatch` (`VoucherAmounts`). The abono that
+  finishes an agreement must also have paid exactly what its years settle.
+- An open invoice whose years do not add up is not synced. A paid or annulled one still
+  goes out, because Financiero must learn its state; its latest year takes the difference.
+- `account-statements` answers `year_amounts` per statement, with the names of
+  `YearAmounts`. The agreement and authorized invoice endpoints charge those rows.
+- `POST agreements` and `POST agreement-payments` require integers from a Financiero that
+  sends `X-Bridge-Contract`. From an older one cents are accepted and rounded up, and
+  the last installment takes the difference.
 
 ### Electronic payment vouchers and their reversal
 

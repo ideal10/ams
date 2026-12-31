@@ -413,6 +413,10 @@ After every production deploy:
   queue drained, run `treasury:backfill-financiero-postings` once, after the migrations
   and before traffic and workers return. A settlement restored before it would be sent as
   if it had never been booked.
+- [ ] Only in the release that charges documents in whole pesos, after the backfill above
+  and before Financiero's release: run `treasury:freeze-document-amounts --dry-run`,
+  review the list with treasury, run it without `--dry-run`, and have staff annul and
+  issue again the documents it left alone.
 - [ ] Verify Admin login at `https://APP_DOMAIN/admin/login`.
 - [ ] Verify tenant login at `https://<tenant-subdomain>.APP_DOMAIN/login`.
 - [ ] Verify a PDF download completes (dompdf, with the built-in
