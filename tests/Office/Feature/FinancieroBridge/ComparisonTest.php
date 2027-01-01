@@ -19,6 +19,7 @@ use App\Office\Services\Treasury\Financiero\Comparison\BookingComparison;
 use App\Office\Services\Treasury\Financiero\Comparison\FinancieroComparison;
 use App\Office\Services\Treasury\Financiero\Comparison\FinancieroDifferences;
 use App\Office\Services\Treasury\Financiero\Comparison\InvoiceComparison;
+use App\Office\Services\Treasury\Financiero\Comparison\PastDataReport;
 use App\Office\Services\Treasury\Financiero\Comparison\ReceiptComparison;
 use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\OfficeUserFactory;
@@ -27,6 +28,7 @@ use DomainException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
@@ -379,6 +381,58 @@ class ComparisonTest extends TenantTestCase
         tenancy()->initialize($this->tenant);
         $this->assertSame([['booking_missing', $payment->id, 'open'], ['invoice_missing', '1', 'approved']], $this->differences());
         Queue::assertPushed(ProcessFinancieroPosting::class, 1);
+    }
+
+    /** What staff decide on before anything of the past is repaired. */
+    public function test_the_report_of_past_data_groups_what_it_finds_and_changes_nothing(): void
+    {
+        $this->invoice(1, isSent: false);
+        $this->invoice(2, ['paid_at' => now()], isSent: false);
+        $this->invoice(3);
+        $this->invoice(4);
+        $lost = $this->payment();
+        $reversed = $this->payment();
+        $unsent = $this->payment();
+        FinancieroPosting::query()->where('postable_id', $unsent->id)->update(['status' => FinancieroPostingStatus::FAILED]);
+        $this->held = [
+            'invoices' => [$this->copy(2), $this->copy(3, total: '999'), $this->copy(4, state: 'P')],
+            'bookings' => [$this->booking('electronic_payment', $reversed->id, ['active' => false])],
+            'receipts' => [$this->cashReceipt(104, 4)],
+        ];
+        $log = FinancieroPosting::query()->get()->toArray();
+        Storage::fake('local');
+        $path = Storage::disk('local')->path('past-data.csv');
+        $expected = [
+            [PastDataReport::INVOICES_MISSING, 'invoice', '1'],
+            [PastDataReport::INVOICES_REOPENED, 'invoice', '2'],
+            [PastDataReport::INVOICES_REOPENED, 'payment_receipt', '104'],
+            [PastDataReport::INVOICES_REOPENED, 'invoice', '4'],
+            [PastDataReport::UNBOOKED, 'electronic_payment', $lost->id],
+            [PastDataReport::UNBOOKED, 'electronic_payment', $unsent->id],
+            [PastDataReport::REVERSED, 'electronic_payment', $reversed->id],
+            [PastDataReport::PESOS, 'invoice', '3'],
+        ];
+
+        $this->artisan('financiero:past-data-report', ['--tenant' => $this->tenant->id, '--out' => $path])
+            ->expectsOutputToContain("{$this->tenant->id}: 8")
+            ->assertSuccessful();
+
+        $lines = array_map(fn (string $line): array => str_getcsv($line, escape: ''), file($path, FILE_IGNORE_NEW_LINES));
+        $this->assertSame(['entidad', 'grupo', 'diferencia', 'tipo', 'documento'], array_shift($lines));
+        $this->assertEqualsCanonicalizing($expected, array_map(fn (array $line): array => [$line[1], $line[3], $line[4]], $lines));
+
+        $this->artisan('financiero:past-data-report', ['--out' => $path])->assertExitCode(2);
+        $this->artisan('financiero:past-data-report', ['--from' => 'ayer'])->assertExitCode(2);
+        $this->artisan('financiero:past-data-report')
+            ->expectsOutputToContain("No está contabilizado en Financiero (electronic_payment): {$lost->id}")
+            ->expectsOutputToContain("Fallido (electronic_payment): {$unsent->id}")
+            ->assertSuccessful();
+        $this->artisan('financiero:past-data-report', ['--from' => LocalDate::today()])->expectsOutputToContain("{$this->tenant->id}: 0")->assertSuccessful();
+
+        tenancy()->initialize($this->tenant);
+        $this->assertSame([], $this->differences());
+        $this->assertSame($log, FinancieroPosting::query()->get()->toArray());
+        Queue::assertNothingPushed();
     }
 
     /**
