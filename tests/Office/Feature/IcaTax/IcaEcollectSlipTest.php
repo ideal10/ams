@@ -3,6 +3,8 @@
 namespace Tests\Office\Feature\IcaTax;
 
 use App\Models\ElectronicPaymentSetting;
+use App\Office\Enums\Treasury\IcaTax\ActivityType;
+use App\Office\Enums\Treasury\IcaTax\FormType;
 use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
@@ -13,6 +15,7 @@ use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
+use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -131,6 +134,26 @@ class IcaEcollectSlipTest extends TenantTestCase
                 ->where('payment.taxpayer', '900123456')
                 ->where('payment.ica_declaration_id', $this->slip->declaration_id)
                 ->where('payment.history', fn ($history): bool => collect($history)->contains('label', 'Recibo de ICA pagado')));
+    }
+
+    /** The gateway quotes and collects whole pesos; what is charged and booked is the same. */
+    public function test_what_is_collected_is_what_is_charged_and_booked(): void
+    {
+        $draft = app(IcaFilingService::class)->draft($this->taxpayer, FormType::ANNUAL, 2023, null, ActivityType::COMMERCIAL, $this->icaInput([39 => '1000.50']));
+        $declaration = app(IcaFilingService::class)->file($draft, (string) $this->user->id);
+        $this->slip = app(PaymentSlipService::class)->issue($declaration, now()->addDays(10), (string) $this->user->id);
+
+        $quoted = $this->queryGateway('900123456', (string) $this->slip->number)['RecordsArray'][0]['ValueDateArray'][0];
+        $this->assertSame('SUCCESS', app(PaymentNotificationController::class)->store($this->notify('TICKET-ICA-1', (int) $quoted))->getData(true)['ReturnCode']);
+
+        $receipt = FinancieroPosting::query()->where('postable_id', $this->slip->id)->sole();
+        $payment = ElectronicPayment::query()->where('service_transaction_id', 'TICKET-ICA-1')->sole();
+        $this->assertSame(['729001', '729001.00', '729001.00', '729001.00'], [
+            $quoted,
+            MoneyFactory::toDecimalString($payment->amount),
+            MoneyFactory::toDecimalString(MoneyFactory::fromDecimalString((string) $receipt->payload['total'])),
+            MoneyFactory::toDecimalString($declaration->total_payable),
+        ]);
     }
 
     public function test_a_different_amount_is_rejected_and_the_slip_stays_open(): void

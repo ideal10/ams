@@ -79,8 +79,10 @@ class PaymentSlipService
                 throw new IcaTaxRefused('exceptions.office.ica_tax.nothing_to_pay');
             }
 
-            $paid = $declaration->paymentSlips()->where('status', PaymentSlipStatus::PAID)->count();
-            $remainingInstallments = max(1, $declaration->installments - $paid);
+            $paid = $declaration->paymentSlips()->where('status', PaymentSlipStatus::PAID)->pluck('installment');
+            $remainingInstallments = max(1, $declaration->installments - $paid->count());
+            // The payment of an earlier installment may have been undone.
+            $installment = array_find(range(1, max(1, $declaration->installments)), fn (int $number): bool => ! $paid->contains($number)) ?? $paid->count() + 1;
             $capital = $remainingInstallments === 1
                 ? $owed
                 : MoneyFactory::ceilToMajorUnit($owed->divide((string) $remainingInstallments, Money::ROUND_UP));
@@ -98,7 +100,7 @@ class PaymentSlipService
 
             return $declaration->paymentSlips()->create([
                 'number' => $this->nextNumber(),
-                'installment' => $declaration->installments > 1 ? $paid + 1 : null,
+                'installment' => $declaration->installments > 1 ? $installment : null,
                 'status' => PaymentSlipStatus::OPEN,
                 'capital' => ImputationAllocator::total($capitalEntries),
                 'interest' => $interest,
@@ -124,6 +126,8 @@ class PaymentSlipService
         IcaFilingService::assertAvailable();
 
         return DB::transaction(function () use ($slip, $amount, $paidOn, $reference, $userId): PaymentSlip {
+            // The declaration first, as whoever voids it or issues another slip does.
+            $declaration = Declaration::query()->whereKey($slip->declaration_id)->lockForUpdate()->firstOrFail();
             $slip = PaymentSlip::query()->whereKey($slip->id)->lockForUpdate()->firstOrFail();
 
             if ($slip->status === PaymentSlipStatus::PAID && $slip->payment_reference === $reference) {
@@ -142,7 +146,6 @@ class PaymentSlipService
                 ]);
             }
 
-            $declaration = $slip->declaration;
             $account = $this->filings->accountFor($declaration);
             $entries = array_map(fn (array $row): LedgerEntry => new LedgerEntry(
                 LedgerConcept::from($row['concept']),

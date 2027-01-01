@@ -63,8 +63,9 @@ ledger and the components of its voucher, both from the same figures:
 - Credits (withholdings, advances, discounts, rounding down) lower the charges
   in order. What is left of them is the balance in favor: nothing is charged,
   and the voucher still books every line.
-- The voluntary payment (line 39) is charged whole. It may have cents; line 38
-  is always in thousands.
+- The voluntary payment (line 39) is charged in full, in whole pesos (cents are
+  rounded up); line 38 is always in thousands. So a slip is charged, collected
+  and booked for the same amount.
 - A correction charges and books only the difference with the version it
   replaces, in either direction. The open slips of that version are voided.
 - The importer keeps a return of Financiero that does not add up, with a warning.

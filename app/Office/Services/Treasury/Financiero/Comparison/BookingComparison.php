@@ -109,7 +109,7 @@ class BookingComparison extends Comparison
         $ams = [
             'amount' => match (true) {
                 $amount === null => null,
-                // The voluntary payment of a return may have cents.
+                // An imported return may have cents, and a correction books the difference with it.
                 $document instanceof Declaration, $document instanceof PaymentSlip => MoneyFactory::toDecimalString($amount),
                 default => MoneyFactory::toWholeUnitDecimalString($amount),
             },

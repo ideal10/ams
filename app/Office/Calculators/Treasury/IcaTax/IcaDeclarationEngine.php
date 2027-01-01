@@ -54,7 +54,9 @@ class IcaDeclarationEngine
         };
 
         foreach (FormLine::inputs() as $line) {
-            $set($line, $input->amount($line), ['typed' => true]);
+            // Line 38 is in thousands, so line 39 alone decides whether what is paid is in whole pesos.
+            $amount = $line === FormLine::VOLUNTARY_PAYMENT ? LegacyRounding::toWholePeso($input->amount($line)) : $input->amount($line);
+            $set($line, $amount, ['typed' => true]);
         }
 
         // Income (8 to 16).

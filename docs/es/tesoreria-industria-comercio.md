@@ -56,8 +56,9 @@ mismas cifras:
 - Los créditos (retenciones, anticipos, descuentos y el redondeo hacia abajo)
   rebajan los cargos en orden. Lo que sobra es el saldo a favor: no se cobra
   nada, y el comprobante lleva igual todos los renglones.
-- El pago voluntario (renglón 39) se cobra completo y puede tener centavos. El
-  renglón 38 siempre va en miles.
+- El pago voluntario (renglón 39) se cobra completo, en pesos enteros (los
+  centavos se redondean hacia arriba). El renglón 38 siempre va en miles. Así, un
+  recibo se cobra, se recauda y se contabiliza por el mismo valor.
 - Una corrección causa y contabiliza solo la diferencia con la versión que
   reemplaza, a favor o en contra. Los recibos abiertos de esa versión se anulan.
 

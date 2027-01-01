@@ -25,7 +25,10 @@ use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Database\Factories\Office\Models\OfficeUserFactory;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Office\Feature\Api\Financiero\Concerns\DeliversBridgeMessages;
 use Tests\Office\Feature\Concerns\MakesIcaTaxSetup;
 use Tests\TenantTestCase;
 
@@ -36,7 +39,7 @@ use Tests\TenantTestCase;
  */
 class IcaSlipPaymentUndoTest extends TenantTestCase
 {
-    use MakesIcaTaxSetup;
+    use DeliversBridgeMessages, MakesIcaTaxSetup;
 
     private OfficeUser $user;
 
@@ -172,6 +175,7 @@ class IcaSlipPaymentUndoTest extends TenantTestCase
 
         // Nor when its declaration was replaced meanwhile.
         $this->pay($second, 'BANCO-2');
+        $this->assertSame(1, $this->slips->issue($declaration, CarbonImmutable::parse('2025-03-15'))->installment);
         $this->filings->file($this->filings->correct($declaration));
         $this->slips->undoPayment($second);
         $this->assertSame(PaymentSlipStatus::VOIDED, $second->refresh()->status);
@@ -205,6 +209,32 @@ class IcaSlipPaymentUndoTest extends TenantTestCase
 
         $this->assertSame([PaymentSlipStatus::VOIDED, DeclarationStatus::SUPERSEDED], [$slip->refresh()->status, $declaration->refresh()->status]);
         $this->assertNotNull($slip->voided_at);
+    }
+
+    /** Nobody voids a return while the payment of its slip is being recorded: it would be left paid and voided. */
+    public function test_a_return_is_not_voided_while_its_slip_is_being_paid(): void
+    {
+        $declaration = $this->filings->file($this->icaDraft());
+        $slip = $this->slips->issue($declaration, CarbonImmutable::parse('2025-03-15'));
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            if ($query->connectionName === 'worker' && str_contains($query->sql, 'ica_tax_payment_slips')) {
+                $queries[] = $query->sql;
+            }
+        });
+        $this->meanwhile(
+            fn (QueryExecuted $query): bool => $this->reads('ica_tax_payment_slips')($query) && str_contains($query->sql, 'for update'),
+            fn () => $this->filings->void($declaration, 'Duplicada'),
+        );
+
+        $this->pay($slip, 'BANCO-1');
+
+        // It waits for the return itself, before it looks for payments.
+        $this->assertTrue($this->hadToWait);
+        $this->assertSame([], $queries);
+        $this->assertSame([PaymentSlipStatus::PAID, DeclarationStatus::FILED], [$slip->refresh()->status, $declaration->refresh()->status]);
+        $this->expectExceptionObject(new IcaTaxRefused('exceptions.office.ica_tax.has_payments'));
+        $this->filings->void($declaration, 'Duplicada');
     }
 
     private function paidSlip(): PaymentSlip

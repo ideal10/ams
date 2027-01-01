@@ -91,6 +91,7 @@ class IcaReturnsAddUpTest extends TenantTestCase
             // 400 owed are rounded to nothing.
             'rounding down all that is owed' => [[27 => '99600'], [20 => '100000'], '0.00', '0.00', []],
             'credits do not take the voluntary payment' => [[27 => '300000', 39 => '50000'], [20 => '100000'], '50000.00', '200000.00', ['ica 04' => '50000.00']],
+            'the voluntary payment is in whole pesos' => [[27 => '100000', 39 => '1000.50'], [20 => '100000'], '1001.00', '0.00', ['ica 04' => '1001.00']],
             'a balance in favor charges nothing' => [[27 => '200000'], [20 => '5000'], '0.00', '195000.00', []],
             // The balance in favor does not pay the interest staff typed.
             'interest typed on a balance in favor' => [[27 => '200000'], [20 => '5000', 37 => '10000'], '10000.00', '195000.00', ['ica_interest P16' => '10000.00']],
@@ -114,7 +115,7 @@ class IcaReturnsAddUpTest extends TenantTestCase
             app(DeclarationCharges::class)->assertAddUp($declaration);
             $entries = app(DeclarationCharges::class)->entries($declaration);
             $total = $declaration->total_payable;
-            $voluntary = $input->amount(FormLine::VOLUNTARY_PAYMENT);
+            $voluntary = MoneyFactory::ceilToMajorUnit($input->amount(FormLine::VOLUNTARY_PAYMENT));
 
             $this->assertTrue(ImputationAllocator::total($entries)->equals($total), $context);
             $this->assertSame([], array_filter($entries, fn (LedgerEntry $entry): bool => ! $entry->amount->isPositive()), $context);
