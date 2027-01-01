@@ -96,6 +96,22 @@ class DeploymentStackTest extends TestCase
         $this->assertArrayNotHasKey('SESSION_DOMAIN', $environment);
     }
 
+    public function test_the_reference_stack_passes_every_issuer_setting(): void
+    {
+        $services = Yaml::parseFile(base_path('docker/deploy/compose.yaml'))['services'];
+        preg_match_all("/env\('(IDENTITY_[A-Z_]+)'/", (string) file_get_contents(config_path('identity.php')), $read);
+
+        foreach (['app', 'schedule'] as $service) {
+            foreach ($read[1] as $variable) {
+                $this->assertArrayHasKey($variable, $services[$service]['environment'], $service);
+            }
+
+            // Zero would expire every code and token at once.
+            $this->assertSame('${IDENTITY_CODE_TTL:-60}', $services[$service]['environment']['IDENTITY_CODE_TTL']);
+            $this->assertSame('${IDENTITY_TOKEN_TTL:-3600}', $services[$service]['environment']['IDENTITY_TOKEN_TTL']);
+        }
+    }
+
     /**
      * An orchestrator hands an unset variable over as an empty one.
      */

@@ -30,7 +30,7 @@ return [
          */
         'private_key' => env('IDENTITY_ISSUER_PRIVATE_KEY'),
 
-        'private_key_path' => env('IDENTITY_ISSUER_PRIVATE_KEY_PATH', storage_path('app/private/identity/issuer-private.pem')),
+        'private_key_path' => env('IDENTITY_ISSUER_PRIVATE_KEY_PATH') ?: storage_path('app/private/identity/issuer-private.pem'),
 
         /** Seconds an authorization code may wait for its token request. */
         'code_ttl' => (int) env('IDENTITY_CODE_TTL', 60),

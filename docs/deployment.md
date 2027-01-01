@@ -230,11 +230,11 @@ AMS can be the one OpenID Connect issuer that signs staff in to Financiero and t
 |---|---|
 | `IDENTITY_ISSUER_ENABLED` | `true` serves the issuer. Default `false` |
 | `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/accounts` also works). Add the host to `APP_DOMAIN` |
-| `IDENTITY_ISSUER_PRIVATE_KEY` | RSA private key (PEM, `\n` for line breaks) that signs ID tokens. Without it the key is read from `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (default `storage/app/private/identity/issuer-private.pem`, written by `php artisan identity:keys`) |
+| `IDENTITY_ISSUER_PRIVATE_KEY` | RSA private key (PEM, `\n` for line breaks) that signs ID tokens. Without it the key is read from `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (default `storage/app/private/identity/issuer-private.pem`, written by `php artisan identity:keys`). With more than one app node use the variable, so all of them sign with the same key |
 | `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Seconds an authorization code (default 60) and an access/ID token (default 3600) live |
 | `IDENTITY_NUMBERS_PER_IP_PER_DAY` | ID numbers that may be registered in a day from one IP (default 300). Raise it for a day if a big entity registers from one address |
 
-Clients: `php artisan identity:client {entity}` registers the entity's Financiero and prints its `IDENTITY_*` settings; `php artisan identity:link-office-users {entity}` gives the entity's Office users central accounts.
+Clients: `php artisan identity:client {entity}` registers the entity's Financiero and prints its `IDENTITY_*` settings and the `identity-configure` line to run there (several entities can be given at once). Running it again keeps the addresses and the secret, and a revoked client stays revoked until `--rotate-secret`; `php artisan identity:link-office-users {entity}` gives the entity's Office users central accounts.
 
 Office: `php artisan identity:client {entity} --product=office` switches the entity's Office to IDEAL.10 sign-in. Its login page then goes straight to the issuer (whoever already has a session there enters without a click; only a failed sign-in shows a page), password logins are refused, and there is no fallback form; `--revoke` switches it back. Link the Office users first (`identity:link-office-users`), or nobody can sign in. Office redeems its codes in process, so it needs no settings. The redirect URI is `{office URL}/sso/callback`; pass `--redirect-uri` when the entity is reached on another host.
 

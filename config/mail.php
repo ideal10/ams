@@ -42,7 +42,8 @@ return [
             'encryption' => env('MAIL_ENCRYPTION', 'tls'),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // Seconds. People wait for some of these mails on the page.
+            'timeout' => 10,
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ],
 

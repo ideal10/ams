@@ -220,11 +220,11 @@ AMS puede ser el único emisor OpenID Connect que inicia la sesión del personal
 |---|---|
 | `IDENTITY_ISSUER_ENABLED` | `true` sirve el emisor. Por defecto `false` |
 | `IDENTITY_ISSUER_URL` | Identificador del emisor y dónde se sirve, p. ej. `https://accounts.ideal-10.com` (también sirve una ruta como `https://ideal-10.com/accounts`). Agregue el host a `APP_DOMAIN` |
-| `IDENTITY_ISSUER_PRIVATE_KEY` | Llave privada RSA (PEM, `\n` para los saltos de línea) que firma los ID tokens. Sin ella se lee de `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (por defecto `storage/app/private/identity/issuer-private.pem`, que escribe `php artisan identity:keys`) |
+| `IDENTITY_ISSUER_PRIVATE_KEY` | Llave privada RSA (PEM, `\n` para los saltos de línea) que firma los ID tokens. Sin ella se lee de `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (por defecto `storage/app/private/identity/issuer-private.pem`, que escribe `php artisan identity:keys`). Con más de un nodo app use la variable, para que todos firmen con la misma llave |
 | `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Segundos que viven un código de autorización (60 por defecto) y un token de acceso/ID (3600 por defecto) |
 | `IDENTITY_NUMBERS_PER_IP_PER_DAY` | Números de identificación que se pueden registrar en un día desde una IP (300 por defecto). Súbalo por un día si una entidad grande se registra desde una sola dirección |
 
-Clientes: `php artisan identity:client {entidad}` registra el Financiero de la entidad e imprime sus valores `IDENTITY_*`; `php artisan identity:link-office-users {entidad}` crea cuentas centrales para los usuarios de Office de la entidad.
+Clientes: `php artisan identity:client {entidad}` registra el Financiero de la entidad e imprime sus valores `IDENTITY_*` y la línea de `identity-configure` para ejecutar allá (admite varias entidades a la vez). Ejecutarlo de nuevo conserva las direcciones y el secreto, y un cliente revocado sigue revocado hasta usar `--rotate-secret`; `php artisan identity:link-office-users {entidad}` crea cuentas centrales para los usuarios de Office de la entidad.
 
 Office: `php artisan identity:client {entidad} --product=office` pasa la Office de la entidad a ingresar con IDEAL.10. Su página de ingreso va directo al emisor (quien ya tiene sesión allí entra sin pulsar nada; solo un ingreso fallido muestra una página), se rechazan los ingresos con contraseña y no hay formulario de respaldo; `--revoke` la devuelve a su ingreso propio. Vincule antes a los usuarios de Office (`identity:link-office-users`), o nadie podrá ingresar. Office canjea sus códigos dentro del mismo proceso, así que no necesita valores. La URI de regreso es `{URL de Office}/sso/callback`; use `--redirect-uri` si la entidad se abre en otro host.
 
