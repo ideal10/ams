@@ -81,6 +81,8 @@ export interface PostingSummary {
     status_label: string;
     status_variant: StatusVariant;
     retryable: boolean;
+    /** The voucher's number in Financiero, which may not be the abono's. */
+    voucher_number: number | null;
 }
 
 /** What an agreement charged, was paid and still owes for one fiscal year and concept. */

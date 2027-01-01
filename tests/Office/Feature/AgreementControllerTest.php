@@ -2,7 +2,10 @@
 
 namespace Tests\Office\Feature;
 
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -14,6 +17,7 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
+use Illuminate\Support\Facades\Queue;
 use Tests\Office\Feature\Concerns\DescribesPropertyOnGlobalLists;
 use Tests\TenantTestCase;
 
@@ -109,9 +113,8 @@ class AgreementControllerTest extends TenantTestCase
         $agreement->installments()->create(['number' => 2, 'due_date' => now()->addMonths(2), 'amount' => 600]);
         $first = $agreement->installments()->where('number', 1)->first();
 
-        $payment = AgreementPayment::record($agreement, [$first->id => 400], syncToFinanciero: false);
         AgreementPayment::record($agreement, [$agreement->installments()->where('number', 2)->first()->id => 100], syncToFinanciero: false);
-        $payment->reverse();
+        AgreementPayment::record($agreement, [$first->id => 400], syncToFinanciero: false)->reverse();
 
         $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.agreements.index'))
@@ -329,7 +332,34 @@ class AgreementControllerTest extends TenantTestCase
             ->assertInertia(fn ($page) => $page
                 ->has('progress')
                 ->where('postings.'.$payment->id.'.status', 'external')
-                ->where('postings.'.$payment->id.'.retryable', false));
+                ->where('postings.'.$payment->id.'.retryable', false)
+                ->where('postings.'.$payment->id.'.voucher_number', null));
+    }
+
+    /** Financiero had the abono's number taken. The number stays in view while the reversal is on its way. */
+    public function test_show_gives_the_number_the_voucher_of_an_abono_took_in_financiero(): void
+    {
+        $agreement = Agreement::create([
+            'property_id' => $this->property->id,
+            'account_statement_id' => $this->accountStatement->id,
+            'consecutive' => 1,
+            'total_amount' => 1000,
+            'years' => [2024],
+            'agreed_at' => now(),
+        ]);
+        $installment = $agreement->installments()->create(['number' => 1, 'due_date' => now()->addMonth(), 'amount' => 1000]);
+        Queue::fake();
+        $payment = AgreementPayment::record($agreement, [$installment->id => 400]);
+        FinancieroPosting::sole()->update(['status' => FinancieroPostingStatus::POSTED, 'attempts' => 1, 'may_be_booked' => true, 'financiero_reference' => ['tipo_comp' => 34, 'numerotipo' => 13, 'id_recibos' => []]]);
+        $shows = fn (string $operation) => $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.properties.agreements.show', [$this->property, $agreement]))
+            ->assertInertia(fn ($page) => $page
+                ->where("postings.{$payment->id}.operation", $operation)
+                ->where("postings.{$payment->id}.voucher_number", 13));
+
+        $shows(FinancieroPostingOperation::VOUCHER->label());
+        $payment->reverse();
+        $shows(FinancieroPostingOperation::VOUCHER_REVERSAL->label());
     }
 
     public function test_annul_marks_agreement_annulled(): void

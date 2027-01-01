@@ -143,6 +143,45 @@ class InboundAgreementPaymentsTest extends TenantTestCase
         $this->deliver(self::PAYMENTS, 'fin:agreement-payment:61:1', $this->payment(), $prefix)->assertCreated()->assertJsonPath('payment_consecutive', 2);
     }
 
+    public function test_only_the_newest_payment_is_reversed(): void
+    {
+        $second = ['payment_key' => 'fin:agreement-payment:62:0', 'payment_consecutive' => 2];
+        $this->deliver(self::PAYMENTS, self::KEY, $this->payment())->assertCreated();
+        $this->deliver(self::PAYMENTS, $second['payment_key'], $this->payment(['installments' => [['number' => 2, 'amount' => '400']]]))->assertCreated();
+        $message = __('exceptions.office.treasury.property_tax.reverse_latest_agreement_payment_first');
+        $olderKeys = ['error' => $message, 'error_key' => 'exceptions.office.treasury.property_tax.reverse_latest_agreement_payment_first'];
+        $reverseFirst = fn () => $this->deliver(self::REVERSALS, self::KEY.':reversal', $this->reversal());
+
+        $this->assertAnswers($reverseFirst(), 'agreement_payment_reversal', 'not_latest_payment', $olderKeys);
+        $this->assertSame([FinancieroPostingStatus::FAILED, 'data.not_latest_payment'], [$this->posting(self::KEY.':reversal')->status, $this->posting(self::KEY.':reversal')->error_code]);
+        $this->assertSame(0, AgreementPayment::whereNotNull('reversed_at')->count());
+        $this->assertNotNull($this->agreement->fresh()->paid_at);
+
+        $this->deliver(self::REVERSALS, $second['payment_key'].':reversal', $this->reversal($second))->assertOk()->assertJsonPath('reversed', true);
+        $this->assertAnswers($reverseFirst(), 'agreement_payment_reversal', 'reversed', ['payment_consecutive' => 1]);
+
+        // Once reversed it stays so, whatever is paid later.
+        $this->deliver(self::PAYMENTS, 'fin:agreement-payment:63:0', $this->payment())->assertCreated();
+        $this->assertAnswers($reverseFirst(), 'agreement_payment_reversal', 'replayed', ['payment_consecutive' => 1]);
+        $this->deleteJson(self::OFFICE.self::PAYMENTS.'/1')->assertOk();
+    }
+
+    #[DataProvider('prefixes')]
+    public function test_an_older_release_reverses_only_the_newest_payment(string $prefix): void
+    {
+        foreach ([1 => 600, 2 => 400] as $number => $amount) {
+            $this->postJson($prefix.self::PAYMENTS, ['agreement_consecutive' => 1, 'installments' => [['number' => $number, 'amount' => $amount]]])->assertCreated();
+        }
+
+        $this->deleteJson($prefix.self::PAYMENTS.'/1')->assertConflict()->assertJsonPath('code', 'data.not_latest_payment')->assertJsonPath('retryable', false);
+        $this->assertSame(0, AgreementPayment::whereNotNull('reversed_at')->count());
+
+        foreach ([2, 1, 1] as $consecutive) {
+            $this->deleteJson($prefix.self::PAYMENTS."/{$consecutive}")->assertOk();
+        }
+        $this->assertSame(2, AgreementPayment::whereNotNull('reversed_at')->count());
+    }
+
     public function test_a_reversal_finds_the_payment_whose_answer_was_lost(): void
     {
         $this->deliver(self::PAYMENTS, self::KEY, $this->payment())->assertCreated();

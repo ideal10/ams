@@ -294,9 +294,14 @@ esa fila.
   valores por vigencia y concepto, en pesos enteros; `received` solo puede diferir por
   `desk_fee` y `adjustment` (`short` o `excess`), y estos tres pueden traer centavos. Un documento pagado responde `data.document_paid`
   con `paid_by`. Uno anulado solo recibe lo recaudado hasta el día de su anulación, y eso
-  deshace la anulación.
+  suspende la anulación: cuando no queda en pie ningún pago del documento, vuelve a quedar
+  anulado, con su primera fecha, y la copia de Financiero también.
 - **Un documento con dos pagos sigue pagado** hasta que se deshagan ambos
   (`PaymentReconciliationService::standingPayment()`).
+- **Los abonos se reversan del más nuevo al más antiguo** (`AgreementPayment::reverse()`,
+  lo pida quien lo pida). Uno anterior responde 409 `data.not_latest_payment`, en la ruta
+  con clave y en `DELETE agreement-payments/{consecutive}`. Uno ya reversado responde lo
+  mismo que antes, sin importar lo que se haya pagado después.
 - **Las facturas autorizadas** se rechazan para vigencias ya pagadas, saldadas o en otra
   factura pendiente (`data.years_not_open`). `purpose: agreement_payment` deja por fuera
   el cobro administrativo, que los acuerdos no tienen.
@@ -456,6 +461,7 @@ Sus campos, en orden (`?` puede ir vacío):
 | `data.document_paid` | El documento ya tiene otro pago: se cobró dos veces. Decida cuál queda, y anule o devuelva el otro. |
 | `data.document_annulled` | El documento está anulado, así que no se puede pagar. Revise el recibo que lo cobró. |
 | `data.installment_not_open` | Esa cuota ya está pagada o no es del acuerdo. Revise los abonos del acuerdo. |
+| `data.not_latest_payment` | El acuerdo tiene un abono posterior que sigue activo. Reverse primero ese, y después este. |
 | `data.receipt_ambiguous` | Hay más de un recibo que podría ser. Anule desde AMS el que corresponda. |
 | `data.conflict` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
 | `data.unclassified` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
@@ -563,7 +569,9 @@ el `consecutive` del pago en AMS):
   totalmente cubierta (`AgreementPayment::settled_years`, la más antigua
   primero, calculada por `Agreement::coveredYears()`), un recibo de caja
   predial construido con `ContabilidadPredialShared.php` cuyos asientos se
-  saldan contra la cuenta puente.
+  saldan contra la cuenta puente. El comprobante toma el número del abono, o el
+  siguiente libre si la caja ya tiene ese; la respuesta dice cuál (`tipo_comp`,
+  `numerotipo`) y la página del acuerdo lo muestra.
 - `POST api/agreement-payment-voucher-reversal.php` — anula el comprobante tipo
   34 y los recibos que creó. Solo se puede reversar el último abono vigente de
   un acuerdo.

@@ -154,6 +154,7 @@ function retryPosting(id: string) {
                                 :label="postingOf(row)!.status_label"
                                 :variant="postingOf(row)!.status_variant"
                             ></StatusBadge>
+                            <span v-if="postingOf(row)!.voucher_number">No. {{ postingOf(row)!.voucher_number }}</span>
                             <ConfirmAction
                                 v-if="postingOf(row)!.retryable"
                                 permission="treasury.financiero_postings.retry"

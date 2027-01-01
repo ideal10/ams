@@ -35,6 +35,7 @@ enum BridgeCode: string
     case DOCUMENT_PAID = 'data.document_paid';
     case DOCUMENT_ANNULLED = 'data.document_annulled';
     case INSTALLMENT_NOT_OPEN = 'data.installment_not_open';
+    case NOT_LATEST_PAYMENT = 'data.not_latest_payment';
     case RECEIPT_AMBIGUOUS = 'data.receipt_ambiguous';
     case CONFLICT = 'data.conflict';
     case UNCLASSIFIED = 'data.unclassified';
@@ -67,6 +68,7 @@ enum BridgeCode: string
             self::DOCUMENT_PAID => 'El documento ya tiene otro pago: se cobró dos veces. Decida cuál queda, y anule o devuelva el otro.',
             self::DOCUMENT_ANNULLED => 'El documento está anulado, así que no se puede pagar. Revise el recibo que lo cobró.',
             self::INSTALLMENT_NOT_OPEN => 'Esa cuota ya está pagada o no es del acuerdo. Revise los abonos del acuerdo.',
+            self::NOT_LATEST_PAYMENT => 'El acuerdo tiene un abono posterior que sigue activo. Reverse primero ese, y después este.',
             self::RECEIPT_AMBIGUOUS => 'Hay más de un recibo que podría ser. Anule desde AMS el que corresponda.',
             self::CONFLICT, self::UNCLASSIFIED => 'Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado.',
         };

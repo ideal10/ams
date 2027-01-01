@@ -6,6 +6,7 @@ use App\Models\Concerns\AuditsChanges;
 use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
+use App\Office\Exceptions\Treasury\LaterAgreementPaymentException;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
@@ -161,20 +162,23 @@ class AgreementPayment extends Model
     /**
      * Whether a later payment on the same agreement is still standing. Settled
      * years assume every earlier payment stands, so payments are reversed
-     * newest first.
+     * newest first. Read under a lock, so one just recorded or undone counts.
      */
-    public function hasLaterActivePayment(): bool
+    private function hasLaterActivePayment(): bool
     {
         return static::query()
             ->where('agreement_id', $this->agreement_id)
             ->whereNull('reversed_at')
             ->where('consecutive', '>', $this->consecutive)
-            ->exists();
+            ->lockForUpdate()
+            ->first(['id']) !== null;
     }
 
     /**
      * @param  CarbonInterface|null  $reversedOn  the day it was undone; today when null
      * @return bool whether it was undone now; false when it already was
+     *
+     * @throws LaterAgreementPaymentException when it is not the newest one standing
      */
     public function reverse(?CarbonInterface $reversedOn = null): bool
     {
@@ -186,6 +190,10 @@ class AgreementPayment extends Model
                 $this->reversed_at ??= $reversedAt;
 
                 return false;
+            }
+
+            if ($this->hasLaterActivePayment()) {
+                throw new LaterAgreementPaymentException;
             }
 
             $this->reversed_at = now();

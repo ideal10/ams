@@ -72,7 +72,13 @@ la diferencia queda con su propio nombre en el recibo.
 
 **Se anuló una factura que alguien ya había pagado en la caja.** Si el recibo es del mismo
 día de la anulación o de antes, la factura vuelve a quedar pagada, porque el dinero se
-recibió.
+recibió. Si después se anula ese recibo, la factura queda anulada otra vez, no pendiente.
+
+**Hay que reversar un abono que no es el último del acuerdo.** Solo se puede reversar el
+último, en AMS y en Financiero. Reverse primero los que se hicieron después.
+
+**El comprobante de un abono tiene otro número.** Financiero usa el número del abono, o el
+siguiente libre si la caja ya lo tenía. La página del acuerdo en AMS muestra el que tomó.
 
 **La caja dice que AMS no responde.** No se puede recaudar con seguridad: nadie sabe si la
 factura ya se pagó. Espere y pruebe de nuevo.

@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -162,9 +163,11 @@ class AgreementController extends Controller
 
     /**
      * Each abono's latest Financiero posting (its voucher, or the reversal
-     * of it), keyed by abono id, for the "Contabilidad" column.
+     * of it), keyed by abono id, for the "Contabilidad" column. Its voucher
+     * has the abono's number, or the next free one when Financiero had that
+     * one taken, so the number is the one Financiero answered.
      *
-     * @return array<string, array{id: string, operation: string, status: string, status_label: string, status_variant: string, retryable: bool}>
+     * @return array<string, array{id: string, operation: string, status: string, status_label: string, status_variant: string, retryable: bool, voucher_number: int|null}>
      */
     private function latestPostings(Agreement $agreement): array
     {
@@ -174,15 +177,20 @@ class AgreementController extends Controller
             ->orderBy('created_at')
             ->orderBy('id')
             ->get()
-            ->keyBy('postable_id')
-            ->map(fn (FinancieroPosting $posting): array => [
-                'id' => $posting->id,
-                'operation' => $posting->operation->label(),
-                'status' => $posting->status->value,
-                'status_label' => $posting->status->label(),
-                'status_variant' => $posting->status->variant(),
-                'retryable' => $posting->isRetryable(),
-            ])
+            ->groupBy('postable_id')
+            ->map(function (Collection $postings): array {
+                $posting = $postings->last();
+
+                return [
+                    'id' => $posting->id,
+                    'operation' => $posting->operation->label(),
+                    'status' => $posting->status->value,
+                    'status_label' => $posting->status->label(),
+                    'status_variant' => $posting->status->variant(),
+                    'retryable' => $posting->isRetryable(),
+                    'voucher_number' => $postings->pluck('financiero_reference.numerotipo')->filter()->last(),
+                ];
+            })
             ->all();
     }
 

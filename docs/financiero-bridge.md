@@ -307,9 +307,14 @@ committed, then applied in a transaction that locks that row.
   amounts per year and concept, in whole pesos; `received` may differ only by
   `desk_fee` and `adjustment` (`short` or `excess`), and these three may have cents. A paid document answers `data.document_paid` with
   `paid_by`. One annulled takes only what was collected up to the day it was annulled,
-  and that undoes the annulment.
+  and that suspends the annulment: once no payment of the document stands, it is annulled
+  again, with its first date, and Financiero's copy is too.
 - **A document with two payments stays paid** until both are undone
   (`PaymentReconciliationService::standingPayment()`).
+- **Abonos are reversed newest first** (`AgreementPayment::reverse()`, whoever asks). An
+  older one answers 409 `data.not_latest_payment`, on the keyed route and on
+  `DELETE agreement-payments/{consecutive}`. One already reversed answers as it did,
+  whatever was paid later.
 - **Authorized invoices** are refused for years already paid, settled or in another
   pending invoice (`data.years_not_open`). `purpose: agreement_payment` leaves out the
   administrative charge, which agreements do not have.
@@ -468,6 +473,7 @@ Their fields, in order (`?` may be empty):
 | `data.document_paid` | El documento ya tiene otro pago: se cobró dos veces. Decida cuál queda, y anule o devuelva el otro. |
 | `data.document_annulled` | El documento está anulado, así que no se puede pagar. Revise el recibo que lo cobró. |
 | `data.installment_not_open` | Esa cuota ya está pagada o no es del acuerdo. Revise los abonos del acuerdo. |
+| `data.not_latest_payment` | El acuerdo tiene un abono posterior que sigue activo. Reverse primero ese, y después este. |
 | `data.receipt_ambiguous` | Hay más de un recibo que podría ser. Anule desde AMS el que corresponda. |
 | `data.conflict` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
 | `data.unclassified` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
@@ -576,10 +582,12 @@ the AMS payment `consecutive`):
   first, computed by `Agreement::coveredYears()`), one predial cash receipt
   built with `ContabilidadPredialShared.php` whose entries settle against the
   bridge account. Replays answer `already_processed` through
-  `ams_agreement_payment_vouchers`.
+  `ams_agreement_payment_vouchers`. The voucher takes the abono's number, or the next free
+  one when the cash desk has that one; the answer says which (`tipo_comp`, `numerotipo`),
+  and the agreement's page shows it.
 - `POST api/agreement-payment-voucher-reversal.php` — voids the type 34
-  comprobante and every receipt it created (`estado` 0 / `N`, budget lines
-  removed). Only the latest active payment of an agreement can be reversed,
+  comprobante and every receipt it created (`estado` 0 / `N`; the budget lines
+  stay, and the reports leave them out). Only the latest active payment of an agreement can be reversed,
   because settled years assume the earlier payments stand.
 - `GET api/treasury-bank-accounts.php` — the bank accounts the payment form
   offers (`FinancieroBankAccounts`); an empty list falls back to the tenant's

@@ -3,6 +3,7 @@
 namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 
 use App\Http\Controllers\Controller;
+use App\Office\Exceptions\Treasury\LaterAgreementPaymentException;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -73,11 +74,11 @@ class AgreementPaymentController extends Controller
 
     public function reverse(Property $property, Agreement $agreement, AgreementPayment $payment): RedirectResponse
     {
-        if ($payment->hasLaterActivePayment()) {
-            return back()->with('office.error', __('exceptions.office.treasury.property_tax.reverse_latest_agreement_payment_first'));
+        try {
+            $payment->reverse();
+        } catch (LaterAgreementPaymentException $e) {
+            return back()->with('office.error', $e->getMessage());
         }
-
-        $payment->reverse();
 
         return back();
     }

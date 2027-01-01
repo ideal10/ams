@@ -5,6 +5,7 @@ namespace App\Office\Services\Financiero\Bridge\Inbound;
 use App\Exceptions\TranslatableException;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
+use App\Office\Exceptions\Treasury\LaterAgreementPaymentException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
 use App\Office\Exceptions\Treasury\PropertyTaxYearsNotOpenException;
 use Illuminate\Auth\AuthenticationException;
@@ -52,6 +53,7 @@ class InboundErrors
             $e instanceof TranslatableException => InboundAnswer::refused(match (true) {
                 $e instanceof PropertyTaxPendingInvoiceOverlapException, $e instanceof PropertyTaxYearsNotOpenException => 'data.years_not_open',
                 $e instanceof DocumentAnnulmentException => 'data.document_paid',
+                $e instanceof LaterAgreementPaymentException => 'data.not_latest_payment',
                 default => 'data.payload_invalid',
             }, $e->getMessage(), ['error' => $e->getMessage(), 'error_key' => $e->translationKey()]),
             $e instanceof AuthenticationException => InboundAnswer::refused($request->bearerToken() === null ? 'config.token_missing' : 'config.token_invalid'),

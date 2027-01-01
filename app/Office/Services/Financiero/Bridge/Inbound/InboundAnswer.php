@@ -27,6 +27,7 @@ final readonly class InboundAnswer
         'data.document_paid' => [409, 'El documento ya está pagado.'],
         'data.document_annulled' => [409, 'El documento está anulado.'],
         'data.installment_not_open' => [409, 'La cuota ya está pagada.'],
+        'data.not_latest_payment' => [409, 'Solo se puede reversar el último abono vigente del acuerdo; reverse primero los abonos posteriores.'],
         'data.receipt_ambiguous' => [409, 'El documento tiene varios recibos activos; indique cuál.'],
         'temporary.rate_limited' => [429, 'AMS está recibiendo demasiadas solicitudes.'],
         'temporary.internal' => [500, 'Error inesperado.'],

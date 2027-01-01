@@ -33,7 +33,7 @@ final class Contract
     public const int VERSION = 1;
 
     /** `digest` of the example files' `manifest.json`. */
-    public const string EXAMPLES_DIGEST = '68f64f3668a68fcf4e879cd9d598d6006d7be826916bd15cca4acd7e6019faa4';
+    public const string EXAMPLES_DIGEST = '7bfc429794d39ce71ee6080b5108909065c5951e0d122b7d48445c81396871ec';
 
     /** What a message waits for when an old Financiero lacks its endpoint: any Financiero that speaks the contract. */
     public const string SPOKEN = 'contract';
