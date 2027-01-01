@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -198,7 +199,7 @@ class EntityAccessController extends Controller
         foreach ([
             ["identity-verify:{$account->getKey()}:{$entity->getKey()}", 5, 900],
             ["identity-verify-account:{$account->getKey()}", 20, 3600],
-            ["identity-verify-user:{$entity->getKey()}:".sha1(mb_strtolower(trim($username))), 20, 3600],
+            ["identity-verify-user:{$entity->getKey()}:".$this->usernameKey($username), 20, 3600],
         ] as [$key, $limit, $seconds]) {
             $attempts[$key] = $seconds;
 
@@ -211,6 +212,23 @@ class EntityAccessController extends Controller
         }
 
         return $attempts;
+    }
+
+    /**
+     * One key for every way of writing a username that Financiero takes as
+     * the same: it ignores capitals and accents, and removes symbols and some
+     * SQL words (its LoginText) before looking for the user.
+     */
+    private function usernameKey(string $username): string
+    {
+        $key = (string) preg_replace('/[^a-z0-9]/', '', Str::lower(Str::transliterate($username)));
+
+        do {
+            $before = $key;
+            $key = (string) preg_replace('/script(src|type)?|select(count)?from|deletefrom|insertinto|droptable|or11|oraa|isnull|like/', '', $before);
+        } while ($key !== $before);
+
+        return sha1($key);
     }
 
     /**

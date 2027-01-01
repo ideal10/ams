@@ -174,6 +174,35 @@ class EntityAccessTest extends EntityAccessTestCase
         $this->signInAs($this->person())->verify()->assertSessionHasErrors(['password' => 'Demasiados intentos. Espere 60 minutos e inténtelo de nuevo.']);
     }
 
+    public function test_writing_a_username_another_way_does_not_escape_its_limit(): void
+    {
+        $this->financieroVerifies(null);
+
+        foreach (range(1, 20) as $attempt) {
+            $this->signInAs($this->person())->verify(username: ['APÉREZ', 'a.perez', "a\u{200B}perez", 'ａperez'][$attempt % 4]);
+        }
+
+        $this->signInAs($this->person())->verify()->assertSessionHasErrors(['password' => 'Demasiados intentos. Espere 60 minutos e inténtelo de nuevo.']);
+    }
+
+    /**
+     * Financiero removes these before looking for the user, so each one is
+     * another try at the same user. They are sent as typed.
+     */
+    public function test_text_that_financiero_removes_from_a_username_does_not_escape_its_limit(): void
+    {
+        $this->financieroVerifies(null);
+        $written = ["ap'erez", 'ape--rez', 'aperez#', 'ape[rez', 'ape\\rez', 'ape==rez', 'apeDROP  TABLErez', 'apeselect * fromrez', 'ape<script>rez', 'apeDELETE <script>FROMrez'];
+
+        foreach ([...$written, ...$written] as $username) {
+            $this->signInAs($this->person())->verify(username: $username)->assertSessionHasErrors(['password' => 'El usuario o la contraseña no coinciden.']);
+        }
+
+        Http::assertSent(fn (Request $request): bool => $request['username'] === "ap'erez");
+        $this->signInAs($this->person())->verify()->assertSessionHasErrors(['password' => 'Demasiados intentos. Espere 60 minutos e inténtelo de nuevo.']);
+        $this->signInAs($this->person())->verify(username: 'pruiz')->assertSessionHasErrors(['password' => 'El usuario o la contraseña no coinciden.']);
+    }
+
     public function test_a_financiero_that_does_not_answer_is_not_a_failed_try(): void
     {
         $this->signInAs($this->account);
