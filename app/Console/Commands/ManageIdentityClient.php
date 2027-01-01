@@ -9,53 +9,74 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 /**
- * Registers (or updates) the OAuth client of one entity's product and prints
- * the settings that product needs. The redirect URIs are derived from the
- * entity's hosts unless given: `Entity::financieroUrl()` for Financiero,
- * `Entity::officeUrl()` for Office. A new client, or --rotate-secret, prints
- * a fresh secret once. An Office client switches the entity's Office to
- * signing in through IDEAL.10; revoking it switches it back.
+ * Registers the OAuth client of one product for one or more entities and
+ * prints the settings that product needs. A new client's addresses are
+ * derived from the entity's hosts unless given: `Entity::financieroUrl()` for
+ * Financiero, `Entity::officeUrl()` for Office. Running it again changes
+ * nothing that is not asked for: the addresses, the secret and a revocation
+ * stay. A new client, or --rotate-secret, prints a fresh secret once.
+ *
+ * An Office client switches the entity's Office to signing in through
+ * IDEAL.10; revoking it switches it back. There is no option for every
+ * entity: one without a Financiero would be offered when people register.
  */
 class ManageIdentityClient extends Command
 {
     protected $signature = 'identity:client
-        {entity : Entity id, slug or subdomain}
+        {entity* : Entity ids, slugs or subdomains}
         {--product=financiero : Product the client is for (financiero, office)}
-        {--redirect-uri=* : Redirect URIs (default: the Financiero URL + /identity/callback, or the Office URL + /sso/callback)}
-        {--post-logout-uri=* : Post-logout redirect URIs (default: the Financiero URL + /auth/login, or the Office URL + /login)}
-        {--rotate-secret : Issue a new secret for an existing client}
+        {--redirect-uri=* : Redirect URIs (new client: the Financiero URL + /identity/callback, or the Office URL + /sso/callback)}
+        {--post-logout-uri=* : Post-logout redirect URIs (new client: the Financiero URL + /auth/login, or the Office URL + /login)}
+        {--rotate-secret : Issue a new secret for an existing client, and restore it if it was revoked}
         {--revoke : Revoke the client}';
 
-    protected $description = "Register an entity's product as a client of the identity issuer and print its settings";
+    protected $description = 'Register the product of one or more entities as a client of the identity issuer and print its settings';
+
+    /** Options that mean something for one entity only. */
+    private const SINGLE = ['redirect-uri', 'post-logout-uri', 'rotate-secret', 'revoke'];
 
     public function handle(): int
     {
-        $key = (string) $this->argument('entity');
+        /** @var list<string> $keys */
+        $keys = array_values(array_unique($this->argument('entity')));
+        $single = array_filter(self::SINGLE, fn (string $option): bool => (bool) $this->option($option));
+
+        if (count($keys) > 1 && $single !== []) {
+            $this->error('Give one entity with --'.implode(', --', $single).'.');
+
+            return self::FAILURE;
+        }
+
+        // One that fails does not stop the rest.
+        $failed = array_filter($keys, fn (string $key): bool => ! $this->register($key));
+
+        return $failed === [] ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function register(string $key): bool
+    {
         $entity = Entity::findByKey($key);
 
         if ($entity === null) {
             $this->error("No entity matches [{$key}].");
 
-            return self::FAILURE;
+            return false;
         }
 
         $product = Str::lower((string) $this->option('product'));
         $client = OAuthClient::query()->firstOrNew(['entity_id' => $entity->getKey(), 'product' => $product]);
 
         if ($this->option('revoke')) {
-            if (! $client->exists) {
-                $this->error('The entity has no client for this product.');
-
-                return self::FAILURE;
-            }
-
-            $client->forceFill(['revoked_at' => now()])->save();
-            $this->info("Client [{$client->getKey()}] revoked.");
-
-            return self::SUCCESS;
+            return $this->revoke($client);
         }
 
-        [$base, $callbackPath, $loginPath] = match ($product) {
+        if ($client->revoked_at !== null && ! $this->option('rotate-secret')) {
+            $this->warn("Client [{$client->getKey()}] for {$entity->name} ({$product}) is revoked and stays so: --rotate-secret restores it with a new secret.");
+
+            return true;
+        }
+
+        [$base, $callbackPath, $loginPath] = $client->exists ? [null, '', ''] : match ($product) {
             OAuthClient::PRODUCT_FINANCIERO => [$entity->financieroUrl(), '/identity/callback', '/auth/login'],
             OAuthClient::PRODUCT_OFFICE => [$entity->officeUrl(), '/sso/callback', '/login'],
             default => [null, '', ''],
@@ -64,9 +85,9 @@ class ManageIdentityClient extends Command
         $postLogoutUris = $this->option('post-logout-uri') ?: ($base === null ? [] : [$base.$loginPath]);
 
         if ($redirectUris === [] && ! $client->exists) {
-            $this->error('Give --redirect-uri: none can be derived for this entity and product.');
+            $this->error("Give --redirect-uri: none can be derived for [{$key}] and this product.");
 
-            return self::FAILURE;
+            return false;
         }
 
         $secret = null;
@@ -92,13 +113,13 @@ class ManageIdentityClient extends Command
             // it needs no settings and never sends the secret.
             $this->line("The entity's Office now signs in through IDEAL.10 only (no username and password form).");
 
-            return self::SUCCESS;
+            return true;
         }
 
         if ($secret === null) {
             $this->line('Secret unchanged (use --rotate-secret for a new one).');
 
-            return self::SUCCESS;
+            return true;
         }
 
         $this->newLine();
@@ -109,6 +130,28 @@ class ManageIdentityClient extends Command
         $this->line('IDENTITY_REDIRECT_URI='.$client->redirect_uris[0]);
         $this->line('IDENTITY_ENTITY_ID='.$entity->getKey());
 
-        return self::SUCCESS;
+        if ($product === OAuthClient::PRODUCT_FINANCIERO && filled($entity->subdomain)) {
+            $this->newLine();
+            $this->line('In its Financiero (it reads the secret from standard input):');
+            $this->line("php identity-configure --tenant={$entity->subdomain} --client-id={$client->getKey()} --client-secret=- --redirect-uri={$client->redirect_uris[0]} --entity-id={$entity->getKey()}");
+        }
+
+        $this->newLine();
+
+        return true;
+    }
+
+    private function revoke(OAuthClient $client): bool
+    {
+        if (! $client->exists) {
+            $this->error('The entity has no client for this product.');
+
+            return false;
+        }
+
+        $client->forceFill(['revoked_at' => now()])->save();
+        $this->info("Client [{$client->getKey()}] revoked.");
+
+        return true;
     }
 }
