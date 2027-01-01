@@ -22,6 +22,12 @@ Esta es la única clase base tenant-aware; la antigua `TestTenantCase` fue
 eliminada y todas las pruebas unitarias de Office ahora extienden
 `TenantTestCase` en lugar de la `TestCase` plana.
 
+## AMS y Financiero juntos
+
+`just test-bridge` ejecuta `tests/Bridge`: AMS y el Financiero real, sobre bases de datos
+desechables. No es parte de `just test-all`; ejecútelas después de cambiar lo que cruza
+[el puente](./puente-financiero.md#pruebas).
+
 ## Qué Probar Primero
 
 Priorizar pruebas alrededor de:

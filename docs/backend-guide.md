@@ -183,7 +183,8 @@ Current examples:
 - `ElectronicPaymentService` (with `WompiElectronicPaymentService` and
   `EcollectElectronicPaymentService` provider implementations);
 - `FinancieroPostingRecorder` (everything AMS owes Financiero, as rows sent by `ProcessFinancieroPosting`; see `financiero-bridge.md`);
-- `FinancieroPropertyTaxLiquidation` (builds the transitional copy of an invoice in Financiero's `tesoliquidapredial*`; see `financiero-bridge.md`).
+- `FinancieroPropertyTaxLiquidation` (builds the transitional copy of an invoice in Financiero's `tesoliquidapredial*`; see `financiero-bridge.md`);
+- `FinancieroPayroll` and the other readers in `Services/Financiero` (the only place that may call Financiero; `BridgeBoundaryTest` checks it).
 
 Use a service when:
 

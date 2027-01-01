@@ -195,10 +195,12 @@ directly into each other's databases:
 - Embed-login flow: financiero mints a short-TTL token via
   `EmbedTokenController`, then `GET /office/embed/login` establishes the AMS
   session and redirects with `?embedded=1`.
-- AMS-to-financiero direction (`FinancieroApiClient`, HTTP) backs
-  the posting log: vouchers, invoice copies and payroll sheet audit lines; several other legacy
-  call sites still use raw `Tenant::legacyDatabase()` (see `gaps.md` §6 for the
-  list) — the bridge migration is not finished.
+- AMS-to-financiero direction (`FinancieroApiClient`, HTTP): everything AMS owes
+  Financiero is a row in the posting log (vouchers, reversals, invoice copies, payroll
+  sheet audit lines), retried until it is known what came of it. Every night AMS compares
+  what both hold (`financiero_differences`); approving a repair has no screen yet.
+  Only `PayrollSheetController` still reads Financiero's database, for an entity whose
+  Financiero does not report `open_years`, and `BridgeBoundaryTest` keeps it so.
 - financiero-side client (in the `ams/financiero` repo, not this one): a
   `\AMS` namespace (`ams/Client.php`, `ams/Auth.php`, `ams/Embed.php`,
   `ams/PropertyTax.php`, `ams/Payroll.php`, `ams/ApiException.php`,

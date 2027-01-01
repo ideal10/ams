@@ -33,6 +33,7 @@ Leer estos archivos en orden al incorporarse al proyecto:
 - [Historial de Refactorización](./historial-refactorizacion.md)
 - [Listas de Verificación para Desarrolladores](./listas-verificacion-desarrollador.md)
 - [Puente Financiero](./puente-financiero.md)
+- [Guía de tesorería: AMS y Financiero](./guia-tesoreria-financiero.md) (para funcionarios)
 
 Para temas más avanzados sin traducción, los documentos en inglés son la
 referencia primaria:

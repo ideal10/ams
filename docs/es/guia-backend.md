@@ -196,7 +196,8 @@ Ejemplos actuales:
 - `ElectronicPaymentService` (con las implementaciones de proveedor
   `WompiElectronicPaymentService` y `EcollectElectronicPaymentService`);
 - `FinancieroPostingRecorder` (todo lo que AMS le debe a Financiero, como filas que envía `ProcessFinancieroPosting`; ver `puente-financiero.md`);
-- `FinancieroPropertyTaxLiquidation` (arma la copia transitoria de una factura en `tesoliquidapredial*` de Financiero; ver `puente-financiero.md`).
+- `FinancieroPropertyTaxLiquidation` (arma la copia transitoria de una factura en `tesoliquidapredial*` de Financiero; ver `puente-financiero.md`);
+- `FinancieroPayroll` y los demás lectores de `Services/Financiero` (el único lugar que puede llamar a Financiero; `BridgeBoundaryTest` lo revisa).
 
 Usar un servicio cuando:
 

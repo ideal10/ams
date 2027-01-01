@@ -198,11 +198,13 @@ mutuas:
 - Flujo de embed-login: financiero emite un token de TTL corto mediante
   `EmbedTokenController`, luego `GET /office/embed/login` establece la
   sesión de AMS y redirige con `?embedded=1`.
-- La dirección AMS-a-financiero (`FinancieroApiClient`, HTTP) respalda a
-  el registro de contabilizaciones: comprobantes, copias de facturas y auditoría de planillas; varios otros puntos de
-  código legacy todavía usan `Tenant::legacyDatabase()` directamente (ver
-  `./brechas.md` §6 para el listado) — la migración del bridge no está
-  terminada.
+- La dirección AMS-a-financiero (`FinancieroApiClient`, HTTP): todo lo que AMS le debe a
+  Financiero es una fila del registro de contabilizaciones (comprobantes, reversas, copias
+  de facturas, auditoría de planillas), que se reintenta hasta saber en qué terminó. Cada
+  noche AMS compara lo que tienen los dos (`financiero_differences`); aprobar una corrección
+  todavía no tiene pantalla. Solo `PayrollSheetController` lee aún la base de datos de
+  Financiero, para una entidad cuyo Financiero no informa `open_years`, y
+  `BridgeBoundaryTest` cuida que siga así.
 - cliente del lado financiero (en el repo `ams/financiero`, no en este): un
   namespace `\AMS` (`ams/Client.php`, `ams/Auth.php`, `ams/Embed.php`,
   `ams/PropertyTax.php`, `ams/Payroll.php`, `ams/ApiException.php`,

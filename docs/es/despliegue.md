@@ -385,6 +385,20 @@ Después de cada despliegue a producción:
   `treasury:freeze-document-amounts --dry-run`, revisar la lista con tesorería,
   ejecutarlo sin `--dry-run` y pedir a los funcionarios que anulen y expidan de nuevo los
   documentos que dejó sin tocar.
+- [ ] Antes de desplegar un Financiero que hable el contrato del puente: una entidad que
+  cobra el valor por recibo necesita el concepto 35 con su cuenta. Sin él, los mensajes de
+  esa entidad se detienen en el primer comprobante que lo cobre. Ya desplegado,
+  `financiero:doctor` nombra cada cuenta que falta.
+- [ ] Después de desplegar Financiero: ingresar a él una vez por entidad, para que corran
+  sus migraciones.
+- [ ] Ejecutar `financiero:doctor`: ninguna línea dice `falla`. También dice si el worker
+  `bridge` y el scheduler están vivos.
+- [ ] Después de restaurar AMS o Financiero de una copia de seguridad: ejecutar
+  `financiero:compare` antes de que alguien expida o recaude (ver
+  [la guía de fallas](puente-financiero.md#guía-de-fallas)).
+- [ ] Solo con el visto bueno del usuario para esa entidad:
+  `financiero:past-data-report --out=<archivo>`, y luego las correcciones que apruebe el
+  personal.
 - [ ] Verificar login de Admin en `https://APP_DOMAIN/admin/login`.
 - [ ] Verificar login del funcionario en `https://<subdominio>.APP_DOMAIN/login`.
 - [ ] Verificar que la descarga de un PDF funciona (dompdf, con las fuentes PDF

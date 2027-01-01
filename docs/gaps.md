@@ -569,19 +569,21 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   entries balance and that every non-zero amount produced entries. AMS now sends
   the payment's `administrative_charge`, and financiero books it into the receipt
   total (it only rejects a negative charge or amounts that don't reconcile); the
-  earlier "refuses an `administrative_charge`" behavior is gone. **It has only been exercised against a scratch schema
-  built from the old code's column usage, not a real Financiero database**: run it
-  against a staging Financiero and compare the entries before relying on it. AMS
+  earlier "refuses an `administrative_charge`" behavior is gone. `just test-bridge` books, reverses
+  and compares it against the real Financiero code on throwaway databases; **no real
+  entity's database has been used**: run it against a staging Financiero and have an
+  accountant compare the entries. AMS
   posts it through the Financiero posting log (`financiero-bridge.md`, "Posting log"), which
   staff can retry; `treasury:list-unposted-vouchers` lists the postings that never landed.
-- **Still on raw `Tenant::legacyDatabase()`** (Phase 3 of the bridge plan is
-  not finished): `PayrollSheetController` (`PrescripcionController` and
-  `ContabilidadPrescripcion` were deleted 2026-10-25).
-  `PredialTransactionContabilidad` was deleted 2026-08-17 and the dead
-  `FinancieroPropertyTaxAssessmentStorage` stub 2026-10-13; the stub's job is
-  now done by the `tesoliquidapredial*` mirror (`FinancieroPostingRecorder::sync()` →
-  `FinancieroPropertyTaxLiquidation` → financiero `api/property-tax-liquidations.php`).
-  `PayrollSheetController` is the only one left.
+- **Still on raw `Tenant::legacyDatabase()`**: only `PayrollSheetController`, for the open
+  years of an entity whose Financiero does not report `open_years`. It goes, with its line
+  in `BridgeBoundaryTest`, once every entity's does. (The one-time importers read it by
+  design.)
+- **No screen yet** for the differences of the nightly comparison, the advice per code
+  (`BridgeCode`) or the state of every entity's bridge in Admin: today they are in
+  `financiero:compare`, `financiero:doctor` and the tables. The services are ready.
+- **The past-data report** (`financiero:past-data-report`) has not been run on any real
+  entity, and nothing of the past has been repaired. Both need the user's yes.
 
 **financiero-side client hardening (2026-07-27 to 2026-07-30, in the
 `ams/financiero` repo):**
@@ -628,9 +630,8 @@ context: `docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md`.
   deleted; their pages now embed AMS (§7). `teso-anularecibocaja.php`,
   `teso-recibocaja.php` and `vue/herramientas_mipg/entidad/mipg-infoEntidad.php`
   already caught `ApiException`.
-- No automated tests exist yet on the financiero side for the `\AMS`
-  namespace itself (no PHPUnit setup in that repo as of this writing) — the
-  hardening above is unverified by anything beyond manual review/use.
+- The `\AMS` client has tests now (`tests/Unit/AMS`, `tests/Unit/Http/Ams*Test.php` in
+  that repo), and both applications are tested together by `just test-bridge`.
 
 **Bridge overview/health pages (2026-10-12):** AMS Admin gained
 `/admin/financiero-bridge` (config presence per tenant, AMS → financiero
@@ -644,7 +645,7 @@ removed from `StoreTenantRequest`/`UpdateTenantRequest` and the admin
 Create/Edit tenant form (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) — staff can
 no longer view or edit raw Financiero DB host/username/password through the
 tenant admin UI. `Tenant::legacyDatabase()`/`legacyDatabaseClose()` and the
-four remaining call sites listed above (seven at the time) are unchanged for now (`MigrateDFU` still writes
+remaining call site listed above (seven at the time) stays for now (`MigrateDFU` still writes
 `legacy_database_credentials` into the tenant `data` JSON during v0.1→v0.2
 migration, since that's a separate write path from the admin form). This is an
 intentional step toward the end state: **no AMS code should connect directly
@@ -1263,7 +1264,7 @@ connectivity pages, `app:create-admin-user`. Covered by `tests/Admin/Feature`.
 - [ ] Build the centralized debt ledger (see §12)
 - [x] Implement batch invoice / mass account generation — fully implemented
 - [x] Build staff-facing Inertia UI for the `Agreement`/payment-plan domain — done 2026-08-17: `properties.agreements`/`properties.agreements.payments` (Abonos)/`properties.authorized_invoices` routes, native `Treasury\PropertyTax\{Agreement,AgreementPayment,AuthorizedInvoice}Controller`, Vue pages, PDF exports; see §7
-- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PayrollSheetController` is the only one left; `PrescripcionController` and `ContabilidadPrescripcion` were deleted 2026-10-25). `PropertyTaxBarcodeService` came off this list in commit `53a0b4c6`. `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
+- [ ] Migrate remaining `Tenant::legacyDatabase()` call sites off raw legacy DB access onto the Financiero HTTP bridge (`PayrollSheetController` is the only one left, as a fallback for an older Financiero; `PrescripcionController` and `ContabilidadPrescripcion` were deleted 2026-10-25). `PropertyTaxBarcodeService` came off this list in commit `53a0b4c6`. `PredialTransactionContabilidad` was on this list but turned out to be dead code (confirmed zero references) — deleted 2026-08-17 rather than migrated; `FinancieroPropertyTaxAssessmentStorage` likewise, deleted 2026-10-13 and replaced by the transitional bridge mirror.
 - [ ] Retire the `tesoliquidapredial*` mirror by moving its Financiero readers onto AMS (see §6).
 - [x] Wire `EconomicDestinationController` to a route — done, plus fixed stale `codes` relation/validation, added missing `TrashedAttribute` trait, built the missing Vue pages, and added a feature test
 

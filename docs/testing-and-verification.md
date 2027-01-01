@@ -28,6 +28,8 @@ server can stay up while tests run.
 
 - `just test <file>` or `just test --filter=<name>`: a focused run.
 - `just test-all`: the whole suite in parallel.
+- `just test-bridge`: AMS and the real Financiero together, on throwaway databases.
+  Not part of `test-all`; run it after changing what crosses the bridge.
 
 Runs share the test databases and the storage fakes, so these
 recipes hold a lock and a second run waits for the first. People and agents that

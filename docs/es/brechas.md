@@ -866,17 +866,16 @@ lados). Contexto de diseño completo:
   AMS (reservados para el trabajo de ICA). `treasury-parameters` y
   `barcode-configuration` perdieron su llamador el 2026-11-15 (los parámetros
   pasaron a `DocumentSetting`) y se eliminan en el corte del retiro predial.
-- **Aún sobre `Tenant::legacyDatabase()` crudo** (la Fase 3 del plan del
-  bridge no está terminada): `PazYSalvoController`, `PayrollSheetController`,
-  `PredialTransactionContabilidad`. (`PrescripcionController` y
-  `ContabilidadPrescripcion` eran código muerto y se eliminaron el
-  2026-10-25.) (El stub muerto `FinancieroPropertyTaxAssessmentStorage`
-  se eliminó el 2026-10-13; su función la cumple ahora el espejo del bridge
-  descrito abajo.) Estos
-  se solapan con las brechas de certificado de paz y salvo y condonación de
-  deuda todavía abiertas arriba — migrarlos fuera del acceso a la BD legacy
-  y construir su reemplazo nativo de v0.2 probablemente pueda hacerse como
-  una sola pieza de trabajo por funcionalidad.
+- **Aún sobre `Tenant::legacyDatabase()` crudo**: solo `PayrollSheetController`, para las
+  vigencias abiertas de una entidad cuyo Financiero no informa `open_years`. Se elimina,
+  con su línea en `BridgeBoundaryTest`, cuando todas lo informen. (Los importadores de una
+  sola vez leen esa base por diseño.)
+- **Todavía sin pantalla**: las diferencias de la comparación nocturna, el consejo por
+  código (`BridgeCode`) y el estado del puente de todas las entidades en Admin. Hoy están en
+  `financiero:compare`, `financiero:doctor` y las tablas. Los servicios ya existen.
+- **El informe de datos pasados** (`financiero:past-data-report`) no se ha ejecutado en
+  ninguna entidad real, y nada del pasado se ha corregido. Ambos necesitan el visto bueno
+  del usuario.
 
 - **Espejo `tesoliquidapredial*` (2026-10-13, transitorio).** `OldLiquidacion` de v0.1
   no tenía equivalente en v0.2, así que las facturas creadas en AMS eran invisibles
@@ -884,8 +883,9 @@ lados). Contexto de diseño completo:
   `api/property-tax-liquidation-state.php` ahora reflejan las filas de `Invoice`
   (`idpredial = consecutive` explícito; abierta `S`, pagada `P`, anulada `N`), a cargo de
   `FinancieroPropertyTaxLiquidation` y el registro de contabilizaciones (`sync`).
-  El cobro administrativo viaja en `_desc.cobro_papeleria` del último año. **Aún no se
-  ha probado contra una base de datos real de Financiero.**
+  El cobro administrativo viaja en `_desc.cobro_papeleria` del último año. `just test-bridge` lo prueba
+  con el código real de Financiero sobre bases desechables; **aún no se ha probado contra la
+  base de una entidad real.**
 - **Retirar el espejo `tesoliquidapredial*` (abierto).** Objetivo: AMS es dueño de la
   factura de punta a punta. Agregar `GET /property-tax/invoices/{consecutive}` con la
   forma de `FinancieroElectronicPaymentVoucher::buildPayload`; hacer que
@@ -945,10 +945,8 @@ lados). Contexto de diseño completo:
   `tesoreria/predial_otros/models/PredialAutorizadoModel.php`, y
   `vue/herramientas_mipg/entidad/mipg-infoEntidad.php` ya capturan
   `ApiException` y no formaron parte de esta pasada.
-- Todavía no existen pruebas automatizadas del lado de financiero para el
-  namespace `\AMS` en sí (sin configuración de PHPUnit en ese repositorio a
-  la fecha de esta escritura) — el endurecimiento anterior no está
-  verificado más allá de la revisión/uso manual.
+- El cliente `\AMS` ya tiene pruebas (`tests/Unit/AMS` y `tests/Unit/Http/Ams*Test.php` en
+  ese repositorio), y `just test-bridge` prueba las dos aplicaciones juntas.
 
 **Páginas de vista general/salud del bridge (2026-10-12):** AMS Admin ganó
 `/admin/financiero-bridge` (presencia de configuración por tenant, chequeo de
@@ -962,12 +960,12 @@ fue eliminado de `StoreTenantRequest`/`UpdateTenantRequest` y del formulario
 Admin de Create/Edit de tenant (`Create.vue`/`TenantForm.vue`/`Tenant.ts`) —
 el personal ya no puede ver ni editar host/usuario/contraseña de BD de
 Financiero cruda a través de la UI de Admin de tenants. `Tenant::legacyDatabase()`/`legacyDatabaseClose()`
-y los siete sitios de llamada listados arriba no cambian por ahora
+y el sitio de llamada que queda (eran siete) no cambia por ahora
 (`MigrateDFU` todavía escribe `legacy_database_credentials` en el JSON
 `data` del tenant durante la migración v0.1→v0.2, ya que ese es un camino de
 escritura separado del formulario de Admin). Este es un paso intencional
 hacia el estado final: **ningún código de AMS debería conectarse
-directamente a la base de datos de Financiero** — los siete sitios de
+directamente a la base de datos de Financiero** — los sitios de
 llamada restantes deberían migrar a `FinancieroApiClient` (HTTP) de la misma
 forma en que ya lo hizo la auditoría de planillas (los importadores de una
 sola vez como `migrate:dfu` y `treasury:import-document-settings` leen la base
@@ -1529,10 +1527,7 @@ los ajustes tras un recálculo no tienen pantalla.
   Agreement/plan de pagos (actualmente solo vía API de Financiero, ver §7)
 - [ ] Migrar los sitios de llamada restantes de `Tenant::legacyDatabase()`
   fuera del acceso a BD legacy cruda hacia el bridge HTTP de Financiero
-  (`PropertyTaxBarcodeService`, `PazYSalvoController`,
-  `PayrollSheetController`, `PredialTransactionContabilidad` — ver §6;
-  `PrescripcionController` y `ContabilidadPrescripcion` eran código muerto y
-  se eliminaron el 2026-10-25)
+  (solo queda `PayrollSheetController`, como respaldo para un Financiero anterior; ver §6)
 - [ ] Retirar el espejo `tesoliquidapredial*` moviendo sus lectores de Financiero hacia AMS (ver §6)
 - [x] Conectar `EconomicDestinationController` a una ruta — hecho, más se
   corrigió la relación/validación obsoleta `codes`, se agregó el trait

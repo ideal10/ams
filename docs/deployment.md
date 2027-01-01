@@ -417,6 +417,17 @@ After every production deploy:
   and before Financiero's release: run `treasury:freeze-document-amounts --dry-run`,
   review the list with treasury, run it without `--dry-run`, and have staff annul and
   issue again the documents it left alone.
+- [ ] Before deploying a Financiero that speaks the bridge contract: an entity that charges
+  the receipt fee needs concept 35 with its account. Without it, that entity's messages
+  stop at the first voucher that charges it. Once it is deployed, `financiero:doctor`
+  names every missing account.
+- [ ] After deploying Financiero: sign in to it once per entity, so its migrations run.
+- [ ] Run `financiero:doctor`: no line says `falla`. It also tells whether the `bridge`
+  worker and the scheduler are alive.
+- [ ] After restoring AMS or Financiero from a backup: run `financiero:compare` before
+  anybody issues or collects anything (see [the runbook](financiero-bridge.md#runbook)).
+- [ ] Only with the user's yes for that entity: `financiero:past-data-report --out=<file>`,
+  and then the repairs staff approve.
 - [ ] Verify Admin login at `https://APP_DOMAIN/admin/login`.
 - [ ] Verify tenant login at `https://<tenant-subdomain>.APP_DOMAIN/login`.
 - [ ] Verify a PDF download completes (dompdf, with the built-in
