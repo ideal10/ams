@@ -45,6 +45,8 @@ x-ams-environment: &ams-environment
 services:
     app:
         image: ghcr.io/ideal10/ams-app:${AMS_TAG:-staging}
+        # A node that starts while Redis is away stops with an error: try again.
+        restart: unless-stopped
         environment:
             <<: *ams-environment
             QUEUE_WORKERS: ${QUEUE_WORKERS:-1}
@@ -60,6 +62,9 @@ services:
 
     schedule:
         image: ghcr.io/ideal10/ams-schedule:${AMS_TAG:-staging}
+        # No restart policy on purpose: it migrates when it starts, and MariaDB does
+        # not undo a migration that failed halfway, so a restart would run it again
+        # in a loop. Start it by hand when the database was away or the server rebooted.
         environment:
             <<: *ams-environment
             RUN_MIGRATIONS: "true"

@@ -234,6 +234,11 @@ Desplegarlo como recurso **Docker Compose** en Coolify:
   `RUN_MIGRATIONS=true`;
 - un volumen `storage` montado en `/app/storage` en ambos.
 
+`app` se reinicia solo cuando termina con un error (por ejemplo, si Redis no estaba cuando
+arrancó). `schedule` no: migra al arrancar, así que después de una migración fallida lo
+intentaría otra vez en un ciclo. Hay que iniciarlo a mano si la base de datos no estaba o si
+el servidor se reinició. Coolify tiene su propio ajuste de reinicio: confirmar que coincida.
+
 `AMS_TAG` es `staging` o `production`, los tags flotantes que mueve CI. MariaDB,
 Valkey y Soketi siguen siendo los servicios existentes del entorno. Soketi no
 se replica: los nodos app solo llaman su API HTTP, así que una instancia sirve a
@@ -360,6 +365,30 @@ Para gestionar jobs fallidos:
 php artisan queue:failed
 php artisan queue:retry all
 ```
+
+### Vaciar las Colas Antes de un Despliegue
+
+El contenedor nuevo detiene los workers del anterior, y un job general que siga corriendo a
+los 60 segundos se corta. Queda reservado y solo vuelve a correr después de
+`REDIS_QUEUE_RETRY_AFTER`, unas tres horas más tarde. Por eso, antes de cada despliegue a
+producción, cerrar AMS y vaciar **ambas** colas desde un nodo app:
+
+```bash
+php artisan down --retry=60 --secret=UN_VALOR_LARGO
+php -d memory_limit=2G artisan queue:work --queue=default --stop-when-empty --force --tries=3 --timeout=10850
+php artisan queue:work --queue=financiero --stop-when-empty --force --tries=1 --timeout=60
+php artisan queue:monitor redis:default,redis:financiero
+```
+
+- Un comando por cola: la cola nunca intenta dos veces un job enviado a Financiero.
+- `--force` es necesario porque en mantenimiento los workers no toman jobs.
+- Repetirlos hasta que `default` quede en `0`. También cuenta lo que otro worker esté
+  ejecutando: hay que esperarlo.
+- `financiero` puede conservar lo que espera su próximo intento mientras un Financiero no
+  responde. Se puede seguir: esas contabilizaciones están en la base de datos del tenant y el
+  scheduler vuelve a encolar las que se pierdan.
+
+Abrir de nuevo con `php artisan up` cuando terminen el despliegue y sus verificaciones.
 
 ---
 

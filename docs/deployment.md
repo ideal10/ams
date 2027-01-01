@@ -243,6 +243,11 @@ it as a Coolify **Docker Compose** resource:
   `RUN_MIGRATIONS=true`;
 - one `storage` volume mounted at `/app/storage` on both.
 
+`app` restarts by itself when it stops with an error (for example, if Redis was away when
+it started). `schedule` does not: it migrates when it starts, so after a failed migration it
+would try again in a loop. Start it by hand when the database was away or the server
+rebooted. Coolify has its own restart setting: check that it agrees.
+
 `AMS_TAG` is `staging` or `production`, the floating tags CI moves. MariaDB,
 Valkey and Soketi stay the environment's existing services. Soketi is not
 replicated: app nodes only call its HTTP API, so one instance serves any number
@@ -393,6 +398,29 @@ moved to the failed jobs table. Monitor with:
 php artisan queue:failed
 php artisan queue:retry all
 ```
+
+### Empty the Queues Before a Deploy
+
+A new container stops the workers of the old one, and a general job still running after 60
+seconds is killed. It stays reserved and only runs again after `REDIS_QUEUE_RETRY_AFTER`,
+about three hours later. So, before every production deploy, close AMS and empty **both**
+queues from an app node:
+
+```bash
+php artisan down --retry=60 --secret=A_LONG_VALUE
+php -d memory_limit=2G artisan queue:work --queue=default --stop-when-empty --force --tries=3 --timeout=10850
+php artisan queue:work --queue=financiero --stop-when-empty --force --tries=1 --timeout=60
+php artisan queue:monitor redis:default,redis:financiero
+```
+
+- One command per queue: a job sent to Financiero is never tried a second time by the queue.
+- `--force` is needed because workers take no jobs during maintenance.
+- Repeat them until `default` is at `0`. What another worker is running also counts: wait for it.
+- `financiero` may keep what waits for its next try while a Financiero does not answer. It
+  is safe to go on: those postings are in the tenant's database and the scheduler queues
+  again any that is lost.
+
+Open again with `php artisan up` once the deploy and its checks end.
 
 ---
 

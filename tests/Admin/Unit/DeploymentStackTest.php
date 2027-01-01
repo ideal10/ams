@@ -32,6 +32,14 @@ class DeploymentStackTest extends TestCase
         }
     }
 
+    public function test_only_the_app_node_restarts_by_itself(): void
+    {
+        $services = Yaml::parseFile(base_path('docker/deploy/compose.yaml'))['services'];
+
+        $this->assertSame('unless-stopped', $services['app']['restart'] ?? null);
+        $this->assertArrayNotHasKey('restart', $services['schedule'], 'A failed migration would run again in a loop.');
+    }
+
     /**
      * The programs supervisord runs on an app node, by their section name.
      *
