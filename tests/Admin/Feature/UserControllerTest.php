@@ -189,7 +189,8 @@ class UserControllerTest extends TestCase
 
     public function test_only_a_super_admin_manages_a_super_admin(): void
     {
-        $manager = AdminUser::factory()->withPermissions('users.view', 'users.update', 'users.password', 'users.delete')->create();
+        // The list is by name, and the super admin is read from its first row.
+        $manager = AdminUser::factory()->withPermissions('users.view', 'users.update', 'users.password', 'users.delete')->create(['name' => 'Zoila']);
 
         $this->actingAs($manager, 'admin')->get(route('admin.users.edit', $this->admin))
             ->assertForbidden();
