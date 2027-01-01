@@ -902,3 +902,6 @@ call site.
   (`loseNextCallTo()`, `loseNextAnswerFrom()`). `assertEverythingIsTold()` ends each flow:
   nothing is left to send on either side, and the comparison of the next night finds
   nothing. Run it after any change to the contract or to what is booked, on either side.
+  `SignInTest` is the sign-in with the IDEAL.10 account, as browsers see it (`Browser`):
+  registering by ID number, proving the old user, the approval in Admin, and going back to
+  passwords. Run it after any change to the issuer or to Financiero's `app/Identity`.

@@ -12,43 +12,40 @@ use Symfony\Component\Process\PhpExecutableFinder;
  */
 final class LocalServer
 {
+    /** @var resource|null */
+    private $process = null;
+
+    private string $log = '';
+
     /**
-     * @param  resource|null  $process
+     * @param  list<string>  $arguments
+     * @param  array<string, string>  $environment
      */
-    private function __construct(private $process, private readonly string $log, public readonly int $port) {}
+    private function __construct(private readonly array $arguments, private readonly string $directory, private array $environment, public readonly int $port) {}
 
     /**
      * @param  list<string>  $arguments  for PHP; `{port}` is replaced by the port
-     * @param  array<string, string>  $environment  besides this process's own
+     * @param  array<string, string>  $environment  besides this process's own; `{port}` too
      */
     public static function start(array $arguments, string $directory, array $environment = []): self
     {
-        $port = self::freePort();
-        $log = tempnam(sys_get_temp_dir(), 'bridge-server-');
-        $process = proc_open(
-            [(new PhpExecutableFinder)->find(), ...array_map(fn (string $argument): string => str_replace('{port}', (string) $port, $argument), $arguments)],
-            [['file', '/dev/null', 'r'], ['file', $log, 'a'], ['file', $log, 'a']],
-            $pipes,
-            $directory,
-            [...getenv(), ...$environment],
-        );
-        $server = new self($process, $log, $port);
+        $server = new self($arguments, $directory, $environment, self::freePort());
+        $server->run();
 
-        for ($attempt = 0; $attempt < 200; $attempt++) {
-            $connection = @stream_socket_client("tcp://127.0.0.1:{$port}", timeout: 1);
+        return $server;
+    }
 
-            if ($connection !== false) {
-                fclose($connection);
-
-                return $server;
-            }
-
-            usleep(50_000);
-        }
-
-        $output = $server->output();
-        $server->stop();
-        Assert::fail("A server of the suite did not start: {$output}");
+    /**
+     * Stops it if it runs, and starts it on the same port with these
+     * variables over the ones it had.
+     *
+     * @param  array<string, string>  $environment
+     */
+    public function restart(array $environment = []): void
+    {
+        $this->stop();
+        $this->environment = [...$this->environment, ...$environment];
+        $this->run();
     }
 
     public function output(): string
@@ -64,6 +61,35 @@ final class LocalServer
             $this->process = null;
             unlink($this->log);
         }
+    }
+
+    private function run(): void
+    {
+        $this->log = tempnam(sys_get_temp_dir(), 'bridge-server-');
+        $withPort = fn (string $value): string => str_replace('{port}', (string) $this->port, $value);
+        $this->process = proc_open(
+            [(new PhpExecutableFinder)->find(), ...array_map($withPort, $this->arguments)],
+            [['file', '/dev/null', 'r'], ['file', $this->log, 'a'], ['file', $this->log, 'a']],
+            $pipes,
+            $this->directory,
+            [...getenv(), ...array_map($withPort, $this->environment)],
+        );
+
+        for ($attempt = 0; $attempt < 200; $attempt++) {
+            $connection = @stream_socket_client("tcp://127.0.0.1:{$this->port}", timeout: 1);
+
+            if ($connection !== false) {
+                fclose($connection);
+
+                return;
+            }
+
+            usleep(50_000);
+        }
+
+        $output = $this->output();
+        $this->stop();
+        Assert::fail("A server of the suite did not start: {$output}");
     }
 
     private static function freePort(): int

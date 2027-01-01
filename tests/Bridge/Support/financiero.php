@@ -84,6 +84,56 @@ final class FinancieroDesk
     }
 
     /**
+     * What signing in reads, and who may: user 1 of Ideal 10, Ana (her
+     * password hashed), Beto (still in plain text) and Caro, without a number.
+     * No migration is pending, as they need a whole installation.
+     *
+     * @return array{}
+     */
+    public function staff(string $database): array
+    {
+        $con = $this->connect($database);
+        $flags = 'r TINYINT, w TINYINT, u TINYINT, d TINYINT';
+
+        foreach ([
+            "ALTER TABLE usuarios ADD id_usu INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ADD nom_usu VARCHAR(100) NOT NULL DEFAULT '', ADD usu_usu VARCHAR(50) NOT NULL DEFAULT '', ADD pass_usu VARCHAR(200) NOT NULL DEFAULT '', ADD id_rol INT NOT NULL DEFAULT 5, ADD foto_usu VARCHAR(100) NOT NULL DEFAULT '', ADD correo VARCHAR(200) NOT NULL DEFAULT ''",
+            "UPDATE usuarios SET id_usu = 50, usu_usu = 'PUENTECAJA', nom_usu = 'Caja'",
+            'CREATE TABLE roles (id_rol INT PRIMARY KEY, nom_rol VARCHAR(100) NOT NULL)',
+            "INSERT INTO roles VALUES (1, 'Superadministrador'), (5, 'Tesorería')",
+            'ALTER TABLE configbasica ADD razonsocial VARCHAR(100), ADD depto VARCHAR(5), ADD mnpio VARCHAR(5), ADD sena_doc VARCHAR(20), ADD cajac_doc VARCHAR(20), ADD icbf_doc VARCHAR(20), ADD istec_doc VARCHAR(20), ADD esap_cod VARCHAR(20), ADD arl_doc VARCHAR(20)',
+            "INSERT INTO configbasica (nit, estado, razonsocial) VALUES ('800', 'S', 'ENTIDAD DE PRUEBA')",
+            'CREATE TABLE danemnpio (nom_mnpio VARCHAR(50), danemnpio VARCHAR(5), danedpto VARCHAR(5))',
+            'CREATE TABLE modulos (id_modulo INT, llave VARCHAR(100), nombre VARCHAR(50), img VARCHAR(200), descripcion VARCHAR(200), libre VARCHAR(300), estado VARCHAR(1))',
+            'CREATE TABLE niveles (id INT AUTO_INCREMENT PRIMARY KEY, id_nivel INT, llave VARCHAR(100), id_modulo INT, nombre VARCHAR(50), estado VARCHAR(1), orden INT, KEY (llave))',
+            'CREATE TABLE opciones (id_opcion INT AUTO_INCREMENT PRIMARY KEY, llave VARCHAR(100), comando VARCHAR(100), nom_opcion VARCHAR(255), ruta_opcion VARCHAR(100), niv_opcion INT, orden INT, modulo INT, menu_principal INT, orden_sub_menu INT, estado INT, tipo INT, KEY (llave))',
+            'CREATE TABLE modulo_rol (id_modulo INT, id_rol INT)',
+            "CREATE TABLE rol_priv (id_rolpriv INT, id_rol INT, id_opcion INT, usuario_id INT, {$flags})",
+            "CREATE TABLE modulos_niveles_permisos (id INT, rol_id INT, usuario_id INT, nivel_id INT, {$flags})",
+            "CREATE TABLE modulos_secciones_permisos (id INT, rol_id INT, usuario_id INT, seccion_id INT, {$flags})",
+            'CREATE TABLE redglobal (base VARCHAR(50), usuario VARCHAR(50))',
+            'CREATE TABLE teso_funciones (id INT AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(100) NOT NULL)',
+            'CREATE TABLE migrations (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, migration VARCHAR(255) NOT NULL UNIQUE, batch INT UNSIGNED NOT NULL)',
+        ] as $sql) {
+            $con->query($sql);
+        }
+
+        foreach (glob(dirname(__DIR__, 3).'/financiero/Database/Migraciones/*.php') as $migration) {
+            $con->execute_query('INSERT INTO migrations (migration, batch) VALUES (?, 1)', [basename($migration)]);
+        }
+
+        foreach ([
+            [1, '900633164', 'PUENTEIDEAL', 'Ideal 10', hash('sha256', 'Clave soporte 1'), 1, 'soporte@entidad.test'],
+            [2, '52.123.456', 'PUENTEANA', 'Ana pérez', hash('sha256', 'Clave vieja 1'), 5, 'ana@entidad.test'],
+            [3, '80999888', 'PUENTEBETO', 'Beto gil', 'clave beto', 5, 'beto@entidad.test'],
+            [4, '0', 'PUENTECARO', 'Caro paz', hash('sha256', 'Clave caro 1'), 5, ''],
+        ] as $user) {
+            $con->execute_query("INSERT INTO usuarios (id_usu, cc_usu, usu_usu, nom_usu, pass_usu, id_rol, correo, est_usu) VALUES (?, ?, ?, ?, ?, ?, ?, '1')", $user);
+        }
+
+        return [];
+    }
+
+    /**
      * Collects a document of AMS at the cash desk, as `teso-recibocaja.php` does.
      *
      * @return array{receipt: int, notice: string}|array{refused: string}

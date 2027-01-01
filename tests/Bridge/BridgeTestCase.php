@@ -44,7 +44,7 @@ abstract class BridgeTestCase extends TenantTestCase
 
     protected OfficeUser $user;
 
-    private ?LocalServer $ams = null;
+    protected ?LocalServer $ams = null;
 
     protected function setUp(): void
     {
@@ -59,10 +59,11 @@ abstract class BridgeTestCase extends TenantTestCase
         $this->ams = LocalServer::start(
             ['-S', '127.0.0.1:{port}', '-t', public_path(), base_path('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')],
             public_path(),
-            ['QUEUE_CONNECTION' => 'database', 'LOG_CHANNEL' => 'stderr', 'DB_DATABASE' => config('database.connections.mysql.database')],
+            ['QUEUE_CONNECTION' => 'database', 'LOG_CHANNEL' => 'stderr', 'DB_DATABASE' => config('database.connections.mysql.database'), ...$this->amsEnvironment()],
         );
         $this->toAms = Cable::to($this->ams->port);
         $this->financiero->connectToAms($this->toAms->port(), app(MintFinancieroServiceToken::class)($this->tenant));
+        $this->financiero->configure($this->financieroEnvironment());
         $this->toFinanciero = Cable::to($this->financiero->serve(self::TOKEN));
 
         $this->tenant->update(['financiero_api_token' => self::TOKEN]);
@@ -90,6 +91,27 @@ abstract class BridgeTestCase extends TenantTestCase
         }
 
         parent::tearDown();
+    }
+
+    /**
+     * Variables the AMS server starts with, besides the ones every test needs;
+     * `{port}` is its port.
+     *
+     * @return array<string, string>
+     */
+    protected function amsEnvironment(): array
+    {
+        return [];
+    }
+
+    /**
+     * The same for Financiero, asked for once AMS is up.
+     *
+     * @return array<string, string>
+     */
+    protected function financieroEnvironment(): array
+    {
+        return [];
     }
 
     /**
