@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
 use App\Models\IdentityAccount;
+use App\Services\Identity\ClientNetwork;
 use App\Services\Identity\DocumentNumber;
 use App\Services\Identity\IdentityAudit;
 use Illuminate\Auth\Events\PasswordReset;
@@ -157,7 +158,7 @@ class NewPasswordController extends Controller
 
         $limits = [
             'identity-number-mailbox:'.$mailbox => self::NUMBERS_PER_MAILBOX,
-            'identity-number-ip:'.$request->ip() => (int) config('identity.numbers_per_ip_per_day'),
+            'identity-number-ip:'.ClientNetwork::of($request) => (int) config('identity.numbers_per_ip_per_day'),
         ];
 
         foreach ($limits as $key => $limit) {

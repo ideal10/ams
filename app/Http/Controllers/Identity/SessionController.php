@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Identity;
 use App\Http\Controllers\Controller;
 use App\Models\IdentityAccount;
 use App\Models\OAuthClient;
+use App\Services\Identity\ClientNetwork;
 use App\Services\Identity\IssuerSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +18,7 @@ use Illuminate\View\View;
 
 /**
  * Signing in to (and out of) the issuer with a central identity account:
- * email and password, five attempts a minute per email and IP. Blade pages
+ * email and password, five attempts a minute per email and network. Blade pages
  * with the Site's look (resources/css/identity.css), no Inertia.
  */
 class SessionController extends Controller
@@ -56,9 +58,10 @@ class SessionController extends Controller
         ]);
 
         $email = mb_strtolower(trim($credentials['email']));
-        $throttleKey = 'identity-login:'.Str::transliterate($email.'|'.$request->ip());
+        $throttleKey = 'identity-login:'.Str::transliterate($email.'|'.ClientNetwork::of($request));
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        // Counted before checking, so tries sent together cannot all pass.
+        if (RateLimiter::hit($throttleKey) > 5) {
             $seconds = RateLimiter::availableIn($throttleKey);
 
             throw ValidationException::withMessages([
@@ -68,9 +71,11 @@ class SessionController extends Controller
 
         $guard = Auth::guard('identity');
 
-        if (! $guard->attempt(['email' => $email, 'password' => $credentials['password'], 'is_active' => true])) {
-            RateLimiter::hit($throttleKey);
+        // The address as it is: the database also takes other ways of writing
+        // it ("anⓐ@"), and each one would be five more tries.
+        $exactly = fn (Builder $query) => $query->whereRaw('BINARY email = ?', [$email]);
 
+        if (! $guard->attempt(['email' => $email, 'exactly' => $exactly, 'password' => $credentials['password'], 'is_active' => true])) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 

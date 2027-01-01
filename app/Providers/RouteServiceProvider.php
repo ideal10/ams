@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\PolicyPublishCode;
+use App\Services\Identity\ClientNetwork;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
@@ -68,11 +69,11 @@ class RouteServiceProvider extends ServiceProvider
 
         RateLimiter::for('identity-mail', fn (Request $request): array => [
             Limit::perHour(5)->by('identity-mail:'.Str::lower(trim($request->string('email')->toString())))->response($tooMany('email')),
-            Limit::perMinutes(10, 120)->by('identity-mail-ip:'.$request->ip())->response($tooMany('email')),
+            Limit::perMinutes(10, 120)->by('identity-mail-ip:'.ClientNetwork::of($request))->response($tooMany('email')),
         ]);
 
         RateLimiter::for('identity-password', fn (Request $request): Limit => Limit::perMinutes(10, 120)
-            ->by('identity-password:'.$request->ip())
+            ->by('identity-password:'.ClientNetwork::of($request))
             ->response($tooMany('password')));
 
         // Each sign-in is one request from Financiero's server, and several

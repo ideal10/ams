@@ -2,6 +2,10 @@
 
 namespace Tests\Admin\Feature\Identity;
 
+use Illuminate\Auth\Events\Attempting;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+
 class IdentitySignInTest extends IdentityIssuerTestCase
 {
     public function test_the_sign_in_page_is_served(): void
@@ -62,6 +66,42 @@ class IdentitySignInTest extends IdentityIssuerTestCase
             ->assertSessionHasErrors('email');
 
         $this->assertGuest('identity');
+    }
+
+    /**
+     * The database takes these as "ana@acme.test"; each way of writing it
+     * would otherwise be five more tries.
+     */
+    public function test_only_the_address_as_it_is_signs_in(): void
+    {
+        foreach (["an\u{034F}a@acme.test", "a\u{FE0F}na@acme.test", 'ⓐna@acme.test', 'aná@acme.test'] as $email) {
+            $this->post($this->issuer('login'), ['email' => $email, 'password' => 'password'])->assertSessionHasErrors('email');
+            $this->assertGuest('identity');
+        }
+    }
+
+    public function test_tries_sent_together_are_counted_before_they_are_checked(): void
+    {
+        $counted = null;
+        Event::listen(Attempting::class, function () use (&$counted): void {
+            $counted = RateLimiter::attempts('identity-login:ana@acme.test|127.0.0.1');
+        });
+
+        $this->post($this->issuer('login'), ['email' => 'ana@acme.test', 'password' => 'wrong']);
+
+        $this->assertSame(1, $counted);
+    }
+
+    public function test_one_ipv6_network_is_one_caller(): void
+    {
+        foreach (range(1, 5) as $host) {
+            $this->withServerVariables(['REMOTE_ADDR' => "2001:db8:1:2::{$host}"])->post($this->issuer('login'), ['email' => 'ana@acme.test', 'password' => 'wrong']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2:aaaa::9'])->post($this->issuer('login'), ['email' => 'ana@acme.test', 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest('identity');
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::1'])->post($this->issuer('login'), ['email' => 'ana@acme.test', 'password' => 'password'])->assertSessionHasNoErrors();
     }
 
     public function test_the_home_page_shows_the_signed_in_account(): void

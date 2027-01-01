@@ -170,6 +170,20 @@ class IdentityRegistrationTest extends IdentityIssuerTestCase
         $this->useLink(IdentityAccount::factory()->create())->assertSessionHasErrors('document_number');
     }
 
+    /**
+     * Anyone with IPv6 has more addresses than there are numbers to look up.
+     */
+    public function test_changing_address_inside_an_ipv6_network_does_not_escape_the_days_limit(): void
+    {
+        config(['identity.numbers_per_ip_per_day' => 2]);
+
+        foreach (range(1, 2) as $person) {
+            $this->withServerVariables(['REMOTE_ADDR' => "2001:db8:1:2::{$person}"])->useLink(IdentityAccount::factory()->create())->assertSessionHasNoErrors();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::3'])->useLink(IdentityAccount::factory()->create())->assertSessionHasErrors('document_number');
+    }
+
     private function register(string $email): void
     {
         $this->post($this->issuer('register'), ['email' => $email])
