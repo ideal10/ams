@@ -76,6 +76,7 @@ class SendingTest extends TenantTestCase
 
     public function test_a_temporary_problem_is_tried_again_later_and_later_without_limit(): void
     {
+        $this->freezeSecond();
         $posting = $this->voucher();
         $this->refuses('temporary.internal', 500);
 
@@ -111,6 +112,7 @@ class SendingTest extends TenantTestCase
 
     public function test_financieros_own_waiting_time_wins(): void
     {
+        $this->freezeSecond();
         $posting = $this->voucher();
         $this->answer = fn () => Http::response(['ok' => false, 'code' => 'temporary.rate_limited', 'message' => 'Espere.'], 429, ['Retry-After' => '700']);
 
