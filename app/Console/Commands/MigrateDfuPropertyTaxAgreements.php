@@ -32,6 +32,7 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -276,7 +277,7 @@ class MigrateDfuPropertyTaxAgreements extends Command
                 'account_statement_id' => null,
                 'total_amount' => (float) $row->valor_pago,
                 'years' => $years,
-                'agreed_at' => Carbon::parse($row->fecha_acuerdo),
+                'agreed_at' => LocalDate::startOfDay($row->fecha_acuerdo),
                 'annulled_at' => $annulledAt,
             ],
         );
@@ -348,7 +349,8 @@ class MigrateDfuPropertyTaxAgreements extends Command
                 'account_statement_id' => null,
                 'amount' => (float) $row->valor_pago,
                 'years' => [],
-                'due_date' => Carbon::parse($row->fecha_pago),
+                // The last instant of the day, as every due date made here.
+                'due_date' => LocalDate::endOfDay($row->fecha_pago),
             ],
         );
 

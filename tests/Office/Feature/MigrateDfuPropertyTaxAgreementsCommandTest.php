@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Database\Connection;
@@ -180,6 +181,7 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
         $this->assertEquals([2024], $agreement->years);
         $this->assertNull($agreement->account_statement_id);
         $this->assertNull($agreement->annulled_at);
+        $this->assertSame('2024-01-15', LocalDate::of($agreement->agreed_at));
 
         $installments = AgreementInstallment::orderBy('number')->get();
         $this->assertCount(2, $installments);
@@ -254,7 +256,8 @@ class MigrateDfuPropertyTaxAgreementsCommandTest extends TenantTestCase
         $this->assertSame($this->property->id, $invoice->property_id);
         $this->assertSame(1, $invoice->consecutive);
         $this->assertNull($invoice->account_statement_id);
-        $this->assertSame('2024-05-01', $invoice->due_date->toDateString());
+        // Payable through its whole due day in Bogotá, as the invoices made here are.
+        $this->assertTrue($invoice->due_date->equalTo('2024-05-02 04:59:59'));
     }
 
     // ── Agreement payments (abonos) ──────────────────────────────────────────
