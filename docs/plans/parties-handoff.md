@@ -13,7 +13,7 @@ Read `docs/plans/parties.md` first (decisions, design, what was built and what i
 AMS commits (by subject):
 - `feat(parties): add the tenant parties table behind the parties feature`: migration `tenant/2026_12_21_120000_create_parties_table`, `Party`, `PersonType`, `PartyLinkIssue`, `PartyFactory`, morph alias `party`, `party()` on `PropertyOwner` and `TaxpayerAccount`, `TenantFeature::Parties`, `IdType::dianCode()` / `fromDian()`.
 - `feat(parties): write parties through Financiero terceros first`: `FinancieroTerceros`, `TerceroMapper`, `IdentificationNumber`, `NameSimilarity`, `PartyWriter`, `PartySynchronizer`, `PartyWriteBlocked` and its `exceptions.office.parties.*` messages; `PartyWriterTest`, `PartySynchronizerTest`, `PartyMappingTest`.
-- `feat(parties): backfill property owners and sync parties from the console`: `parties:backfill-property-owners`, `parties:sync` (scheduled daily 02:00 in `routes/console.php`); `BackfillPartiesFromPropertyOwnersTest`, `PartiesFlagsOffTest`.
+- `feat(parties): backfill property owners and sync parties from the console`: `parties:backfill-property-owners`, `parties:sync` (scheduled daily at 02:00 in Bogotá, in `routes/console.php`); `BackfillPartiesFromPropertyOwnersTest`, `PartiesFlagsOffTest`.
 - `docs(plans): add the parties plan and handoff and update the roadmap`.
 
 Financiero commits (`feature/parties`):
@@ -24,11 +24,11 @@ Financiero commits (`feature/parties`):
 
 With `parties` off for a tenant (the default):
 - nothing writes `parties`, `property_owners.party_id`, `property_owners.party_link_issue` or `taxpayer_accounts.party_id`;
-- AMS calls none of the new Financiero endpoints, so it works against Financiero `master` unchanged; `api/terceros.php` and `api/terceros-search.php` are untouched;
+- AMS calls none of the new Financiero endpoints, so it works against an old Financiero unchanged; `api/terceros.php` and `api/terceros-search.php` are untouched;
 - `parties:sync` and `parties:backfill-property-owners` print "skipped" for the tenant;
 - no screen reads parties yet, so every page and document reads the yearly owner copies as before.
-- Covered by `tests/Office/Feature/Parties/PartiesFlagsOffTest` (also `parties` on with `financiero-main-line` off: only the AMS-only path works, nothing is sent).
-- What changes anyway: the additive tenant migration (empty table, three nullable columns) and the daily `parties:sync` schedule entry, which skips every tenant until both flags are on.
+- Covered by `tests/Office/Feature/Parties/PartiesFlagsOffTest` (also `parties` on with a Financiero that does not share its third parties: only the AMS-only path works, nothing is sent).
+- What changes anyway: the additive tenant migration (empty table, three nullable columns) and the daily `parties:sync` schedule entry, which skips every tenant until `parties` is on and its Financiero reports `terceros`.
 
 On Financiero, the three endpoints are new files; `TerceroRecorder::update()` keeps its old behaviour by default (`replaceAccounts: true`).
 
@@ -37,11 +37,12 @@ On Financiero, the three endpoints are new files; `TerceroRecorder::update()` ke
 - **Tenant table.** `terceros` is per municipality, so `parties` lives in the tenant database; "AMS-wide" in the plan is read as "shared by every AMS module of the entity".
 - **Reuse Financiero's screen code.** The save endpoint goes through `TerceroRecorder`/`TerceroForm`, so AMS writes get the same validation, cleaning (upper case, `replaceChar`, `strClean`) and `gen_auditoria` entry as the Tercero contribuyente screen. Consequence: Financiero refuses AMS writes without e-mail, address and place, and AMS shows that refusal (open question in `parties.md`).
 - **Updates keep what AMS does not manage.** Supplier/employee types and bank accounts are always kept; null shared fields are not sent. To allow that, `TerceroRecorder::update()` got a `replaceAccounts` parameter (default true, so the screen is unchanged).
-- **Optimistic concurrency by fingerprint.** Updates of linked parties send `expected_fingerprint`; a 409 refreshes the replica and refuses the write. Another document type is also a 409.
+- **Optimistic concurrency by fingerprint.** Updates of linked parties send `expected_fingerprint`; a `data.conflict` refreshes the replica and refuses the write. Another document type is also a conflict.
+- **The save is a bridge message without a row in the posting log** (`TercerosSave`). Staff wait for it and are told when it was not saved; a row would send it again later, after they were told it was lost.
 - **The fingerprint is computed only in Financiero** (`TerceroRecord`); AMS never recomputes it.
 - **`is_taxpayer` reads `1` or `S`.** The current screens store `1`/`0`, older rows `S`; `api/terceros.php` (master) only reads `S` and was left alone.
 - **A new party is a taxpayer by default** when written to Financiero, because Financiero requires at least one third-party type.
-- **Local parties are linked by the synchronizer**, not by the backfill: the backfill never calls Financiero, and `parties:sync` (with `financiero-main-line`) links any local party whose number Financiero has, taking Financiero's data. This is how "cadastral owners are linked if already in `terceros`" is met without property tax creating rows there.
+- **Local parties are linked by the synchronizer**, not by the backfill: the backfill never calls Financiero, and `parties:sync` links any local party whose number Financiero has, taking Financiero's data. This is how "cadastral owners are linked if already in `terceros`" is met without property tax creating rows there.
 - **Backfill review reasons live on `property_owners.party_link_issue`** instead of a separate table; the review screen is not built.
 - **NIT verification digits** are stripped only when the type is NIT (or foreign NIT) and the number ends in `-d`.
 - **Names:** "close" means equal after accents and punctuation, one name's words all in the other, or 75% `similar_text`. Thresholds are a first guess; the review list is the safety net.
