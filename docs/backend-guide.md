@@ -128,6 +128,26 @@ consistent column types for recurring data shapes:
 Use exact decimal/numeric types for money, tax rates, discounts, and other
 financial values. Do not use floating point types for persisted currency.
 
+## Instants and Calendar Days
+
+Instants are stored and compared in UTC (`app.timezone`). A calendar day is the
+entity's (`app.user_timezone`, America/Bogota): from 19:00 there it is already
+the next day in UTC. `App\Office\Support\LocalDate` is the one place that
+converts:
+
+- `LocalDate::today()` and `LocalDate::of($instant)` give the day as `Y-m-d`;
+- `LocalDate::at($instant)` reads its year, month or day (`at()` is now);
+- `startOfDay()`, `endOfDay()` and `range()` give the query bounds of a day;
+- `parse()` reads a date or time a person typed;
+- PDFs print through `App\Services\Pdf\DocumentDate`, the Office pages through
+  `office/formatting/dates.ts`.
+
+Do not take `now()->year`, `today()`, `whereDate()` or `toDateString()` of an
+instant for a business decision. A value that already is a calendar day (a
+`date` column, a day received from Financiero) is not converted; cast `date`
+columns as `date:Y-m-d` so they reach the browser as that day. Test such code at
+23:30 in Bogotá, on an ordinary day and on 31 December.
+
 ## Scopes and Traits
 
 The project has useful cross-cutting traits:

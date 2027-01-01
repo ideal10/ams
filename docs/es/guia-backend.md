@@ -138,6 +138,27 @@ Usar tipos decimal/numeric exactos para dinero, tasas de impuestos,
 descuentos y otros valores financieros. No usar tipos de punto flotante para
 moneda persistida.
 
+## Instantes y Días Calendario
+
+Los instantes se guardan y comparan en UTC (`app.timezone`). El día calendario
+es el de la entidad (`app.user_timezone`, America/Bogota): desde las 19:00 de
+allí ya es el día siguiente en UTC. `App\Office\Support\LocalDate` es el único
+lugar que convierte:
+
+- `LocalDate::today()` y `LocalDate::of($instant)` dan el día como `Y-m-d`;
+- `LocalDate::at($instant)` sirve para leer su año, mes o día (`at()` es ahora);
+- `startOfDay()`, `endOfDay()` y `range()` dan los límites de un día para consultas;
+- `parse()` lee una fecha u hora escrita por una persona;
+- los PDF imprimen con `App\Services\Pdf\DocumentDate` y las páginas de Office
+  con `office/formatting/dates.ts`.
+
+No usar `now()->year`, `today()`, `whereDate()` ni `toDateString()` de un
+instante para una decisión de negocio. Un valor que ya es un día calendario
+(una columna `date`, un día recibido de Financiero) no se convierte; las
+columnas `date` usan el cast `date:Y-m-d` para llegar al navegador como ese
+día. Este código se prueba a las 23:30 de Bogotá, en un día corriente y un 31
+de diciembre.
+
 ## Scopes y Traits
 
 El proyecto tiene traits transversales útiles:

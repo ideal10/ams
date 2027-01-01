@@ -593,7 +593,9 @@ The kit is always on: the controllers render the kit documents directly with
 copy of the v0.1 views.
 
 Format dates with `App\Services\Pdf\DocumentDate` (`app.user_timezone`),
-not a hardcoded timezone. Columns cast as `date` (midnight UTC, such as an
+not a hardcoded timezone; the fiscal year, month and "today" of a calculation
+or a document come from `LocalDate` (see the backend guide, "Instants and
+Calendar Days"). Columns cast as `date` (midnight UTC, such as an
 installment's `due_date`) go through `DocumentDate::day()`, which prints them
 unconverted so they do not shift to the day before.
 

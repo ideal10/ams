@@ -1201,26 +1201,18 @@ treats date-only strings as calendar days; `PropertyTaxDueDateResolver` resolves
 due dates in Bogota (tested); `migrate:dfu` stores legacy deadlines and
 clearance validity as Bogota end-of-day (`LegacyTimestamps`).
 
-- [ ] **OPEN — PDF Blade views still format some raw UTC values** (re-checked
-  2026-10-24). An evening record in Bogota (after 19:00) prints the next
-  calendar day wherever a raw UTC Carbon value is formatted:
-  - `persuasive-invoice-content` — the header date (`created_at->day` /
-    `translatedFormat('F')`, around line 33) is raw.
-  - `clearance-certificate-content` — converted, except `valid_until`.
-  - Agreement and installment PDFs: `AgreementInstallment.due_date` is a
-    `date` cast (midnight UTC), so converting it to Bogota prints the day
-    before.
+Done 2026-12-31: every calendar day Office decides, sends or prints goes through
+`App\Office\Support\LocalDate` (due dates on barcodes, eCollect and the bridge;
+fiscal year, interest and expiry; list and bridge date ranges; ledger
+`occurred_on`; voucher dates; `date` columns on screen; the persuasive invoice
+and clearance certificate PDFs), tested at 23:30 in Bogota on an ordinary day
+and on 31 December. Barcodes stored before keep the day they were built with.
 
-  Partly done 2026-12-04: the document-kit PDFs format dates through
-  `App\Services\Pdf\DocumentDate` (`config('app.user_timezone')`, tested
-  with a 23:30 Bogota timestamp in `DocumentIssuerTest`). The persuasive
-  templates still hardcode `'America/Bogota'`.
-- [ ] **OPEN — Counter frontend does not pin the timezone.**
+- [ ] **OPEN — Counter does not pin the timezone.**
   `resources/js/counter/formatting/dates.ts` and `shared/format_plugin.ts` use no
-  `timeZone`, so citizen pages show the visitor's browser timezone. Mirror the
-  Office `dates.ts` rules.
-- [ ] **OPEN — audit remaining `now()`/`Carbon::parse` call sites** in Office
-  services for "today" decisions that should use the Bogota calendar day.
+  `timeZone`, so citizen pages show the visitor's browser timezone, and
+  `Counter\Http\Controllers\Page\LegalNotificationController` sends the UTC day.
+  Left to the Counter rebuild.
 
 ### #9 — Site Admin Auth Environment — PARTIAL
 
