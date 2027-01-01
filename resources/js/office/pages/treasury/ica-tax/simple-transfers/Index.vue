@@ -8,6 +8,7 @@ import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaSimpleRegimeTransferController';
+import { today } from '@/shared/formatting/dates';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
@@ -36,12 +37,12 @@ const { state } = useTableState({ identification: undefined, fiscal_year: undefi
 const form = useForm({
     identification: '',
     name: '',
-    fiscal_year: new Date().getFullYear(),
+    fiscal_year: Number(today().slice(0, 4)),
     period: '' as number | '',
     ica_amount: '',
     signs_amount: '',
     fire_department_amount: '',
-    transferred_on: new Date().toISOString().slice(0, 10),
+    transferred_on: today(),
     dian_reference: '',
 });
 

@@ -11,6 +11,7 @@ use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Parties\IdentificationNumber;
 use App\Office\Services\Parties\PartyWriter;
+use App\Office\Support\LocalDate;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -69,7 +70,7 @@ class TaxpayerRegistration
             'is_withholding_agent' => [$fromCounter ? 'prohibited' : 'boolean'],
             'is_self_withholder' => [$fromCounter ? 'prohibited' : 'boolean'],
             'is_large_taxpayer' => [$fromCounter ? 'prohibited' : 'boolean'],
-            'registered_on' => ['required', 'date', 'before_or_equal:today'],
+            'registered_on' => ['required', 'date', 'before_or_equal:'.LocalDate::today()],
             'establishment.name' => ['required', 'string', 'max:255'],
             'establishment.address' => ['nullable', 'string', 'max:255'],
             'establishment.has_signs' => ['boolean'],

@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { today } from '@/shared/formatting/dates';
 import type { IcaPortalOption } from '@/counter/types/IcaTax';
 
 /**
@@ -23,7 +24,7 @@ export function useIcaRegistrationForm(props: { identificationTypes: IcaPortalOp
         },
         commercial_name: '',
         regime: props.regimes[0]?.value ?? 'ordinary',
-        registered_on: new Date().toISOString().slice(0, 10),
+        registered_on: today(),
         establishment: { name: '', address: '', has_signs: false },
         activities: [props.activities[0]?.id ?? 0],
         role: props.roles[0]?.value ?? 'taxpayer',

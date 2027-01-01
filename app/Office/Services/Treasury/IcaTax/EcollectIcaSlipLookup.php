@@ -6,6 +6,7 @@ use App\Enums\TenantFeature;
 use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Parties\IdentificationNumber;
+use App\Office\Support\LocalDate;
 use Illuminate\Support\Collection;
 
 /**
@@ -40,7 +41,7 @@ class EcollectIcaSlipLookup
             ->with('declaration')
             ->where('number', (int) $reference2)
             ->where('status', PaymentSlipStatus::OPEN)
-            ->whereDate('expires_on', '>=', today())
+            ->whereDate('expires_on', '>=', LocalDate::today())
             ->when($identification !== '', fn ($query) => $query->whereHas('declaration', fn ($declaration) => $declaration->where('taxpayer_identification', $identification)))
             ->get();
     }

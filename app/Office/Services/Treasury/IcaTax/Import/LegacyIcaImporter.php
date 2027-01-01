@@ -42,6 +42,7 @@ use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
@@ -277,7 +278,7 @@ class LegacyIcaImporter
         if (Concept::query()->doesntExist() && $parameters !== null) {
             $flag = fn (string $column): bool => ($parameters->{$column} ?? 'N') === 'S';
             app(LegacyIcaDefaults::class)->install(
-                (int) ($years->first() ?? now()->year),
+                (int) ($years->first() ?? LocalDate::at()->year),
                 (string) ($parameters->tmindustria ?? '0'),
                 $this->conceptPercentage('05'),
                 $this->conceptPercentage('06'),
@@ -329,7 +330,7 @@ class LegacyIcaImporter
                 'is_withholding_agent' => ($row->estado_retenedor ?? 'N') === 'S',
                 'is_self_withholder' => ($row->estado_autoretenedor ?? 'N') === 'S',
                 'is_large_taxpayer' => ($row->estado_gran ?? 'N') === 'S',
-                'registered_on' => $this->date($row->fecha_inicio ?? null) ?? $this->date($row->fecha ?? null) ?? now()->toDateString(),
+                'registered_on' => $this->date($row->fecha_inicio ?? null) ?? $this->date($row->fecha ?? null) ?? LocalDate::today(),
                 'cancelled_on' => $cancelled ? ($this->date($row->fecha_novedad ?? null) ?? $this->date($row->fecha ?? null)) : null,
             ]);
             $this->taxpayers[$party->identification_number] = $taxpayer;
@@ -381,7 +382,7 @@ class LegacyIcaImporter
                     'employees' => is_numeric($row->empleados ?? null) ? (int) $row->empleados : null,
                     'assets' => is_numeric($row->valoractivos ?? null) ? $this->money($row->valoractivos) : null,
                     'opened_on' => $this->date($row->fechainicio ?? null),
-                    'closed_on' => ($row->estado ?? 'S') === 'N' ? ($this->date($row->fechainicio ?? null) ?? now()->toDateString()) : null,
+                    'closed_on' => ($row->estado ?? 'S') === 'N' ? ($this->date($row->fechainicio ?? null) ?? LocalDate::today()) : null,
                     'is_main' => $taxpayer->establishments()->where('is_main', true)->where(fn ($query) => $query->whereNull('legacy_id')->orWhere('legacy_id', '!=', 'est:'.$row->id))->doesntExist(),
                 ]);
                 $this->report->count($section, 'establishments');
@@ -477,7 +478,7 @@ class LegacyIcaImporter
                 ], new DeclarationInput(
                     CalculationMode::MANUAL,
                     $this->profile($taxpayer, max(1, (int) ($row->nestablecimientos ?? 1))),
-                    CarbonImmutable::parse($this->date($row->fecha) ?? now()->toDateString()),
+                    CarbonImmutable::parse($this->date($row->fecha) ?? LocalDate::today()),
                     amounts: array_intersect_key($lines, array_flip(array_map(fn (FormLine $line) => $line->value, FormLine::inputs()))),
                     manualAmounts: array_intersect_key($lines, array_flip(array_map(fn (FormLine $line) => $line->value, FormLine::conceptLines()))),
                     overrides: collect([FormLine::SANCTIONS, FormLine::DISCOUNT, FormLine::INTEREST])
@@ -586,7 +587,7 @@ class LegacyIcaImporter
                 ], new DeclarationInput(
                     CalculationMode::MANUAL,
                     $this->profile($agent),
-                    CarbonImmutable::parse($this->date($row->fecha) ?? now()->toDateString()),
+                    CarbonImmutable::parse($this->date($row->fecha) ?? LocalDate::today()),
                     overrides: collect([FormLine::SANCTIONS, FormLine::INTEREST])
                         ->filter(fn (FormLine $line) => ! $lines[$line->value]->isZero())
                         ->mapWithKeys(fn (FormLine $line) => [$line->value => ['amount' => $lines[$line->value], 'reason' => self::OVERRIDE_REASON]])
@@ -633,7 +634,7 @@ class LegacyIcaImporter
             }
 
             $installments[$declaration->id] = ($installments[$declaration->id] ?? 0) + 1;
-            $date = $this->date($row->fecha) ?? now()->toDateString();
+            $date = $this->date($row->fecha) ?? LocalDate::today();
 
             PaymentSlip::query()->updateOrCreate(['legacy_receipt_id' => $this->legacyNumber($row->id_recibos)], [
                 'number' => null,
@@ -684,13 +685,13 @@ class LegacyIcaImporter
                 continue;
             }
 
-            $entries = $this->charges->entries($declaration);
             try {
                 $this->charges->assertAddUp($declaration);
             } catch (IcaTaxRefused) {
                 $this->report->warn($section, 'declaration', $declaration->legacy_id, 'Sus renglones no suman el total a pagar: se carga lo que suman; revise su saldo.');
             }
 
+            $entries = $this->charges->entries($declaration);
 
             if ($entries !== []) {
                 $this->ledger->charge($this->filings->accountFor($declaration), $declaration, $entries, $declaration->filed_on, null, self::LEDGER_NOTE);
@@ -741,7 +742,7 @@ class LegacyIcaImporter
         $taxpayer->loadMissing('party');
         $amountToPay = $lines[FormLine::AMOUNT_TO_PAY->value];
         $rounding = $lines[FormLine::TOTAL_TO_PAY->value]->subtract($amountToPay->subtract($lines[FormLine::DISCOUNT->value] ?? MoneyFactory::zero())->add($lines[FormLine::INTEREST->value]));
-        $filedOn = $this->date($filedOn) ?? now()->toDateString();
+        $filedOn = $this->date($filedOn) ?? LocalDate::today();
 
         $declaration->fill([
             ...$attributes,
@@ -999,7 +1000,7 @@ class LegacyIcaImporter
                 'party_id' => $party->id,
                 'regime' => TaxpayerRegime::ORDINARY,
                 'status' => TaxpayerStatus::ACTIVE,
-                'registered_on' => $this->date($createWithDate) ?? now()->toDateString(),
+                'registered_on' => $this->date($createWithDate) ?? LocalDate::today(),
             ]);
             $this->report->warn($section, 'tercero', $legacyId, "{$number} declaró sin estar inscrito: se inscribió con la fecha de su primera declaración.");
         }
@@ -1148,7 +1149,7 @@ class LegacyIcaImporter
             }
         }
 
-        return (int) CarbonImmutable::parse($this->date($row->fecha) ?? now()->toDateString())->month;
+        return (int) CarbonImmutable::parse($this->date($row->fecha) ?? LocalDate::today())->month;
     }
 
     private function activityTypeForSection(string $section): ActivityType

@@ -7,6 +7,7 @@ import FormField from '@/office/components/forms/FormField.vue';
 import { UiAlert, UiButton, UiInput, UiSelect, UiTable, type UiColumn } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { create, index, preview, store, update } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
+import { today } from '@/shared/formatting/dates';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
 
 /** Amounts arrive as decimal strings from the server. */
@@ -59,12 +60,12 @@ const draft = props.declaration;
 const form = useForm({
     taxpayer_id: props.taxpayer?.id ?? '',
     form_type: draft?.form_type ?? 'annual',
-    fiscal_year: draft?.fiscal_year ?? new Date().getFullYear() - 1,
+    fiscal_year: draft?.fiscal_year ?? Number(today().slice(0, 4)) - 1,
     period: draft?.period ?? '' as number | '',
     activity_type: draft?.activity_type ?? 'commercial',
     calculation_mode: draft?.calculation_mode ?? 'automatic',
     installments: draft?.installments ?? 1,
-    filed_on: draft?.filed_on ?? new Date().toISOString().slice(0, 10),
+    filed_on: draft?.filed_on ?? today(),
     paid_on: draft?.paid_on ?? '',
     amounts: { ...(draft?.amounts ?? {}) } as Record<number, string>,
     manual_amounts: { ...(draft?.manual_amounts ?? {}) } as Record<number, string>,

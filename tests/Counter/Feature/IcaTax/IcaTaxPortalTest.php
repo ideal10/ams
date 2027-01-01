@@ -28,6 +28,7 @@ use Database\Factories\Office\Models\Treasury\IcaTax\TaxpayerFactory;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Office\Feature\Concerns\MakesIcaTaxSetup;
 use Tests\Office\Feature\Parties\Concerns\FakesFinancieroTerceros;
@@ -146,6 +147,27 @@ class IcaTaxPortalTest extends TenantTestCase
             ->get(route('counter.ica.taxpayers.show', $this->taxpayer))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('ica-tax/Taxpayer', false)->has('declarations', 0));
+    }
+
+    /** At 23:30 in Bogotá UTC is already in the next month, or the next year. */
+    #[TestWith(['2025-06-01 04:30:00', '2025-05-31'])]
+    #[TestWith(['2026-01-01 04:30:00', '2025-12-31'])]
+    public function test_the_last_evening_of_a_month_is_still_in_it(string $instant, string $day): void
+    {
+        $this->travelTo($instant);
+        $this->represent();
+        $this->actingAs($this->citizen, 'counter')
+            ->get(route('counter.ica.declarations.create', $this->taxpayer))
+            ->assertInertia(fn ($page) => $page->where('maxYear', 2025));
+        $this->actingAs($this->citizen, 'counter')->post(route('counter.ica.declarations.store', $this->taxpayer), $this->form())->assertSessionHasNoErrors();
+        $draft = Declaration::query()->sole();
+        $this->actingAs($this->citizen, 'counter')->post(route('counter.ica.declarations.sign', $draft), ['password' => 'password', 'accept' => '1']);
+        $this->actingAs($this->citizen, 'counter')->post(route('counter.ica.declarations.slips.store', $draft))->assertSessionHas('counter.success');
+
+        $this->assertSame([$day, $day], [$draft->refresh()->filed_on->toDateString(), PaymentSlip::query()->sole()->expires_on->toDateString()]);
+        $this->actingAs($this->citizen, 'counter')
+            ->get(route('counter.ica.declarations.show', $draft))
+            ->assertInertia(fn ($page) => $page->where('declaration.signatures.0.signed_at', "{$day} 23:30:00"));
     }
 
     public function test_a_representative_drafts_signs_and_gets_a_slip_and_pdfs(): void

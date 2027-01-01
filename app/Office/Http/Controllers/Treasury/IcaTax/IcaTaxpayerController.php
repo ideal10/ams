@@ -19,6 +19,7 @@ use App\Office\Services\Parties\IdentificationNumber;
 use App\Office\Services\Parties\TerceroMapper;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\TaxpayerRegistration;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
@@ -173,8 +174,8 @@ class IcaTaxpayerController extends Controller
                     'email' => $representation->counterUser->email,
                     'role' => $representation->role->label(),
                     'verified_by' => $representation->verified_by_method === 'access_code' ? 'Código de acceso' : 'Solicitud aprobada',
-                    'approved_at' => $representation->approved_at?->toDateString(),
-                    'revoked_at' => $representation->revoked_at?->toDateString(),
+                    'approved_at' => $representation->approved_at === null ? null : LocalDate::of($representation->approved_at),
+                    'revoked_at' => $representation->revoked_at === null ? null : LocalDate::of($representation->revoked_at),
                 ]),
             ],
             'statuses' => array_map(fn (TaxpayerStatus $status) => ['value' => $status->value, 'label' => $status->label()], TaxpayerStatus::cases()),
@@ -192,7 +193,7 @@ class IcaTaxpayerController extends Controller
             'is_withholding_agent' => ['boolean'],
             'is_self_withholder' => ['boolean'],
             'is_large_taxpayer' => ['boolean'],
-            'cancelled_on' => ['nullable', 'date', 'before_or_equal:today', Rule::requiredIf($request->input('status') === TaxpayerStatus::CANCELLED->value)],
+            'cancelled_on' => ['nullable', 'date', 'before_or_equal:'.LocalDate::today(), Rule::requiredIf($request->input('status') === TaxpayerStatus::CANCELLED->value)],
         ], [], ['cancelled_on' => 'fecha de cancelación', 'regime' => 'régimen', 'status' => 'estado']);
 
         $taxpayer->update($data);

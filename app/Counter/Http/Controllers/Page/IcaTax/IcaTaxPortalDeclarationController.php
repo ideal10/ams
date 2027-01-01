@@ -24,6 +24,7 @@ use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\IcaPortal;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -126,7 +127,7 @@ class IcaTaxPortalDeclarationController extends Controller
                 'signatures' => $declaration->signatures->map(fn (DeclarationSignature $signature) => [
                     'signer_name' => $signature->signer_name,
                     'role' => $signature->role->label(),
-                    'signed_at' => $signature->signed_at->toDateTimeString(),
+                    'signed_at' => LocalDate::at($signature->signed_at)->toDateTimeString(),
                 ]),
                 'payment_slips' => $declaration->paymentSlips->sortByDesc('created_at')->values()->map(fn (PaymentSlip $slip) => [
                     'id' => $slip->id,
@@ -207,7 +208,7 @@ class IcaTaxPortalDeclarationController extends Controller
     {
         abort_unless($this->portal->canSee($this->user($request), $declaration), 404);
 
-        $slip = app(PaymentSlipService::class)->issue($declaration, CarbonImmutable::today()->endOfMonth(), null);
+        $slip = app(PaymentSlipService::class)->issue($declaration, CarbonImmutable::parse(LocalDate::today())->endOfMonth(), null);
 
         return to_route('counter.ica.declarations.show', $declaration)
             ->with('counter.success', "Recibo de pago n.° {$slip->number} generado.");
@@ -263,7 +264,7 @@ class IcaTaxPortalDeclarationController extends Controller
                 'editable' => in_array($line, FormLine::inputs(), true),
             ], FormLine::cases()),
             'taxpayerSheet' => $this->taxpayerSheet($taxpayer),
-            'maxYear' => (int) now()->format('Y'),
+            'maxYear' => LocalDate::at()->year,
         ];
     }
 

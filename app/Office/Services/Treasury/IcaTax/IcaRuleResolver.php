@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\IcaTax\Concept;
 use App\Office\Models\Treasury\IcaTax\Discount;
 use App\Office\Models\Treasury\IcaTax\SanctionRule;
 use App\Office\Models\Treasury\IcaTax\YearSetting;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Money\Money;
 
@@ -45,7 +46,8 @@ class IcaRuleResolver
                 ->all(),
             discount: Discount::forPayment($formType, $fiscalYear, $paidOn),
             lateInterest: function (Money $base, CarbonInterface $from, CarbonInterface $to): array {
-                $calculator = LateInterestCalculator::fromDates($from, $to);
+                // Calendar days, as the instants the calculator takes: at midnight UTC the 1st would still take last month's rate.
+                $calculator = LateInterestCalculator::fromDates(LocalDate::startOfDay($from->toDateString()), LocalDate::startOfDay($to->toDateString()));
 
                 return [
                     'amount' => $calculator->calculate($base),

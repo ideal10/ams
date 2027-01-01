@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Treasury\IcaTax\IcaDocuments;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,7 @@ class IcaPaymentSlipController extends Controller
 
     public function store(Request $request, Declaration $declaration): RedirectResponse
     {
-        $data = $request->validate(['expires_on' => ['required', 'date', 'after_or_equal:today']], [], ['expires_on' => 'fecha límite de pago']);
+        $data = $request->validate(['expires_on' => ['required', 'date', 'after_or_equal:'.LocalDate::today()]], [], ['expires_on' => 'fecha límite de pago']);
 
         $slip = $this->slips->issue($declaration, CarbonImmutable::parse($data['expires_on']), $request->user('office')?->id);
 
@@ -34,7 +35,7 @@ class IcaPaymentSlipController extends Controller
     {
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+            'paid_on' => ['required', 'date', 'before_or_equal:'.LocalDate::today()],
             'reference' => ['required', 'string', 'max:100'],
         ], [], ['amount' => 'valor pagado', 'paid_on' => 'fecha de pago', 'reference' => 'referencia']);
 
@@ -43,7 +44,6 @@ class IcaPaymentSlipController extends Controller
         return back()->with('office.success', "Pago del recibo n.° {$paymentSlip->number} registrado.");
     }
 
-    public function download(Request $request, PaymentSlip $paymentSlip): HttpResponse
     public function undoPayment(Request $request, PaymentSlip $paymentSlip): RedirectResponse
     {
         $slip = $this->slips->undoPayment($paymentSlip, $request->user('office')?->id);
@@ -51,6 +51,7 @@ class IcaPaymentSlipController extends Controller
         return back()->with('office.success', "Pago del recibo n.° {$slip->number} deshecho: el recibo quedó ".mb_strtolower($slip->status->label()).'.');
     }
 
+    public function download(Request $request, PaymentSlip $paymentSlip): HttpResponse
     {
         abort_if($paymentSlip->number === null, 404);
 

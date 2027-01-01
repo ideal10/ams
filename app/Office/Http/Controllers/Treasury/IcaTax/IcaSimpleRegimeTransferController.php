@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Treasury\IcaTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\IcaTax\SimpleRegimeTransfer;
 use App\Office\Services\Treasury\IcaTax\SimpleRegimeTransfers;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,12 +62,12 @@ class IcaSimpleRegimeTransferController extends Controller
         $data = $request->validate([
             'identification' => ['required', 'string', 'max:20'],
             'name' => ['nullable', 'string', 'max:255'],
-            'fiscal_year' => ['required', 'integer', 'min:2019', 'max:'.((int) now()->format('Y'))],
+            'fiscal_year' => ['required', 'integer', 'min:2019', 'max:'.LocalDate::at()->year],
             'period' => ['nullable', 'integer', 'min:1', 'max:12'],
             'ica_amount' => $money,
             'signs_amount' => $money,
             'fire_department_amount' => $money,
-            'transferred_on' => ['required', 'date', 'before_or_equal:today'],
+            'transferred_on' => ['required', 'date', 'before_or_equal:'.LocalDate::today()],
             'dian_reference' => ['required', 'string', 'max:100'],
         ], [], [
             'identification' => 'identificación',

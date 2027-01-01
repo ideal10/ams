@@ -16,6 +16,7 @@ use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\IcaTax\EcollectIcaSlipLookup;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -264,7 +265,7 @@ class PaymentNotificationController extends Controller
         $amount = MoneyFactory::fromDecimalString(number_format((float) $validated['TransValue'], 2, '.', ''));
         $this->assertPaidAmountMatches($slip->total, (string) $validated['TransValue']);
 
-        app(PaymentSlipService::class)->recordPayment($slip, $amount, CarbonImmutable::today(), 'eCollect '.$validated['TicketId']);
+        app(PaymentSlipService::class)->recordPayment($slip, $amount, CarbonImmutable::parse(LocalDate::today()), 'eCollect '.$validated['TicketId']);
 
         $payment = ElectronicPayment::findOrFail($attempt->id);
         $payment->amount = $slip->total;

@@ -9,6 +9,7 @@ use App\Office\Http\Controllers\Api\Ecollect\InvoiceQueryController;
 use App\Office\Http\Controllers\Api\Ecollect\PaymentNotificationController;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
@@ -85,6 +86,30 @@ class IcaEcollectSlipTest extends TenantTestCase
         $payment = ElectronicPayment::query()->where('service_transaction_id', 'TICKET-ICA-1')->sole();
         $this->assertSame([TransactionStatus::SUCCEEDED, 'ica-slip:'.$this->slip->number], [$payment->status, $payment->external_reference]);
         Http::assertSent(fn ($request) => ($request['operation'] ?? null) === 'receipt');
+    }
+
+    /** The gateway has the money: staff undo only what they recorded. */
+    public function test_an_online_payment_is_not_undone(): void
+    {
+        app(PaymentNotificationController::class)->store($this->notify('TICKET-ICA-1', 728000));
+        $receipt = FinancieroPosting::query()->where('postable_id', $this->slip->id)->sole();
+        $this->assertArrayNotHasKey('user_document', $receipt->payload);
+
+        $this->actingAs($this->user, 'office')
+            ->post(route('office.treasury.ica_payment_slips.undo_payment', $this->slip), [], ['X-Inertia' => 'true'])
+            ->assertSessionHas('office.error');
+        $this->assertSame([PaymentSlipStatus::PAID, 1], [$this->slip->refresh()->status, FinancieroPosting::query()->where('postable_id', $this->slip->id)->count()]);
+    }
+
+    /** At 23:30 of the last day UTC is already on the next one. */
+    public function test_a_slip_is_payable_until_its_last_day_ends(): void
+    {
+        $this->travelTo('2025-03-12 04:30:00');
+        $this->assertSame('728000', $this->queryGateway('900123456', (string) $this->slip->number)['RecordsArray'][0]['ValueDateArray'][0]);
+
+        $this->assertSame('SUCCESS', app(PaymentNotificationController::class)->store($this->notify('TICKET-ICA-1', 728000))->getData(true)['ReturnCode']);
+        $this->assertSame('2025-03-11', $this->slip->refresh()->paid_at->toDateString());
+        $this->assertSame('2025-03-11', FinancieroPosting::query()->where('postable_id', $this->slip->id)->sole()->payload['date']);
     }
 
     public function test_staff_find_the_payment_of_a_slip_among_the_online_payments(): void

@@ -10,6 +10,7 @@ import FilterField from '@/office/components/filters/FilterField.vue';
 import { useTableState } from '@/office/composables/useTableState';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { lookup, show, store } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaTaxpayerController';
+import { today } from '@/shared/formatting/dates';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 import type { IcaOption, IcaPartyForm, IcaTaxpayerLookup, IcaTaxpayerRow } from '@/office/types/treasury/IcaTax';
 
@@ -56,7 +57,7 @@ const form = useForm({
     is_withholding_agent: false,
     is_self_withholder: false,
     is_large_taxpayer: false,
-    registered_on: new Date().toISOString().slice(0, 10),
+    registered_on: today(),
     establishment: { name: '', address: '', has_signs: false },
     activities: [] as number[],
 });

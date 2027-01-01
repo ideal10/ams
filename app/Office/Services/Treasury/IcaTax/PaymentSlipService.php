@@ -20,6 +20,7 @@ use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -37,8 +38,8 @@ use Money\Money;
  *
  * Paying a slip charges its extra interest, records the payment in the
  * ledger with the slip's split, and queues the Financiero receipt posting.
- * The discount declared at filing stands; slips do not work it out again.
  * Undoing the payment undoes all three, and the slip may be paid again.
+ * The discount declared at filing stands; slips do not work it out again.
  */
 class PaymentSlipService
 {
@@ -107,7 +108,7 @@ class PaymentSlipService
                     ...array_map(fn (LedgerEntry $entry): array => $this->breakdownRow($entry, 'capital'), $capitalEntries),
                     ...array_map(fn (LedgerEntry $entry): array => $this->breakdownRow($entry, 'interest'), $interestEntries),
                 ],
-                'issued_on' => CarbonImmutable::today(),
+                'issued_on' => CarbonImmutable::parse(LocalDate::today()),
                 'expires_on' => $expiresOn,
                 'created_by' => $userId,
             ]);
@@ -166,7 +167,6 @@ class PaymentSlipService
     }
 
     /**
-    /**
      * Undoes a payment staff recorded by mistake: its ledger movements are
      * reversed and its receipt annulled in Financiero. The slip is open again,
      * unless its declaration was replaced or has another slip open, when it is
@@ -214,6 +214,7 @@ class PaymentSlipService
             && ElectronicPayment::query()->where('external_reference', EcollectIcaSlipLookup::externalReference($slip))->doesntExist();
     }
 
+    /**
      * The ledger transactions of the declaration's versions and their slips.
      *
      * @return Builder<Transaction>
@@ -253,7 +254,7 @@ class PaymentSlipService
             return [];
         }
 
-        $calculator = LateInterestCalculator::fromDates($from, $expiresOn);
+        $calculator = LateInterestCalculator::fromDates(LocalDate::startOfDay($from->toDateString()), LocalDate::startOfDay($expiresOn->toDateString()));
         $interestCodes = Concept::query()->pluck('interest_financiero_code', 'financiero_code');
         $entries = [];
 

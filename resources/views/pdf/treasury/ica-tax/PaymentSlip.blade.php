@@ -17,7 +17,7 @@
             'panel' => [
                 'No. Recibo' => $slip->number,
                 'Declaración' => ($declaration->number ?? '—').' ('.$declaration->fiscal_year.')',
-                'Expedido' => DocumentDate::format($slip->issued_on),
+                'Expedido' => DocumentDate::day($slip->issued_on),
             ],
         ])
         @include('pdf.document.footer', ['document_created_at' => $slip->created_at])

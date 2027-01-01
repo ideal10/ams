@@ -11,6 +11,7 @@ use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -77,7 +78,7 @@ class IcaReportController extends Controller
                     'form_type' => $declaration->form_type->label(),
                     'period' => $declaration->period,
                     'due_on' => $declaration->due_on?->toDateString(),
-                    'is_overdue' => $declaration->due_on !== null && $declaration->due_on->isPast(),
+                    'is_overdue' => $declaration->due_on !== null && $declaration->due_on->toDateString() < LocalDate::today(),
                     'total_payable' => MoneyFactory::toDecimalString($declaration->total_payable),
                     'owed' => MoneyFactory::toDecimalString($owed),
                 ] : null;
@@ -131,8 +132,8 @@ class IcaReportController extends Controller
 
     private function year(Request $request): int
     {
-        $data = $request->validate(['year' => ['nullable', 'integer', 'min:2000', 'max:'.((int) now()->format('Y'))]]);
+        $data = $request->validate(['year' => ['nullable', 'integer', 'min:2000', 'max:'.LocalDate::at()->year]]);
 
-        return (int) ($data['year'] ?? ((int) now()->format('Y') - 1));
+        return (int) ($data['year'] ?? LocalDate::at()->year - 1);
     }
 }

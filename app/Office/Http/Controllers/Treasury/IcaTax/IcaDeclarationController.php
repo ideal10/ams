@@ -24,6 +24,7 @@ use App\Office\Models\Treasury\IcaTax\WithholdingDetail;
 use App\Office\Services\Treasury\IcaTax\IcaDocuments;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -126,9 +127,9 @@ class IcaDeclarationController extends Controller
                 'interest_mode' => $declaration->interest_mode->label(),
                 'installments' => $declaration->installments,
                 'due_on' => $declaration->due_on?->toDateString(),
-                'filed_at' => $declaration->filed_at?->toDateTimeString(),
+                'filed_at' => $declaration->filed_at === null ? null : LocalDate::at($declaration->filed_at)->toDateTimeString(),
                 'filed_by' => $declaration->filer?->name,
-                'voided_at' => $declaration->voided_at?->toDateTimeString(),
+                'voided_at' => $declaration->voided_at === null ? null : LocalDate::at($declaration->voided_at)->toDateTimeString(),
                 'void_reason' => $declaration->void_reason,
                 'is_draft' => $declaration->status->isEditable(),
                 'is_in_force' => $declaration->in_force_key !== null,
@@ -172,8 +173,8 @@ class IcaDeclarationController extends Controller
                     'total' => MoneyFactory::toDecimalString($slip->total),
                     'expires_on' => $slip->expires_on->toDateString(),
                     'paid_at' => $slip->paid_at?->toDateString(),
-                ]),
                     'can_undo_payment' => $slips->canUndoPayment($slip),
+                ]),
             ],
             'outstanding' => $declaration->in_force_key === null
                 ? null
@@ -231,7 +232,7 @@ class IcaDeclarationController extends Controller
 
     public function file(Request $request, Declaration $declaration): RedirectResponse
     {
-        $data = $request->validate(['filed_on' => ['nullable', 'date', 'before_or_equal:today']]);
+        $data = $request->validate(['filed_on' => ['nullable', 'date', 'before_or_equal:'.LocalDate::today()]]);
 
         $declaration = $this->filings->file($declaration, $request->user('office')?->id, isset($data['filed_on']) ? now()->parse($data['filed_on']) : null);
 

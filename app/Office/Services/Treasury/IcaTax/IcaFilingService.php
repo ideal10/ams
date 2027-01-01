@@ -31,6 +31,7 @@ use App\Office\Services\Parties\IdentificationNumber;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\TaxpayerAccountResolver;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,7 @@ class IcaFilingService
      */
     public function profileFor(Taxpayer $taxpayer, ?CarbonInterface $on = null): TaxpayerProfile
     {
-        $on ??= now();
+        $on ??= CarbonImmutable::parse(LocalDate::today());
         $open = $taxpayer->establishments->filter(fn (Establishment $establishment): bool => $establishment->isOpenOn($on));
 
         return new TaxpayerProfile(
@@ -208,7 +209,7 @@ class IcaFilingService
             ]);
             $this->assertNoOtherDraft($correction);
             $correction->save();
-            $this->recalculate($correction, DeclarationInput::fromArray($original->inputs)->withDates(CarbonImmutable::today(), null, null));
+            $this->recalculate($correction, DeclarationInput::fromArray($original->inputs)->withDates(CarbonImmutable::parse(LocalDate::today()), null, null));
 
             return $correction;
         });
@@ -240,14 +241,14 @@ class IcaFilingService
                 throw new IcaTaxRefused('exceptions.office.ica_tax.already_in_force');
             }
 
-            $filedOn = CarbonImmutable::parse(($filedOn ?? now())->toDateString());
+            $filedOn = CarbonImmutable::parse($filedOn?->toDateString() ?? LocalDate::today());
             $input = DeclarationInput::fromArray($declaration->inputs)->withDates($filedOn, null, null);
             $this->recalculate($declaration, $input);
-
             $this->charges->assertAddUp($declaration);
+
             if ($replaced !== null) {
-                $replaced->update(['status' => DeclarationStatus::SUPERSEDED, 'in_force_key' => null]);
                 $this->voidOpenSlips($replaced);
+                $replaced->update(['status' => DeclarationStatus::SUPERSEDED, 'in_force_key' => null]);
             }
 
             $declaration->update([
@@ -297,7 +298,7 @@ class IcaFilingService
                 'void_reason' => $reason,
             ]);
 
-            $this->ledger->reverseLatest($declaration, TransactionKind::CHARGE, now(), $userId);
+            $this->ledger->reverseLatest($declaration, TransactionKind::CHARGE, createdBy: $userId);
 
             $replaced = $declaration->replaces_id === null ? null : $this->lock($declaration->replaces);
 
@@ -494,7 +495,6 @@ class IcaFilingService
         }
     }
 
-    private function lock(Declaration $declaration): Declaration
     /**
      * An open slip collects what its version owed, so it goes with it.
      */
@@ -503,6 +503,7 @@ class IcaFilingService
         $declaration->paymentSlips()->where('status', PaymentSlipStatus::OPEN)->update(['status' => PaymentSlipStatus::VOIDED, 'voided_at' => now()]);
     }
 
+    private function lock(Declaration $declaration): Declaration
     {
         return Declaration::query()->whereKey($declaration->getKey())->lockForUpdate()->firstOrFail();
     }

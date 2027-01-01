@@ -11,6 +11,7 @@ use App\Office\Enums\Treasury\IcaTax\CalculationMode;
 use App\Office\Enums\Treasury\IcaTax\FormLine;
 use App\Office\Enums\Treasury\IcaTax\FormType;
 use App\Office\Models\Treasury\IcaTax\EconomicActivity;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,12 +35,12 @@ class SaveDeclarationRequest extends FormRequest
         return [
             'taxpayer_id' => [$creating ? 'required' : 'prohibited', 'string', Rule::exists('ica_tax_taxpayers', 'id')],
             'form_type' => [$creating ? 'required' : 'prohibited', Rule::enum(FormType::class)->only(FormType::fileable())],
-            'fiscal_year' => [$creating ? 'required' : 'prohibited', 'integer', 'min:2000', 'max:'.((int) now()->format('Y'))],
+            'fiscal_year' => [$creating ? 'required' : 'prohibited', 'integer', 'min:2000', 'max:'.LocalDate::at()->year],
             'period' => ['nullable', 'integer', 'min:1', 'max:12'],
             'activity_type' => ['required', Rule::enum(ActivityType::class)],
             'calculation_mode' => ['required', Rule::enum(CalculationMode::class)],
             'installments' => ['nullable', 'integer', 'min:1', 'max:36'],
-            'filed_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'filed_on' => ['nullable', 'date', 'before_or_equal:'.LocalDate::today()],
             'paid_on' => ['nullable', 'date'],
             'amounts' => ['array:'.implode(',', array_map(fn (FormLine $line): int => $line->value, FormLine::inputs()))],
             ...collect(FormLine::inputs())->mapWithKeys(fn (FormLine $line) => ["amounts.{$line->value}" => $money])->all(),
@@ -107,7 +108,7 @@ class SaveDeclarationRequest extends FormRequest
         return new DeclarationInput(
             CalculationMode::from($data['calculation_mode']),
             $profile,
-            CarbonImmutable::parse($data['filed_on'] ?? today()),
+            CarbonImmutable::parse($data['filed_on'] ?? LocalDate::today()),
             amounts: $money($data['amounts'] ?? []),
             activities: array_values(array_map(function (array $row) use ($activities, $fiscalYear): ActivityInput {
                 $activity = $activities[$row['economic_activity_id']];

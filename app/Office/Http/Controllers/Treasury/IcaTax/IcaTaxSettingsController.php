@@ -18,6 +18,7 @@ use App\Office\Models\Treasury\IcaTax\EconomicActivityRate;
 use App\Office\Models\Treasury\IcaTax\SanctionRule;
 use App\Office\Models\Treasury\IcaTax\YearSetting;
 use App\Office\Services\Treasury\IcaTax\LegacyIcaDefaults;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ class IcaTaxSettingsController extends Controller
                 'applies_discount' => $concept->applies_discount,
                 'applies_interest' => $concept->applies_interest,
                 'is_active' => $concept->is_active,
-                'confirmed_at' => $concept->financiero_account_confirmed_at?->toDateTimeString(),
+                'confirmed_at' => $concept->financiero_account_confirmed_at === null ? null : LocalDate::at($concept->financiero_account_confirmed_at)->toDateTimeString(),
                 'rates' => $concept->rates->sortByDesc('valid_from_year')->values()->map(fn (ConceptRate $rate) => [
                     'valid_from_year' => $rate->valid_from_year,
                     'valid_to_year' => $rate->valid_to_year,

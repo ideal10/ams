@@ -14,6 +14,7 @@ import {
     toggleConcept,
     upsertYearSetting,
 } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaTaxSettingsController';
+import { today } from '@/shared/formatting/dates';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
 
 /** Amounts arrive as decimal strings from the server. */
@@ -51,7 +52,7 @@ defineProps<{
 
 const { can } = usePermissions();
 const manage = can('treasury.ica_tax_settings.manage');
-const lastYear = new Date().getFullYear() - 1;
+const lastYear = Number(today().slice(0, 4)) - 1;
 
 const yearForm = useForm({ fiscal_year: lastYear, round_activity_tax: false, interest_mode: 'daily', max_installments: 1, notes: '' });
 const legacyForm = useForm({ from_year: lastYear, minimum_tax: '', billboard_percentage: '15', fire_department_percentage: '', discount_applies: { industria: true, avisos: false, bomberil: false } });

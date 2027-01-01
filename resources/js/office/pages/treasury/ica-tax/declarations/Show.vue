@@ -8,6 +8,7 @@ import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { annul, correct, download, edit, file, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
 import { download as downloadSlip, registerPayment, store as issueSlip, undoPayment } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPaymentSlipController';
+import { today } from '@/shared/formatting/dates';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
 
 /** Amounts arrive as decimal strings from the server. */
@@ -44,8 +45,8 @@ const props = defineProps<{
 const { can } = usePermissions();
 
 const voidForm = useForm({ reason: '' });
-const slipForm = useForm({ expires_on: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10) });
-const paymentForm = useForm({ amount: '', paid_on: new Date().toISOString().slice(0, 10), reference: '' });
+const slipForm = useForm({ expires_on: today(15) });
+const paymentForm = useForm({ amount: '', paid_on: today(), reference: '' });
 const payingSlip = ref<IcaPaymentSlipRow | null>(null);
 
 function startPayment(slip: IcaPaymentSlipRow): void {

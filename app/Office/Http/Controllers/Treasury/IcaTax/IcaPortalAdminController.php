@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\IcaTax\Representation;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Treasury\IcaTax\IcaFilingService;
 use App\Office\Services\Treasury\IcaTax\IcaPortal;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,7 +47,7 @@ class IcaPortalAdminController extends Controller
                     'status_label' => $registration->status->label(),
                     'taxpayer_id' => $registration->taxpayer_id,
                     'review_note' => $registration->review_note,
-                    'created_at' => $registration->created_at->toDateTimeString(),
+                    'created_at' => LocalDate::at($registration->created_at)->toDateTimeString(),
                 ]),
             'status' => $status->value,
             'statuses' => array_map(fn (RegistrationRequestStatus $case) => ['value' => $case->value, 'label' => $case->label()], RegistrationRequestStatus::cases()),

@@ -18,6 +18,7 @@ use App\Office\Models\Treasury\IcaTax\Representation;
 use App\Office\Models\Treasury\IcaTax\Taxpayer;
 use App\Office\Services\Treasury\IcaTax\IcaPortal;
 use App\Office\Services\Treasury\IcaTax\TaxpayerRegistration;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,7 +57,7 @@ class IcaTaxPortalController extends Controller
                     'status' => $registration->status->value,
                     'status_label' => $registration->status->label(),
                     'review_note' => $registration->review_note,
-                    'created_at' => $registration->created_at->toDateString(),
+                    'created_at' => LocalDate::of($registration->created_at),
                 ]),
             'roles' => $this->roles(),
         ]);

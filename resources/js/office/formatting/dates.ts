@@ -1,19 +1,12 @@
-type DateValue = undefined | null | string | number | Date;
+import { USER_TIMEZONE } from '@/shared/formatting/dates';
 
-/** Timestamps are stored in UTC and always shown in the user timezone. */
-const USER_TIMEZONE = 'America/Bogota';
+export { today } from '@/shared/formatting/dates';
+
+type DateValue = undefined | null | string | number | Date;
 
 /** A date-only string is a calendar day, not an instant, so it must not be shifted between timezones. */
 function timeZoneFor(value: DateValue): string {
     return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? 'UTC' : USER_TIMEZONE;
-}
-
-/** Today where the entity is, as a date input takes it. */
-export function today(): string {
-    return new Intl.DateTimeFormat('en-CA', {
-        timeZone: USER_TIMEZONE,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(new Date());
 }
 
 function locale(): string {

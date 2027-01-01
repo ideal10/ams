@@ -19,7 +19,7 @@
                 'No. Declaración' => $declaration->number ?? 'Borrador',
                 'Año gravable' => $declaration->fiscal_year.($declaration->period ? ' / '.$declaration->period : ''),
                 'Versión' => $declaration->version,
-                'Presentada' => DocumentDate::format($declaration->filed_on),
+                'Presentada' => DocumentDate::day($declaration->filed_on),
             ],
         ])
         @include('pdf.document.footer', ['document_created_at' => $declaration->filed_at])
