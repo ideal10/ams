@@ -43,8 +43,10 @@ use Illuminate\Support\Facades\DB;
  * the calendar's due date, charges the taxpayer's ledger account and queues
  * its Financiero posting, all in one transaction. A correction is a new
  * draft that replaces the version in force; once filed, the old version is
- * superseded, its charge reversed and the new one charged, so the account
- * only moves by the difference, and Financiero gets an adjustment.
+ * superseded with its open slips, its charge reversed and the new one
+ * charged, so the account only moves by the difference, and Financiero gets
+ * an adjustment. A return that does not add up is not filed
+ * (`DeclarationCharges`).
  *
  * Every action needs the `ica-tax` feature, plus `parties` (a taxpayer is a
  * party) and `treasury-ledger` (the ledger is where ICA balances live).
@@ -242,8 +244,10 @@ class IcaFilingService
             $input = DeclarationInput::fromArray($declaration->inputs)->withDates($filedOn, null, null);
             $this->recalculate($declaration, $input);
 
+            $this->charges->assertAddUp($declaration);
             if ($replaced !== null) {
                 $replaced->update(['status' => DeclarationStatus::SUPERSEDED, 'in_force_key' => null]);
+                $this->voidOpenSlips($replaced);
             }
 
             $declaration->update([
@@ -284,7 +288,7 @@ class IcaFilingService
                 throw new IcaTaxRefused('exceptions.office.ica_tax.has_payments');
             }
 
-            $declaration->paymentSlips()->where('status', PaymentSlipStatus::OPEN)->update(['status' => PaymentSlipStatus::VOIDED, 'voided_at' => now()]);
+            $this->voidOpenSlips($declaration);
             $declaration->update([
                 'status' => DeclarationStatus::VOIDED,
                 'in_force_key' => null,
@@ -491,6 +495,14 @@ class IcaFilingService
     }
 
     private function lock(Declaration $declaration): Declaration
+    /**
+     * An open slip collects what its version owed, so it goes with it.
+     */
+    private function voidOpenSlips(Declaration $declaration): void
+    {
+        $declaration->paymentSlips()->where('status', PaymentSlipStatus::OPEN)->update(['status' => PaymentSlipStatus::VOIDED, 'voided_at' => now()]);
+    }
+
     {
         return Declaration::query()->whereKey($declaration->getKey())->lockForUpdate()->firstOrFail();
     }

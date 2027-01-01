@@ -106,6 +106,7 @@ return [
             'not_in_force' => 'Solo se puede corregir, anular o pagar la declaración vigente.',
             'already_in_force' => 'Ya hay una declaración vigente para este contribuyente, formulario, año y período; corríjala en lugar de presentar otra.',
             'draft_exists' => 'Ya hay un borrador para este contribuyente, formulario, año y período.',
+            'does_not_add_up' => 'Los conceptos de la declaración suman $:sum y el total a pagar (renglón 40) es $:total: no se puede presentar. Revise que cada renglón con valor tenga un concepto activo en los parámetros de industria y comercio.',
             'has_payments' => 'La declaración tiene pagos registrados; no se puede anular.',
             'nothing_to_pay' => 'La declaración no tiene saldo por pagar.',
             'slip_not_open' => 'El recibo :number no está vigente.',

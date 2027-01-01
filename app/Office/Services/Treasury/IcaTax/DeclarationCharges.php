@@ -5,7 +5,9 @@ namespace App\Office\Services\Treasury\IcaTax;
 use App\Office\Enums\Treasury\IcaTax\FormLine;
 use App\Office\Enums\Treasury\Ledger\LedgerCategory;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
+use App\Office\Exceptions\Treasury\IcaTax\IcaTaxRefused;
 use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Services\Treasury\Ledger\ImputationAllocator;
 use App\Office\Services\Treasury\Ledger\LedgerEntry;
 use App\Office\Support\Money\MoneyFactory;
 use Money\Money;
@@ -17,20 +19,22 @@ use Money\Money;
  * A discount lowers the concept it was given on. Credits (exemption,
  * withholdings, self-withholdings, prior advance, prior balance in favor)
  * lower the taxes first, line 20 before the others, then sanctions, then
- * interest, as Financiero's cash desk nets them. The line 38 rounding goes
- * to the first tax. A declaration that leaves a balance in favor charges
- * nothing.
+ * interest, as Financiero's cash desk nets them. What they leave over is the
+ * balance in favor, which charges nothing. The line 38 rounding lowers as a
+ * credit does, or raises the first of what is still owed. The voluntary
+ * payment (line 39) is always owed in full.
  */
 class DeclarationCharges
 {
     /**
-     * @return list<LedgerEntry> positive amounts
+     * @return list<LedgerEntry> positive amounts; they add up to line 40 when the declaration does (`assertAddUp()`)
      */
     public function entries(Declaration $declaration): array
     {
         $positives = [];
+        $voluntary = [];
         $discounts = [];
-        $credits = MoneyFactory::zero();
+        $credits = $declaration->favor_balance->negative();
 
         foreach ($declaration->posting_components ?? [] as $component) {
             $amount = MoneyFactory::fromDecimalString($component['amount']);
@@ -41,6 +45,8 @@ class DeclarationCharges
                 $discounts[] = ['amount' => $amount->absolute(), 'applies_to' => $component['applies_to'] ?? null];
             } elseif ($amount->isNegative()) {
                 $credits = $credits->add($amount->absolute());
+            } elseif ($line === FormLine::VOLUNTARY_PAYMENT) {
+                $voluntary[] = ['concept' => LedgerConcept::from($component['ledger_concept']), 'code' => $component['financiero_code'], 'amount' => $amount, 'line' => $line];
             } else {
                 $positives[$key] = [
                     'concept' => LedgerConcept::from($component['ledger_concept']),
@@ -56,16 +62,24 @@ class DeclarationCharges
 
         // A discount lowers the concept it was given on, or the first tax.
         foreach ($discounts as $discount) {
-            $target = $this->indexOfConcept($positives, $discount['applies_to']) ?? 0;
-            $positives = $this->lower($positives, $discount['amount'], $target);
+            [$positives, $left] = $this->lower($positives, $discount['amount'], $this->indexOfConcept($positives, $discount['applies_to']) ?? 0);
+            $credits = $credits->add($left);
         }
 
-        $positives = $this->lower($positives, $credits);
-
         $rounding = $declaration->rounding_adjustment;
+        [$positives, $left] = $this->lower($positives, $rounding->isNegative() ? $credits->subtract($rounding) : $credits);
 
-        if (! $rounding->isZero() && $positives !== []) {
-            $positives[0]['amount'] = $positives[0]['amount']->add($rounding);
+        // Discounts above what is owed are rounded up to zero: that part of the rounding charges nothing.
+        $raise = $rounding->subtract($left);
+
+        if ($raise->isPositive()) {
+            $index = array_find_key($positives, fn (array $item): bool => $item['amount']->isPositive());
+
+            if ($index === null) {
+                $positives[] = ['concept' => LedgerConcept::ICA, 'code' => FormLine::VOLUNTARY_PAYMENT->defaultFinancieroCode(), 'amount' => $raise, 'line' => FormLine::TOTAL_TO_PAY];
+            } else {
+                $positives[$index]['amount'] = $positives[$index]['amount']->add($raise);
+            }
         }
 
         return array_values(array_filter(array_map(fn (array $item): LedgerEntry => new LedgerEntry(
@@ -74,12 +88,41 @@ class DeclarationCharges
             $declaration->fiscal_year,
             conceptCode: $item['code'],
             period: $declaration->period,
-        ), $positives), fn (LedgerEntry $entry): bool => $entry->amount->isPositive()));
+        ), [...$positives, ...$voluntary]), fn (LedgerEntry $entry): bool => $entry->amount->isPositive()));
     }
 
     /**
+     * That what the declaration charges is its line 40, and that what it books
+     * is line 40 less its balance in favor, as Financiero checks too. A line
+     * typed by hand whose concept is not set up is in the total and in neither.
+     *
+     * @throws IcaTaxRefused
+     */
+    public function assertAddUp(Declaration $declaration): void
+    {
+        $total = $declaration->total_payable;
+        $charged = ImputationAllocator::total($this->entries($declaration));
+        $booked = array_reduce(
+            $declaration->posting_components ?? [],
+            fn (Money $sum, array $component): Money => $sum->add(MoneyFactory::fromDecimalString($component['amount'])),
+            $declaration->rounding_adjustment->add($declaration->favor_balance),
+        );
+
+        foreach ([$booked, $charged] as $sum) {
+            if (! $sum->equals($total)) {
+                throw new IcaTaxRefused('exceptions.office.ica_tax.does_not_add_up', [
+                    'sum' => MoneyFactory::toWholeUnitDecimalString($sum),
+                    'total' => MoneyFactory::toWholeUnitDecimalString($total),
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Takes the amount from the items in turn, from the given one on and around.
+     *
      * @param  list<array{concept: LedgerConcept, code: string|null, amount: Money, line: FormLine}>  $positives
-     * @return list<array{concept: LedgerConcept, code: string|null, amount: Money, line: FormLine}>
+     * @return array{list<array{concept: LedgerConcept, code: string|null, amount: Money, line: FormLine}>, Money} the items, and what none was left to take from
      */
     private function lower(array $positives, Money $amount, int $from = 0): array
     {
@@ -95,7 +138,7 @@ class DeclarationCharges
             $amount = $amount->subtract($taken);
         }
 
-        return $positives;
+        return [$positives, $amount->isPositive() ? $amount : MoneyFactory::zero()];
     }
 
     /**

@@ -22,6 +22,7 @@ use App\Office\Enums\Treasury\IcaTax\TaxpayerRegime;
 use App\Office\Enums\Treasury\IcaTax\TaxpayerStatus;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
+use App\Office\Exceptions\Treasury\IcaTax\IcaTaxRefused;
 use App\Office\Models\Parties\Party;
 use App\Office\Models\Treasury\IcaTax\Concept;
 use App\Office\Models\Treasury\IcaTax\Declaration;
@@ -684,6 +685,12 @@ class LegacyIcaImporter
             }
 
             $entries = $this->charges->entries($declaration);
+            try {
+                $this->charges->assertAddUp($declaration);
+            } catch (IcaTaxRefused) {
+                $this->report->warn($section, 'declaration', $declaration->legacy_id, 'Sus renglones no suman el total a pagar: se carga lo que suman; revise su saldo.');
+            }
+
 
             if ($entries !== []) {
                 $this->ledger->charge($this->filings->accountFor($declaration), $declaration, $entries, $declaration->filed_on, null, self::LEDGER_NOTE);
