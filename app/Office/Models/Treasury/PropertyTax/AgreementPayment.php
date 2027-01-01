@@ -177,7 +177,7 @@ class AgreementPayment extends Model
     public function reverse(?CarbonInterface $reversedOn = null): bool
     {
         return DB::transaction(function () use ($reversedOn): bool {
-            Agreement::query()->whereKey($this->agreement_id)->lockForUpdate()->first();
+            $agreement = Agreement::query()->whereKey($this->agreement_id)->lockForUpdate()->firstOrFail();
             $reversedAt = static::query()->whereKey($this->getKey())->lockForUpdate()->value('reversed_at');
 
             if ($this->reversed_at !== null || $reversedAt !== null) {
@@ -189,11 +189,10 @@ class AgreementPayment extends Model
             $this->reversed_at = now();
             $this->save();
 
-            foreach ($this->installments as $installment) {
+            // Read under a lock: another payment may have completed one since the caller's transaction began.
+            foreach ($this->installments()->lockForUpdate()->get() as $installment) {
                 $installment->forceFill(['paid_at' => null])->save();
             }
-
-            $agreement = $this->agreement;
 
             if ($agreement->paid_at !== null) {
                 app(PaymentReconciliationService::class)->markUnpaid($agreement);

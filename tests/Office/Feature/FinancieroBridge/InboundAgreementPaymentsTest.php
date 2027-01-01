@@ -182,6 +182,25 @@ class InboundAgreementPaymentsTest extends TenantTestCase
         $this->assertSame(1, AgreementPayment::count());
     }
 
+    /**
+     * Another payment completes the installment once the reversal has read its
+     * own, before it locks the agreement.
+     */
+    public function test_a_reversal_opens_an_installment_another_process_completes_meanwhile(): void
+    {
+        $this->deliver(self::PAYMENTS, self::KEY, $this->payment(['installments' => [['number' => 1, 'amount' => '200']]]))->assertCreated();
+        $this->meanwhile($this->reads('property_tax_agreement_payments'), function (): void {
+            DB::table('property_tax_agreement_installments')->update(['paid_at' => now()]);
+            DB::table('property_tax_agreements')->update(['paid_at' => now()]);
+        });
+
+        $this->deliver(self::REVERSALS, self::KEY.':reversal', $this->reversal())->assertOk()->assertJsonPath('reversed', true);
+
+        $this->assertFalse($this->hadToWait);
+        $this->assertNull($this->agreement->installments()->where('number', 1)->value('paid_at'));
+        $this->assertNull($this->agreement->fresh()->paid_at);
+    }
+
     public function test_nothing_changes_the_agreement_while_its_payment_is_applied(): void
     {
         $this->meanwhile($this->reads('property_tax_agreements'), fn () => DB::table('property_tax_agreements')->update(['annulled_at' => now()]));
