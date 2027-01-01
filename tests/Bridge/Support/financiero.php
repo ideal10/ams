@@ -36,10 +36,14 @@ final class FinancieroDesk
 
     private const string CASH = '110501';
 
+    /** The income of industry and commerce a commercial taxpayer pays. */
+    private const string COMMERCIAL_INCOME = '01';
+
     /**
      * A throwaway database with what the cash desk and the vouchers of AMS
      * need: the tables of the cash receipts and the chart of property tax,
-     * both from Financiero's own tests, and the accounts of the settlements.
+     * both from Financiero's own tests, and the accounts of the settlements and
+     * of industry and commerce.
      *
      * @return array{database: string}
      */
@@ -81,6 +85,26 @@ final class FinancieroDesk
         foreach (['01', '02', '03', '04', '05', '06', '07', '08', '09'] as $concept) {
             $this->account($con, $concept, 'PR', "51{$concept}", true, false);
             $this->account($con, $concept, 'PR', "11{$concept}", false, true);
+        }
+
+        $this->industryAndCommerce($con);
+    }
+
+    /**
+     * The concepts of industry and commerce: a receivable and an income each,
+     * and one account for the withholdings and the discounts, which pair with
+     * the receivable of the tax. Each income with its budget account.
+     */
+    private function industryAndCommerce(mysqli $con): void
+    {
+        foreach (['04' => '01', '05' => '02', '06' => '03', '00' => '04', 'P16' => '05', 'P17' => '06', 'P04' => '07', 'P12' => '08'] as $concept => $number) {
+            $this->account($con, (string) $concept, 'C', "1305{$number}", true, false);
+            $this->account($con, (string) $concept, 'C', "4105{$number}", false, true);
+            $this->insert($con, 'tesoingresos_ica_det', ['codigo' => self::COMMERCIAL_INCOME, 'concepto' => (string) $concept, 'cuentapres' => "1.1.01.02.{$number}", 'fuente' => '1.2.1.0.00', 'estado' => 'S', 'vigencia' => '2020']);
+        }
+
+        foreach (['P11' => '240501', 'P13' => '240502', 'P14' => '530501', 'P15' => '530502', 'P10' => '530503'] as $concept => $account) {
+            $this->account($con, $concept, 'C', $account, false, true);
         }
     }
 
