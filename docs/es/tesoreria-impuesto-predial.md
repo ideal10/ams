@@ -624,7 +624,7 @@ un selector antes del cargo en el formulario; por defecto es "El".
   omite esta verificación. El flujo de pago de Counter reutiliza una factura
   pendiente que cubra las vigencias solicitadas en lugar de fallar.
 - **Anulación automática**: `treasury:annul-expired-invoices` (programado
-  diariamente en `routes/console.php`) anula las facturas sin
+  todos los días a las 00:30, hora de Bogotá, en `routes/console.php`) anula las facturas sin
   pagar pasada su fecha de vencimiento — ya no pueden pagarse y dejan de
   bloquear la regeneración.
 - **Anulación** (`HasAnnulment`): facturas, facturas autorizadas y
@@ -634,8 +634,11 @@ un selector antes del cargo en el formulario; por defecto es "El".
   un pago electrónico en proceso. `annul()` lo verifica sobre la fila
   bloqueada y `PaymentReconciliationService` bloquea la misma fila, así que un
   pago y una anulación no pueden quedar ambos en firme. Si la anulación llegó
-  primero y la pasarela confirma el pago después, el pago vale y la anulación
-  se deshace. El personal anula solo desde la página del documento
+  primero y la pasarela o un recibo de caja confirma el pago después, el pago
+  vale y la anulación se suspende (`suspended_annulled_at`). Cuando se deshace el
+  último pago del documento, este vuelve a quedar anulado, no pendiente, con su
+  primera fecha; la auditoría conserva quién lo había anulado. Las vigencias que
+  cubre otro documento pagado siguen pagas. El personal anula solo desde la página del documento
   (`POST …/annul`, `POST …/restore`), siempre con confirmación, nunca desde
   un listado.
 

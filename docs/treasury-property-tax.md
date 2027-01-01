@@ -687,8 +687,8 @@ the title in the form; it defaults to "El".
   invoice of the same property. The mass-generation job bypasses the check.
   The Counter payment flow reuses a pending invoice that covers the requested
   years instead of erroring.
-- **Auto-annulment**: `treasury:annul-expired-invoices` (scheduled daily in
-  `routes/console.php`) annuls unpaid invoices past their due date —
+- **Auto-annulment**: `treasury:annul-expired-invoices` (scheduled daily at
+  00:30, Bogotá time, in `routes/console.php`) annuls unpaid invoices past their due date —
   they can no longer be paid and stop blocking regeneration.
 - **Annulment** (`HasAnnulment`): invoices, authorized and persuasive
   invoices, clearance certificates, forgiveness and exemptions are annulled by
@@ -697,7 +697,11 @@ the title in the form; it defaults to "El".
   with an electronic payment in progress. `annul()` checks this on the locked
   row, and `PaymentReconciliationService` locks the same row, so a payment and
   an annulment cannot both win. If the annulment came first and the gateway
-  then confirms the payment, the payment stands and the annulment is undone.
+  or a cash receipt then confirms a payment, the payment stands and the
+  annulment is suspended (`suspended_annulled_at`). When the last payment of the
+  document is undone it is annulled again, not owed, with its first date; the
+  audit trail keeps who had annulled it. Years another paid document covers stay
+  paid.
   Staff annul only from the document's own page (`POST …/annul`,
   `POST …/restore`), always after a confirmation, never from a list.
 

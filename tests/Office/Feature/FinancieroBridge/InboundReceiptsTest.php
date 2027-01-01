@@ -11,7 +11,9 @@ use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Services\Financiero\Treasury\FinancieroPropertyTaxLiquidation;
 use App\Office\Support\Money\MoneyFactory;
+use Database\Factories\Office\Models\OfficeUserFactory;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Queue;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Api\Financiero\Concerns\DeliversBridgeMessages;
 use Tests\TenantTestCase;
 use Throwable;
@@ -305,6 +308,74 @@ class InboundReceiptsTest extends TenantTestCase
         $this->deliver(self::RECEIPTS, self::KEY, $this->receipt(['collected_on' => '2026-12-29']))->assertCreated();
         $this->assertFalse($invoice->fresh()->isAnnulled());
         $this->assertNotNull($invoice->fresh()->paid_at);
+    }
+
+    /**
+     * However Financiero says it, the reversal leaves the invoice as staff had
+     * left it, with the day it was annulled, and sends that to its copy.
+     */
+    #[DataProvider('reversals')]
+    public function test_a_receipt_that_undid_an_annulment_gives_it_back_when_it_is_annulled(string $how): void
+    {
+        $invoice = $this->makeBilledInvoice();
+        $officeUser = OfficeUserFactory::new()->create();
+        $this->travelTo('2026-12-30 03:00:00');
+        $this->actingAs($officeUser, 'office');
+        $invoice->annul();
+        $this->app['auth']->forgetGuards();
+        $this->travelTo('2026-12-30 15:00:00');
+        $this->actAsFinanciero(['property-tax:write']);
+        $this->deliver(self::RECEIPTS, self::KEY, $this->receipt(['collected_on' => '2026-12-29']))->assertCreated();
+        FinancieroPosting::query()->where('operation', 'sync')->update(['status' => FinancieroPostingStatus::POSTED, 'attempts' => 1]);
+        $this->assertSame('P', app(FinancieroPropertyTaxLiquidation::class)->stateFor($invoice->refresh()));
+
+        match ($how) {
+            'by its key' => $this->deliver(self::REVERSALS, self::KEY.':reversal', $this->reversal())->assertOk()->assertJsonPath('reversed', true),
+            'by its number' => $this->deleteJson(self::OFFICE.'payment-receipts/1')->assertOk(),
+            'by its invoice' => $this->deleteJson(self::OFFICE.'invoices/7/payment-receipt')->assertOk(),
+        };
+
+        $invoice->refresh();
+        $this->assertNull($invoice->paid_at);
+        $this->assertSame('2026-12-30 03:00:00', $invoice->annulled_at->toDateTimeString());
+        $this->assertSame([null, null], $invoice->assessments->map(fn ($assessment) => $assessment->record->paid_at)->all());
+
+        $sync = FinancieroPosting::query()->where('operation', 'sync')->latest('booking_cycle')->firstOrFail();
+        $this->assertSame(FinancieroPostingStatus::PENDING, $sync->status);
+        $this->assertSame('N', app(FinancieroPropertyTaxLiquidation::class)->stateFor($invoice));
+
+        $trail = Activity::query()->whereMorphedTo('subject', $invoice)->whereNotNull('attribute_changes->attributes->annulled_at')->oldest('id')->get();
+        $this->assertCount(2, $trail);
+        $this->assertSame($officeUser->id, $trail[0]->causer_id);
+        $this->assertSame([true, $officeUser->id], [$trail[1]->getProperty('annulment_resumed'), $trail[1]->getProperty('annulled_by.causer_id')]);
+        $this->assertNotSame($officeUser->id, $trail[1]->causer_id);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function reversals(): array
+    {
+        return ['by its key' => ['by its key'], 'an older release, by its number' => ['by its number'], 'an older release, by its invoice' => ['by its invoice']];
+    }
+
+    /**
+     * It was annulled because another invoice took its years, and that one was paid.
+     */
+    public function test_the_years_another_invoice_paid_are_not_owed_again(): void
+    {
+        $invoice = $this->makeBilledInvoice();
+        $invoice->annul();
+        $other = Invoice::create([...$invoice->only(['property_id', 'amount', 'due_date']), 'consecutive' => 8, 'years' => [2024]]);
+        $other->assessments()->attach($invoice->assessments->firstWhere('fiscal_year', 2024));
+        PaymentReceipt::record($other, 1310);
+        $this->deliver(self::RECEIPTS, self::KEY, $this->receipt())->assertCreated();
+
+        $this->deliver(self::REVERSALS, self::KEY.':reversal', $this->reversal())->assertOk();
+
+        $this->assertTrue($invoice->fresh()->isAnnulled());
+        $paid = $invoice->assessments()->with('record')->get()->mapWithKeys(fn ($assessment): array => [$assessment->fiscal_year => $assessment->record->paid_at !== null])->all();
+        $this->assertSame([2023 => false, 2024 => true], $paid);
     }
 
     #[DataProvider('prefixes')]

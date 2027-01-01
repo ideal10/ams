@@ -5,13 +5,14 @@ namespace App\Office\Services\Treasury;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyRecord;
+use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -36,7 +37,7 @@ class PaymentReconciliationService
     public function markPaid(Model $payable): void
     {
         DB::transaction(function () use ($payable): void {
-            $this->reinstateAnnulled($payable);
+            $this->suspendAnnulment($payable);
 
             $paidAt = $payable->paid_at ?? now();
 
@@ -53,19 +54,20 @@ class PaymentReconciliationService
 
     /**
      * A paid document is never annulled. When the annulment came first (the
-     * payer was still at the gateway), the money already moved, so the payment
-     * stands and the annulment is undone.
+     * payer was still at the gateway, or the cash desk's receipt was on its
+     * way), the money already moved, so the payment stands. The annulment is
+     * in force again if that payment is undone.
      */
-    private function reinstateAnnulled(Model $payable): void
+    private function suspendAnnulment(Model $payable): void
     {
-        if (! in_array(HasAnnulment::class, class_uses_recursive($payable), true)) {
+        if (! $this->isInvoice($payable)) {
             return;
         }
 
         $payable->refreshLocked();
 
         if ($payable->isAnnulled()) {
-            $payable->reinstate();
+            $payable->suspendAnnulment();
 
             Log::warning('An annulled document was paid; its annulment was undone.', [
                 'document_type' => $payable->getMorphClass(),
@@ -76,19 +78,23 @@ class PaymentReconciliationService
     }
 
     /**
-     * One of its payments was undone. It stays paid while another stands, and
+     * One of its payments was undone. It stays paid while another stands. With
+     * none it is owed again, or annulled, if it was before a payment undid that.
      * Financiero is told either way: it may have opened its own copy again.
      */
     public function markUnpaid(Model $payable): void
     {
         DB::transaction(function () use ($payable): void {
             // Its lock first: payments of it that are undone at once are judged one after the other.
-            $payable->newQueryWithoutScopes()->whereKey($payable->getKey())->lockForUpdate()->value($payable->getKeyName());
+            $this->isInvoice($payable)
+                ? $payable->refreshLocked()
+                : $payable->newQueryWithoutScopes()->whereKey($payable->getKey())->lockForUpdate()->value($payable->getKeyName());
 
             if ($this->standingPayment($payable) === null) {
-                $payable->forceFill(['paid_at' => null])->save();
+                $this->isInvoice($payable) ? $payable->saveUnpaid() : $payable->forceFill(['paid_at' => null])->save();
 
                 $this->propertyRecordsFor($payable)->whereNotNull('paid_at')->get()
+                    ->diff($this->recordsPaidByOthers($payable))
                     ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => null]));
             }
 
@@ -118,9 +124,31 @@ class PaymentReconciliationService
      */
     private function syncFinancieroLiquidation(Model $payable): void
     {
-        if ($payable instanceof Invoice || $payable instanceof AuthorizedInvoice) {
+        if ($this->isInvoice($payable)) {
             $this->postings->sync($payable);
         }
+    }
+
+    private function isInvoice(Model $payable): bool
+    {
+        return $payable instanceof Invoice || $payable instanceof AuthorizedInvoice;
+    }
+
+    /**
+     * The records of its years that another paid document covers as well: what
+     * replaced an annulled invoice, say.
+     *
+     * @return Collection<int, PropertyRecord>
+     */
+    private function recordsPaidByOthers(Model $payable): Collection
+    {
+        $covers = fn (Builder $assessments): Builder => $assessments->whereIn('record_id', $this->propertyRecordsFor($payable)->select('id'));
+
+        return collect([Invoice::class, AuthorizedInvoice::class, Agreement::class])
+            ->flatMap(fn (string $model): Collection => $model::query()->whereNotNull('paid_at')->whereHas('assessments', $covers)->with('assessments.record')->get())
+            ->reject(fn (Model $document): bool => $document->is($payable))
+            ->flatMap(fn (Model $document): Collection => $document->assessments->pluck('record'))
+            ->filter();
     }
 
     private function propertyRecordsFor(Model $payable): Builder

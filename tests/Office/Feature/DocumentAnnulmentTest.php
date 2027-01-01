@@ -114,6 +114,59 @@ class DocumentAnnulmentTest extends TenantTestCase
         $this->assertFalse($invoice->fresh()->isAnnulled());
     }
 
+    /**
+     * @param  class-string<Invoice|AuthorizedInvoice>  $class
+     */
+    #[DataProvider('payableInvoices')]
+    public function test_an_online_payment_undone_leaves_annulled_what_was_annulled(string $class): void
+    {
+        $invoice = $this->makeInvoice($class);
+        $payment = $this->makePayment($invoice);
+        $annulledAt = now()->subDays(3)->startOfSecond();
+        DB::table($invoice->getTable())->where('id', $invoice->id)->update(['annulled_at' => $annulledAt]);
+
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+        $this->assertEquals([null, $annulledAt], [$invoice->fresh()->annulled_at, $invoice->fresh()->suspended_annulled_at]);
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+
+        $invoice->refresh();
+        $this->assertNull($invoice->paid_at);
+        $this->assertEquals([$annulledAt, null], [$invoice->annulled_at, $invoice->suspended_annulled_at]);
+    }
+
+    /**
+     * @param  class-string<Invoice|AuthorizedInvoice>  $class
+     */
+    #[DataProvider('payableInvoices')]
+    public function test_it_is_annulled_again_only_when_no_payment_of_it_stands(string $class): void
+    {
+        $invoice = $this->makeInvoice($class);
+        $payment = $this->makePayment($invoice);
+        DB::table($invoice->getTable())->where('id', $invoice->id)->update(['annulled_at' => now()]);
+        $receipt = PaymentReceipt::record($invoice, 100000);
+        $payment->updateStatus(TransactionStatus::SUCCEEDED);
+
+        $receipt->reverse();
+        $this->assertNotNull($invoice->fresh()->paid_at);
+        $this->assertFalse($invoice->fresh()->isAnnulled());
+
+        $payment->updateStatus(TransactionStatus::CANCELLED);
+        $this->assertNull($invoice->fresh()->paid_at);
+        $this->assertTrue($invoice->fresh()->isAnnulled());
+    }
+
+    public function test_an_invoice_that_was_in_force_when_paid_is_owed_again(): void
+    {
+        $invoice = $this->makeInvoice(Invoice::class);
+        $invoice->annul();
+        $invoice->reinstate();
+
+        PaymentReceipt::record($invoice, 100000)->reverse();
+
+        $this->assertNull($invoice->fresh()->paid_at);
+        $this->assertFalse($invoice->fresh()->isAnnulled());
+    }
+
     public function test_the_migration_keeps_the_annulment_dates_both_ways(): void
     {
         $invoice = $this->makeInvoice(Invoice::class);

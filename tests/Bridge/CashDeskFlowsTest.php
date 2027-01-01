@@ -104,6 +104,32 @@ class CashDeskFlowsTest extends BridgeTestCase
         $this->assertEverythingIsTold();
     }
 
+    /** Annulled in AMS while its receipt was on its way: the receipt is taken, and once it is annulled nothing is owed. */
+    public function test_annulling_the_receipt_of_an_annulled_invoice_leaves_it_annulled(): void
+    {
+        $invoice = $this->invoice();
+        $this->work();
+        $this->toAms->loseNextCallTo('/payment-receipts');
+        $receipt = $this->collect($invoice)['receipt'];
+        $invoice->refresh()->annul();
+        $annulledAt = $invoice->annulled_at->toDateTimeString();
+        $this->work();
+        $this->assertSame(['P'], array_column($this->copies(), 'estado'), 'The desk did collect it.');
+
+        $this->deliverWhatIsOwed();
+        $this->assertPaid($invoice, [$receipt]);
+        $this->assertFalse($invoice->fresh()->isAnnulled());
+
+        $this->financiero->annul($receipt);
+        $this->deliverWhatIsOwed();
+
+        $this->assertPaid($invoice, []);
+        $this->assertSame($annulledAt, $invoice->fresh()->annulled_at?->toDateTimeString());
+        $this->assertSame(['N'], array_column($this->copies(), 'estado'));
+        $this->assertBooked([]);
+        $this->assertEverythingIsTold();
+    }
+
     /** Both notices are late, and the document is collected again meanwhile. */
     public function test_late_notices_leave_the_last_receipt_standing(): void
     {

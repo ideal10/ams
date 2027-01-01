@@ -184,8 +184,9 @@ class ComparisonTest extends BridgeTestCase
 
     /**
      * AMS annuls an invoice the cash desk had collected and was still to tell,
-     * and the receipt is annulled there too. A receipt undoes the annulment of
-     * what it paid, so the invoice ends owed again, in both.
+     * and the receipt is annulled there too, before AMS has heard of it. The
+     * receipt and its annulment arrive together, and the invoice ends annulled
+     * in both.
      */
     public function test_an_invoice_annulled_while_its_receipt_was_on_its_way_ends_the_same_on_both_sides(): void
     {
@@ -200,8 +201,9 @@ class ComparisonTest extends BridgeTestCase
         $this->financiero->annul($receipt);
         $this->deliverWhatIsOwed();
 
-        $this->assertFalse($invoice->refresh()->isAnnulled());
-        $this->assertSame(['S'], array_column($this->copies(), 'estado'));
+        $this->assertTrue($invoice->refresh()->isAnnulled());
+        $this->assertNull($invoice->paid_at);
+        $this->assertSame(['N'], array_column($this->copies(), 'estado'));
         $this->assertBooked([]);
         $this->assertEverythingIsTold();
     }
