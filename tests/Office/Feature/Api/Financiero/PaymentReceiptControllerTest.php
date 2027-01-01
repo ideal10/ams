@@ -13,6 +13,7 @@ use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Ledger\TreasuryLedger;
 use App\Office\Support\Money\MoneyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
@@ -240,5 +241,90 @@ class PaymentReceiptControllerTest extends TenantTestCase
 
         $this->assertNotNull(PaymentReceipt::first()->reversed_at);
         $this->assertNull($authorized->fresh()->paid_at);
+    }
+
+    /**
+     * @param  int  $charge  the document's administrative charge, above its 1310
+     */
+    #[DataProvider('receivedAmounts')]
+    public function test_what_an_older_release_received_may_only_carry_its_fee_or_lack_an_agreements_charge(bool $isAuthorized, int $charge, string $amount, ?string $fee, ?string $shortfall): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $document = $this->makeBilledInvoice(consecutive: 7, administrativeCharge: $charge);
+
+        if ($isAuthorized) {
+            $assessments = $document->assessments()->pluck('property_tax_assessments.id');
+            $attributes = $document->only(['property_id', 'consecutive', 'amount', 'administrative_charge', 'years', 'due_date']);
+            $document->delete();
+            $document = AuthorizedInvoice::create($attributes);
+            $document->assessments()->attach($assessments);
+        }
+
+        $response = $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), [
+            ($isAuthorized ? 'authorized_invoice_consecutive' : 'invoice_consecutive') => 7,
+            'amount' => $amount,
+        ]);
+
+        if ($fee === null) {
+            $response->assertUnprocessable()->assertJsonPath('code', 'data.amount_mismatch')->assertJsonValidationErrors('amount');
+            $this->assertNull($document->fresh()->paid_at);
+
+            return;
+        }
+
+        $response->assertCreated();
+        $this->assertSame(MoneyFactory::toDecimalString($document->amount), MoneyFactory::toDecimalString(PaymentReceipt::sole()->amount));
+        $this->assertSame(
+            ['amount' => MoneyFactory::toDecimalString(MoneyFactory::fromDecimalString($amount)), 'desk_fee' => $fee, 'shortfall' => $shortfall],
+            FinancieroPosting::where('operation', FinancieroPostingOperation::VOUCHER)->sole()->payload,
+        );
+    }
+
+    /**
+     * @return array<string, array{bool, int, string, string|null, string|null}>
+     */
+    public static function receivedAmounts(): array
+    {
+        return [
+            'the document' => [false, 0, '1310.00', '0.00', '0.00'],
+            'its fee' => [false, 0, '6310', '5000.00', '0.00'],
+            'the largest fee' => [false, 0, '101310', '100000.00', '0.00'],
+            'more than a fee' => [false, 0, '101311', null, null],
+            'a peso short' => [false, 0, '1309', null, null],
+            'an invoice without its charge' => [false, 5000, '1310', null, null],
+            'an agreement payment without the charge' => [true, 5000, '1310', '0.00', '5000.00'],
+            'and a peso less per year' => [true, 5000, '1308', '0.00', '5002.00'],
+            'and one less' => [true, 5000, '1307', null, null],
+        ];
+    }
+
+    public function test_an_older_release_that_repeats_a_receipt_gets_the_same_one(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $this->makeBilledInvoice(consecutive: 7);
+        $pay = fn (int $amount, ?int $number = 501) => $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), ['invoice_consecutive' => 7, 'amount' => $amount, 'financiero_receipt_number' => $number]);
+
+        $first = $pay(6310)->assertCreated()->json('id');
+        $pay(6310)->assertOk()->assertJsonPath('id', $first);
+
+        $pay(1310)->assertConflict()->assertJsonPath('code', 'data.document_paid');
+        $pay(6310, 502)->assertConflict()->assertJsonPath('paid_by', 'payment_receipt');
+        $pay(6310, null)->assertConflict();
+        $this->assertSame(1, PaymentReceipt::count());
+
+        PaymentReceipt::sole()->reverse();
+        $this->assertNotSame($first, $pay(6310)->assertCreated()->json('id'));
+    }
+
+    public function test_an_older_release_does_not_pay_an_annulled_invoice(): void
+    {
+        $this->actAsFinanciero(['property-tax:write']);
+        $invoice = $this->makeInvoice(consecutive: 7);
+        $invoice->annul();
+
+        $this->postJson(route('office.api.financiero.property-tax.payment-receipts.store'), ['invoice_consecutive' => 7, 'amount' => 1000])
+            ->assertConflict()->assertJsonPath('code', 'data.document_annulled');
+
+        $this->assertTrue($invoice->fresh()->isAnnulled());
     }
 }

@@ -2,13 +2,18 @@
 
 namespace Tests\Office\Unit;
 
+use App\Office\Enums\Treasury\FinancieroPostingOperation;
+use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
+use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
 
 class PaymentReconciliationServiceTest extends TenantTestCase
@@ -84,5 +89,25 @@ class PaymentReconciliationServiceTest extends TenantTestCase
 
         $record = PropertyRecord::whereIn('id', $recordIds)->first();
         $this->assertSame('2020-01-01 00:00:00', $record->paid_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_it_stays_paid_while_another_payment_stands_and_financiero_is_told(): void
+    {
+        Queue::fake();
+        $invoice = $this->generateInvoice();
+        $recordIds = $invoice->assessments()->pluck('record_id');
+        PaymentReceipt::record($invoice, $invoice->amount);
+        $second = PaymentReceipt::record($invoice, $invoice->amount);
+        FinancieroPosting::query()->where('operation', FinancieroPostingOperation::SYNC)->update(['status' => FinancieroPostingStatus::POSTED]);
+
+        $second->reverse();
+
+        $this->assertNotNull($invoice->fresh()->paid_at);
+        $this->assertSame(0, PropertyRecord::whereIn('id', $recordIds)->whereNull('paid_at')->count());
+        $this->assertSame(1, FinancieroPosting::query()->where('operation', FinancieroPostingOperation::SYNC)->where('status', FinancieroPostingStatus::PENDING)->count());
+
+        PaymentReceipt::query()->whereNull('reversed_at')->sole()->reverse();
+
+        $this->assertNull($invoice->fresh()->paid_at);
     }
 }

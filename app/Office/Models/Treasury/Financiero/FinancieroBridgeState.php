@@ -89,6 +89,6 @@ class FinancieroBridgeState extends Model
         return $this->isPaused()
             || $this->worker_seen_at === null
             || $this->worker_seen_at->lt(now()->subMinutes(self::WORKER_SILENT_MINUTES))
-            || FinancieroPosting::query()->where('status', FinancieroPostingStatus::PENDING)->overdue()->exists();
+            || FinancieroPosting::query()->where('direction', FinancieroPosting::OUT)->where('status', FinancieroPostingStatus::PENDING)->overdue()->exists();
     }
 }

@@ -47,6 +47,23 @@ final readonly class InboundAnswer
     }
 
     /**
+     * @param  bool  $isReversedNow  false when it had been undone before
+     * @param  array<string, mixed>  $extra
+     */
+    public static function reversed(bool $isReversedNow, array $extra): self
+    {
+        return self::done('reversed', 'Reversado.', [$isReversedNow ? 'reversed' : 'already_reversed' => true, ...$extra]);
+    }
+
+    /**
+     * There was nothing to undo. What it would have undone is refused from now on.
+     */
+    public static function nothingToReverse(string $message = 'No había nada contabilizado; queda anotada la reversión.'): self
+    {
+        return self::done('nothing_to_reverse', $message, ['nothing_to_reverse' => true]);
+    }
+
+    /**
      * @param  array<string, mixed>  $extra
      * @param  int|null  $status  when it is not the code's own
      */

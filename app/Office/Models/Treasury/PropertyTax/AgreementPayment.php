@@ -7,6 +7,7 @@ use App\Office\Casts\Treasury\MoneyCast;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\Ledger\LedgerEventKind;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
@@ -91,7 +92,8 @@ class AgreementPayment extends Model
     /**
      * @param  array<string, int|float|string>  $installmentAmounts  installment id => amount covered by this payment, in whole pesos
      * @param  array{payment_method?: string|null, bank_account?: string|null, paid_on?: string|null, concept?: string|null}  $details  how and when the money was collected
-     * @param  bool  $syncToFinanciero  false for historical payments whose books already exist in Financiero
+     * @param  bool  $syncToFinanciero  false for payments whose books already exist in Financiero
+     * @param  FinancieroPosting|null  $message  the message that told of it, when Financiero did; it becomes the payment's posting
      */
     public static function record(
         Agreement $agreement,
@@ -100,8 +102,9 @@ class AgreementPayment extends Model
         ?string $officeUserId = null,
         array $details = [],
         bool $syncToFinanciero = true,
+        ?FinancieroPosting $message = null,
     ): self {
-        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $officeUserId, $details, $syncToFinanciero) {
+        return DB::transaction(function () use ($agreement, $installmentAmounts, $ip, $officeUserId, $details, $syncToFinanciero, $message) {
             // Two abonos at once would both count the same years as covered. Read again once
             // locked, since its amounts per year may have been frozen while this one waited.
             Agreement::query()->whereKey($agreement->getKey())->lockForUpdate()->first();
@@ -133,11 +136,7 @@ class AgreementPayment extends Model
             $installments = $agreement->installments()->whereIn('id', array_keys($installmentAmounts))->get();
 
             foreach ($installments as $installment) {
-                $covered = MoneyFactory::fromDecimalString((string) $installment->payments()
-                    ->whereNull('property_tax_agreement_payments.reversed_at')
-                    ->sum('property_tax_agreement_payment_installments.amount'));
-
-                if ($covered->greaterThanOrEqual($installment->amount)) {
+                if ($installment->paidAmount()->greaterThanOrEqual($installment->amount)) {
                     $installment->forceFill(['paid_at' => $installment->paid_at ?? now()])->save();
                 }
             }
@@ -149,7 +148,7 @@ class AgreementPayment extends Model
             $postings = app(FinancieroPostingRecorder::class);
             $posting = $syncToFinanciero
                 ? $postings->queue($payment, FinancieroPostingOperation::VOUCHER)
-                : $postings->external($payment, ['source' => 'financiero']);
+                : $postings->external($payment, ['source' => 'financiero'], message: $message);
 
             app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $payment, $payment->paid_on ?? $payment->created_at, $officeUserId, $posting);
 
@@ -171,16 +170,20 @@ class AgreementPayment extends Model
             ->exists();
     }
 
-    public function reverse(): void
+    /**
+     * @param  CarbonInterface|null  $reversedOn  the day it was undone; today when null
+     * @return bool whether it was undone now; false when it already was
+     */
+    public function reverse(?CarbonInterface $reversedOn = null): bool
     {
-        DB::transaction(function (): void {
+        return DB::transaction(function () use ($reversedOn): bool {
             Agreement::query()->whereKey($this->agreement_id)->lockForUpdate()->first();
             $reversedAt = static::query()->whereKey($this->getKey())->lockForUpdate()->value('reversed_at');
 
             if ($this->reversed_at !== null || $reversedAt !== null) {
                 $this->reversed_at ??= $reversedAt;
 
-                return;
+                return false;
             }
 
             $this->reversed_at = now();
@@ -202,7 +205,9 @@ class AgreementPayment extends Model
                 bookedBeforeLog: $this->financiero_synced_at !== null || $this->financiero_sync_error !== null,
             );
 
-            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT_REVERSAL, $this, posting: $posting);
+            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT_REVERSAL, $this, $reversedOn, posting: $posting);
+
+            return true;
         });
     }
 

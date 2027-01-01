@@ -31,7 +31,7 @@ class InvoiceSeries
     /**
      * @var array<string, class-string<Invoice|AuthorizedInvoice>>
      */
-    private const MODELS = [
+    public const MODELS = [
         self::KIND_INVOICE => Invoice::class,
         self::KIND_AUTHORIZED_INVOICE => AuthorizedInvoice::class,
     ];

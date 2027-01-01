@@ -237,9 +237,16 @@ class FinancieroPostingRecorder
      * A booking Financiero made first (a cash-desk receipt), with what it was booked as.
      *
      * @param  array<string, mixed>  $reference
+     * @param  FinancieroPosting|null  $message  the message that told of it: the booking's posting, instead of a new one
      */
-    public function external(Model $postable, array $reference, ?Transaction $transaction = null): FinancieroPosting
+    public function external(Model $postable, array $reference, ?Transaction $transaction = null, ?FinancieroPosting $message = null): FinancieroPosting
     {
+        if ($message !== null) {
+            $message->pointTo($postable)->update(['financiero_reference' => $reference]);
+
+            return $message;
+        }
+
         return $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER, $this->nextCycle($postable, FinancieroPostingOperation::VOUCHER), [
             'status' => FinancieroPostingStatus::EXTERNAL,
             'transaction_id' => $transaction?->id,
@@ -371,7 +378,7 @@ class FinancieroPostingRecorder
         return $this->firstOrCreateByKey($key ?? sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle), [
             'type' => $this->type($postable, $operation),
             // A cash-desk receipt is told by Financiero, which booked it.
-            'direction' => $postable instanceof PaymentReceipt ? 'in' : 'out',
+            'direction' => $postable instanceof PaymentReceipt ? FinancieroPosting::IN : FinancieroPosting::OUT,
             'document_number' => $postable->getAttribute('consecutive'),
             'postable_type' => $postable->getMorphClass(),
             'postable_id' => $postable->getKey(),
@@ -393,7 +400,7 @@ class FinancieroPostingRecorder
         }
 
         try {
-            return FinancieroPosting::query()->create(['idempotency_key' => $key, 'direction' => 'out', 'requested_by' => auth('office')->id(), ...$attributes]);
+            return FinancieroPosting::query()->create(['idempotency_key' => $key, 'direction' => FinancieroPosting::OUT, 'requested_by' => auth('office')->id(), ...$attributes]);
         } catch (UniqueConstraintViolationException) {
             // A locking read: the row may be newer than this transaction's snapshot.
             return FinancieroPosting::query()->where('idempotency_key', $key)->lockForUpdate()->firstOrFail();

@@ -9,6 +9,7 @@ use App\Office\Exceptions\Treasury\PropertyTaxDebtOutOfRangeException;
 use App\Office\Exceptions\Treasury\PropertyTaxInvalidNoticeYearsException;
 use App\Office\Exceptions\Treasury\PropertyTaxOutstandingDebtException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Office\Exceptions\Treasury\PropertyTaxYearsNotOpenException;
 use App\Office\Helpers\Treasury\AssessmentLiquidationTable;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
@@ -29,6 +30,7 @@ use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -265,6 +267,30 @@ class PropertyTaxDocumentGenerationService
             throw new PropertyTaxPendingInvoiceOverlapException(
                 'exceptions.office.treasury.property_tax.pending_invoice_overlap',
                 ['consecutive' => $pending->consecutive],
+            );
+        }
+    }
+
+    /**
+     * An account statement stays as it was issued, so its years may have been
+     * paid or settled since.
+     *
+     * @param  array<Assessment>  $assessments
+     *
+     * @throws PropertyTaxYearsNotOpenException
+     */
+    protected function assertStillOwed(array $assessments): void
+    {
+        $years = PropertyRecord::query()
+            ->whereIn('id', array_map(fn (Assessment $assessment): string => $assessment->record_id, $assessments))
+            ->where(fn (Builder $query) => $query->whereNotNull('paid_at')->orWhereNotNull('settled_at'))
+            ->lockForUpdate()
+            ->pluck('fiscal_year');
+
+        if ($years->isNotEmpty()) {
+            throw new PropertyTaxYearsNotOpenException(
+                'exceptions.office.treasury.property_tax.years_not_outstanding',
+                ['years' => $years->unique()->sort()->implode(', ')],
             );
         }
     }
@@ -545,14 +571,17 @@ class PropertyTaxDocumentGenerationService
      * overlap rule applies and Financiero gets a copy of it.
      *
      * @param  array<string>|null  $assessmentIds  Subset of the statement's assessment IDs to invoice; null invoices all of them.
+     * @param  bool  $chargesAdministration  false for the years an agreement's payment settles, since agreements carry no administrative charge
      *
      * @throws PropertyTaxCalculationException
+     * @throws PropertyTaxYearsNotOpenException when one of the years is no longer owed
      * @throws PropertyTaxPendingInvoiceOverlapException
      */
     public function generateAuthorizedInvoiceFromAccountStatement(
         AccountStatement $accountStatement,
         ?array $assessmentIds = null,
         ?CarbonInterface $now = null,
+        bool $chargesAdministration = true,
     ): AuthorizedInvoice {
         $now ??= Carbon::now();
 
@@ -571,7 +600,7 @@ class PropertyTaxDocumentGenerationService
             : $now->copy()->addDays(30);
 
         $years = array_map(fn (Assessment $a) => $a->fiscal_year, $assessments);
-        $charge = $this->wholeAdministrativeCharge($assessments);
+        $charge = $chargesAdministration ? $this->wholeAdministrativeCharge($assessments) : null;
         $yearAmounts = YearAmounts::copy($accountStatement->yearAmounts(), $years, $charge);
         $amounts = ['amount' => YearAmounts::total($yearAmounts), 'administrative_charge' => $charge, 'year_amounts' => $yearAmounts];
 
@@ -579,6 +608,7 @@ class PropertyTaxDocumentGenerationService
             // Same pending-invoice rule as regular invoices: serialize generations
             // for the property so the overlap check and the insert cannot interleave.
             $property = Property::query()->whereKey($accountStatement->property_id)->lockForUpdate()->firstOrFail();
+            $this->assertStillOwed($assessments);
             $this->assertNoPendingInvoiceOverlap($property, $years, $now);
 
             $consecutive = AuthorizedInvoice::nextConsecutive(siblings: [Invoice::class]);

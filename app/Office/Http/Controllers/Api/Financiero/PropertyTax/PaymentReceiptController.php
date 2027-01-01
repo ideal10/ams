@@ -3,28 +3,35 @@
 namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
-use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
-use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Services\Financiero\Bridge\Contract;
+use App\Office\Services\Financiero\Bridge\Inbound\CashReceipts;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
+/**
+ * The cash receipts of property tax invoices. Financiero names an invoice by
+ * its `consecutive` (its `idpredial` / `id_recaudo`), not by the AMS ULID.
+ */
 class PaymentReceiptController extends Controller
 {
+    public function __construct(private CashReceipts $receipts) {}
+
     /**
-     * financiero identifies invoices/authorized invoices by their
-     * `consecutive` (its `idpredial` / `id_recaudo`), not the AMS ULID. It may
-     * send its own cash receipt number and how the money splits over fiscal
-     * years and concepts (`allocation`); when it does, the allocation must
-     * settle the document, and the ledger keeps that split instead of its own.
+     * A Financiero from before the contract sends the amount and, if it wants,
+     * its own receipt number and how the money splits over fiscal years and
+     * concepts (`allocation`), which the ledger then keeps.
      */
     public function store(Request $request): JsonResponse
     {
         $request->user()->tokenCan('property-tax:write') || abort(403);
+
+        if (Contract::isSpokenBy($request)) {
+            return $this->receipts->record($request)->toResponse();
+        }
 
         $validated = $request->validate([
             'invoice_consecutive' => 'required_without:authorized_invoice_consecutive|nullable|integer|exists:property_tax_invoices,consecutive',
@@ -38,54 +45,21 @@ class PaymentReceiptController extends Controller
             'allocation.*.amount' => 'required|numeric|min:0',
         ]);
 
-        $payable = isset($validated['authorized_invoice_consecutive'])
-            ? AuthorizedInvoice::notAnnulled()->where('consecutive', $validated['authorized_invoice_consecutive'])->firstOrFail()
-            : Invoice::notAnnulled()->where('consecutive', $validated['invoice_consecutive'])->firstOrFail();
-
-        if (isset($validated['allocation'])) {
-            $this->assertAllocationSettles($payable, (float) $validated['amount'], $validated['allocation']);
-        }
-
-        $receipt = PaymentReceipt::record(
-            $payable,
-            $validated['amount'],
-            $validated['ip'] ?? $request->ip(),
-            financieroReceiptNumber: $validated['financiero_receipt_number'] ?? null,
-            allocation: $validated['allocation'] ?? null,
+        [$receipt, $isNew] = $this->receipts->recordFromOldRelease(
+            isset($validated['authorized_invoice_consecutive']) ? InvoiceSeries::KIND_AUTHORIZED_INVOICE : InvoiceSeries::KIND_INVOICE,
+            (int) ($validated['authorized_invoice_consecutive'] ?? $validated['invoice_consecutive']),
+            $validated,
+            $request->ip(),
         );
 
-        return response()->json($receipt, 201);
+        return response()->json($receipt, $isNew ? 201 : 200);
     }
 
-    /**
-     * A receipt that says how its money splits over fiscal years and concepts
-     * must add up to its amount and settle every year of the document: AMS
-     * does not take partial payments yet, so each year's allocation must
-     * equal what Financiero was told the year costs (whole pesos).
-     *
-     * @param  list<array{fiscal_year: int, concept: string, amount: numeric}>  $allocation
-     */
-    private function assertAllocationSettles(Invoice|AuthorizedInvoice $payable, float $amount, array $allocation): void
+    public function reverse(Request $request): JsonResponse
     {
-        $allocated = collect($allocation)->groupBy('fiscal_year')->map(fn ($lines) => round($lines->sum('amount'), 2));
+        $request->user()->tokenCan('property-tax:write') || abort(403);
 
-        if (round($allocated->sum(), 2) !== round($amount, 2)) {
-            throw ValidationException::withMessages(['allocation' => "The allocation ({$allocated->sum()}) does not add up to the amount ({$amount})."]);
-        }
-
-        $payable->load(['assessments.details', 'assessments.record']);
-        $owed = collect($payable->yearAmounts())
-            ->mapWithKeys(fn (array $year) => [$year['fiscal_year'] => (float) $year['total']]);
-
-        if ($allocated->keys()->sort()->values()->all() !== $owed->keys()->sort()->values()->all()) {
-            throw ValidationException::withMessages(['allocation' => 'The allocation must cover exactly the fiscal years of the document: '.$owed->keys()->implode(', ').'.']);
-        }
-
-        foreach ($owed as $fiscalYear => $total) {
-            if (round($allocated[$fiscalYear], 2) !== round($total, 2)) {
-                throw ValidationException::withMessages(['allocation' => "Fiscal year {$fiscalYear} is allocated {$allocated[$fiscalYear]} but owes {$total}; partial payments are not supported."]);
-            }
-        }
+        return $this->receipts->reverse($request)->toResponse();
     }
 
     public function destroy(Request $request, int $consecutive): JsonResponse

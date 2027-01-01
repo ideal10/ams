@@ -21,7 +21,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * One message between AMS and Financiero, mostly a booking AMS owes its
  * Contabilidad for a payment or settlement (the postable), with its status and
  * every attempt to send it. Written by `FinancieroPostingRecorder`, sent by
- * `ProcessFinancieroPosting`.
+ * `ProcessFinancieroPosting`. The ones Financiero sends are written and applied
+ * by `InboundMessages`; only Financiero sends those again.
  *
  * @property string $id
  * @property string|null $type The message, by its name in the contract (`BridgeMessage::TYPE`)
@@ -58,6 +59,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class FinancieroPosting extends Model
 {
     use HasUlids;
+
+    /** The two values of `direction`. */
+    public const string OUT = 'out';
+
+    public const string IN = 'in';
 
     /** Minutes after which a posting still `PROCESSING` is taken for a worker that died. */
     public const STALE_AFTER_MINUTES = 15;
@@ -107,6 +113,17 @@ class FinancieroPosting extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(OfficeUser::class, 'requested_by');
+    }
+
+    /**
+     * Says which document it is about, once a message Financiero sent found it
+     * or created it. Left for the caller to save.
+     */
+    public function pointTo(Model $postable): static
+    {
+        $this->postable()->associate($postable);
+
+        return $this->fill(['document_number' => $postable->getAttribute('consecutive')]);
     }
 
     /**
@@ -169,7 +186,7 @@ class FinancieroPosting extends Model
      */
     public function scopeStalled(Builder $query, int $pendingMinutes = 10): void
     {
-        $query->where(fn (Builder $query) => $query
+        $query->where('direction', self::OUT)->where(fn (Builder $query) => $query
             ->where(fn (Builder $query) => $query
                 ->where('status', FinancieroPostingStatus::PENDING)
                 ->whereRaw('coalesce(next_attempt_at, updated_at) <= ?', [now()->subMinutes($pendingMinutes)]))
@@ -183,8 +200,8 @@ class FinancieroPosting extends Model
      */
     public function isSendable(): bool
     {
-        return $this->status === FinancieroPostingStatus::PENDING
-            || ($this->status === FinancieroPostingStatus::PROCESSING && $this->isStale());
+        return $this->direction === self::OUT
+            && ($this->status === FinancieroPostingStatus::PENDING || ($this->status === FinancieroPostingStatus::PROCESSING && $this->isStale()));
     }
 
     /**
@@ -192,7 +209,7 @@ class FinancieroPosting extends Model
      */
     public function isRetryable(): bool
     {
-        if ($this->operation === FinancieroPostingOperation::MANUAL_BOOKING) {
+        if ($this->operation === FinancieroPostingOperation::MANUAL_BOOKING || $this->direction === self::IN) {
             return false;
         }
 

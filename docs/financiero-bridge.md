@@ -152,7 +152,8 @@ Everything AMS owes Financiero is a row in `financiero_postings`
 (`FinancieroPosting`), written in the same database transaction as the
 payment or document it is about (an outbox), so a lost job never loses it. Each
 posting has an operation (`voucher`, `voucher_reversal`, `manual_booking`, `sync`
-for an invoice's copy, `audit` for a payroll sheet's audit line), a
+for an invoice's copy, `audit` for a payroll sheet's audit line, `issue` and
+`annulment` for the invoices Financiero asks for), a
 status and a unique `idempotency_key` (`{morph}:{id}:{operation}:{cycle}`). The
 cycle (`booking_cycle`) counts how many times the document was booked and
 reversed before: a voucher and its reversal share one, and the next voucher (a
@@ -253,6 +254,48 @@ still run. If the backfill ran
 while one was queued, its posting looks settled (`external` or `posted`) but has
 no attempts, and the job sends it anyway
 (`FinancieroPostingRecorder::queueFromLegacyJob()`); Financiero is idempotent.
+
+### Messages from Financiero
+
+Financiero sends AMS its cash receipts, the abonos it collects and the authorized
+invoices a screen of its needs. One that speaks the contract (`X-Bridge-Contract`)
+gives each message a key (`Idempotency-Key`, `fin:...`), and `InboundMessages` takes it
+in two steps: the message is written in the posting log with `direction = 'in'` and
+committed, then applied in a transaction that locks that row.
+
+| Message | Route (`property-tax/...`) | Applied by |
+|---|---|---|
+| `payment_receipt`, `payment_receipt_reversal` | `POST payment-receipts`, `POST payment-receipt-reversals` | `CashReceipts` |
+| `authorized_invoice`, `invoice_annulment` | `POST authorized-invoices`, `POST invoice-annulments` | `AuthorizedInvoices` |
+| `agreement_payment`, `agreement_payment_reversal` | `POST agreement-payments`, `POST agreement-payment-reversals` | `AgreementPayments` |
+
+- **Once each.** A message that was applied (`external`) gets the same answer again,
+  with `replayed: true`; the same key with another content is a
+  `data.idempotency_conflict`. A refused one is applied again when it comes back, so
+  correcting the cause is enough. `data.*` leaves it `failed`, anything else `pending`.
+  Only Financiero sends it again: AMS neither retries nor sweeps these rows.
+- **The undo may come first.** A reversal or annulment that finds nothing answers
+  `nothing_to_reverse` and stays as a mark: the message it undoes is then refused with
+  `data.booking_reversed`. It looks for the message by key. Without one it looks for what
+  an older release recorded, and never undoes another receipt of the same invoice.
+- **A receipt pays the whole document.** `amount` is the document and `allocation` its
+  amounts per year and concept, in whole pesos; `received` may differ only by
+  `desk_fee` and `adjustment` (`short` or `excess`), and these three may have cents. A paid document answers `data.document_paid` with
+  `paid_by`. One annulled takes only what was collected up to the day it was annulled,
+  and that undoes the annulment.
+- **A document with two payments stays paid** until both are undone
+  (`PaymentReconciliationService::standingPayment()`).
+- **Authorized invoices** are refused for years already paid, settled or in another
+  pending invoice (`data.years_not_open`). `purpose: agreement_payment` leaves out the
+  administrative charge, which agreements do not have.
+- **Older releases** send no key and keep their answers. Their receipt may carry up to
+  100,000 pesos above the document (Financiero's own fee) and, only on an authorized
+  invoice, lack its administrative charge and a peso per year. What they sent is kept in
+  the posting's `payload`. The same receipt again answers 200 with the first one; any
+  other on a paid document is a 409.
+
+Every error of these routes has the contract's envelope (`InboundErrors`), and an entity
+may make 600 requests a minute.
 
 ### Who Financiero is told about (`user_document`)
 
@@ -504,10 +547,10 @@ gen-1 tables. Money is sent as whole-peso strings and years use the names of
 
 A property tax cash receipt's `id_recaudo` can be an invoice, an AMS agreement
 payment or a gen-1 agreement, so financiero looks each kind up separately.
-`POST payment-receipts` also takes financiero's `financiero_receipt_number`
-and an optional `allocation` (fiscal_year, concept, amount); an allocation must
-add up to the amount and settle every year of the document, since partial
-payments are not supported yet.
+From a release before the contract, `POST payment-receipts` also takes
+`financiero_receipt_number` and an optional `allocation` (fiscal_year, concept,
+amount), which must add up to the amount and settle every year of the document:
+partial payments are not supported. See "Messages from Financiero".
 
 ### Health checks and admin overview
 

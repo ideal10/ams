@@ -46,8 +46,10 @@ Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrela
         Route::get('account-statements/{consecutive}', [AccountStatementController::class, 'show'])->name('account-statements.show');
         Route::get('properties/{property}/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
         Route::get('properties/{property}/owners', [PropertyOwnerController::class, 'index'])->name('owners.index');
+        Route::post('invoice-annulments', [InvoiceController::class, 'annul'])->name('invoices.annul');
         Route::delete('invoices/{consecutive}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
         Route::post('payment-receipts', [PaymentReceiptController::class, 'store'])->name('payment-receipts.store');
+        Route::post('payment-receipt-reversals', [PaymentReceiptController::class, 'reverse'])->name('payment-receipts.reverse');
         Route::delete('payment-receipts/{consecutive}', [PaymentReceiptController::class, 'destroy'])->name('payment-receipts.destroy');
         Route::delete('invoices/{invoiceConsecutive}/payment-receipt', [PaymentReceiptController::class, 'destroyForInvoice'])->name('payment-receipts.destroy_for_invoice');
         Route::post('authorized-invoices', [AuthorizedInvoiceController::class, 'store'])->name('authorized-invoices.store');
@@ -55,6 +57,7 @@ Route::name('financiero.')->prefix('financiero')->middleware([ShareBridgeCorrela
         Route::get('agreements/{consecutive}', [AgreementController::class, 'show'])->name('agreements.show');
         Route::post('agreements/{consecutive}/annul', [AgreementController::class, 'annul'])->name('agreements.annul');
         Route::post('agreement-payments', [AgreementPaymentController::class, 'store'])->name('agreement-payments.store');
+        Route::post('agreement-payment-reversals', [AgreementPaymentController::class, 'reverse'])->name('agreement-payments.reverse');
         Route::delete('agreement-payments/{consecutive}', [AgreementPaymentController::class, 'destroy'])->name('agreement-payments.destroy');
         Route::get('exogena-1476', [ExogenaReportController::class, 'index'])->name('exogena-1476.index');
         Route::get('concepts/environmental', [ConceptController::class, 'environmental'])->name('concepts.environmental');

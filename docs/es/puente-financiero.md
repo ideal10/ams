@@ -169,7 +169,8 @@ jobs `PostAgreementPaymentVoucher`, `PostSettlementVoucher`,
 `PostElectronicPaymentVoucher` y `SyncPropertyTaxLiquidation`, que quedan una versión
 más solo para los que ya estaban en cola al desplegar. Cada una tiene una operación
 (`voucher`, `voucher_reversal`, `manual_booking`, `sync` para la copia de una factura,
-`audit` para la auditoría de una planilla), un estado, una `idempotency_key` única y un ciclo
+`audit` para la auditoría de una planilla, `issue` y `annulment` para las facturas que
+Financiero pide), un estado, una `idempotency_key` única y un ciclo
 (`booking_cycle`): cuántas veces se contabilizó y reversó antes el documento. Un
 comprobante y su reversa comparten ciclo; el siguiente comprobante usa el
 siguiente.
@@ -243,6 +244,49 @@ que llegó de Financiero.
 entorno: da a los documentos sin pagar anteriores a los pesos enteros sus valores por
 vigencia y vuelve a enviar las facturas abiertas. Ver `tesoreria-impuesto-predial.md`,
 "Pesos enteros por vigencia".
+
+### Mensajes de Financiero
+
+Financiero le envía a AMS sus recibos de caja, los abonos que recauda y el pedido de las
+facturas autorizadas que una de sus pantallas necesita. El que habla el contrato
+(`X-Bridge-Contract`) le da a cada mensaje una clave (`Idempotency-Key`, `fin:...`), e
+`InboundMessages` lo recibe en dos pasos: lo escribe en el registro de contabilizaciones
+con `direction = 'in'` y lo confirma, y luego lo aplica en una transacción que bloquea
+esa fila.
+
+| Mensaje | Ruta (`property-tax/...`) | Lo aplica |
+|---|---|---|
+| `payment_receipt`, `payment_receipt_reversal` | `POST payment-receipts`, `POST payment-receipt-reversals` | `CashReceipts` |
+| `authorized_invoice`, `invoice_annulment` | `POST authorized-invoices`, `POST invoice-annulments` | `AuthorizedInvoices` |
+| `agreement_payment`, `agreement_payment_reversal` | `POST agreement-payments`, `POST agreement-payment-reversals` | `AgreementPayments` |
+
+- **Cada uno una sola vez.** Uno ya aplicado (`external`) recibe la misma respuesta, con
+  `replayed: true`; la misma clave con otro contenido es un `data.idempotency_conflict`.
+  Uno rechazado se aplica cuando vuelve a llegar, así que basta corregir la causa. Con
+  `data.*` queda `failed`, con cualquier otro código `pending`. Solo Financiero lo
+  reenvía: AMS no reintenta ni barre estas filas.
+- **La reversa puede llegar primero.** Una reversa o anulación que no encuentra nada
+  responde `nothing_to_reverse` y queda como marca: el mensaje que deshace se rechaza
+  después con `data.booking_reversed`. Lo busca por su clave. Si no lo hay, busca lo que
+  registró una versión anterior, y nunca deshace otro recibo de la misma factura.
+- **Un recibo paga todo el documento.** `amount` es el documento y `allocation` sus
+  valores por vigencia y concepto, en pesos enteros; `received` solo puede diferir por
+  `desk_fee` y `adjustment` (`short` o `excess`), y estos tres pueden traer centavos. Un documento pagado responde `data.document_paid`
+  con `paid_by`. Uno anulado solo recibe lo recaudado hasta el día de su anulación, y eso
+  deshace la anulación.
+- **Un documento con dos pagos sigue pagado** hasta que se deshagan ambos
+  (`PaymentReconciliationService::standingPayment()`).
+- **Las facturas autorizadas** se rechazan para vigencias ya pagadas, saldadas o en otra
+  factura pendiente (`data.years_not_open`). `purpose: agreement_payment` deja por fuera
+  el cobro administrativo, que los acuerdos no tienen.
+- **Las versiones anteriores** no envían clave y conservan sus respuestas. Su recibo puede
+  traer hasta 100.000 pesos por encima del documento (el cobro propio de Financiero) y,
+  solo en una factura autorizada, omitir el cobro administrativo y un peso por vigencia.
+  Lo que enviaron queda en el `payload`. El mismo recibo otra vez responde 200 con el
+  primero; cualquier otro sobre un documento pagado es un 409.
+
+Todo error de estas rutas lleva el sobre del contrato (`InboundErrors`), y una entidad
+puede hacer 600 solicitudes por minuto.
 
 ### Los valores son pesos enteros
 
@@ -477,10 +521,10 @@ bruto y `_interest_discount`, más `incentive_discount`, `street_lighting`,
 
 El `id_recaudo` de un recibo de caja predial puede ser una factura, un abono de
 AMS o un acuerdo gen-1, así que financiero busca cada tipo por separado.
-`POST payment-receipts` además recibe el `financiero_receipt_number` de
-financiero y una `allocation` opcional (fiscal_year, concept, amount); la
-distribución debe sumar el valor y saldar cada vigencia del documento, ya que
-los pagos parciales aún no se admiten.
+De una versión anterior al contrato, `POST payment-receipts` además recibe
+`financiero_receipt_number` y una `allocation` opcional (fiscal_year, concept,
+amount), que debe sumar el valor y saldar cada vigencia del documento: los pagos
+parciales no se admiten. Ver "Mensajes de Financiero".
 
 ### Chequeos de salud y vista general en Admin
 

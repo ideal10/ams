@@ -156,8 +156,8 @@ class AgreementControllerTest extends TenantTestCase
 
         $this->postJson(route('office.api.financiero.property-tax.agreement-payments.store'), [
             'agreement_consecutive' => Agreement::sole()->consecutive,
-            'installments' => [['number' => 1, 'amount' => 499.5]],
-        ], ['X-Bridge-Contract' => '1'])->assertJsonValidationErrors('installments.0.amount');
+            'installments' => [['number' => 1, 'amount' => '499.50']],
+        ], ['X-Bridge-Contract' => '1', 'Idempotency-Key' => 'fin:agreement-payment:61:0'])->assertJsonValidationErrors('installments.0.amount');
     }
 
     public function test_store_rejects_installments_that_do_not_sum_to_the_total(): void

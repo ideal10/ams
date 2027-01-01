@@ -6,6 +6,7 @@ use App\Exceptions\TranslatableException;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Exceptions\Treasury\DocumentAnnulmentException;
 use App\Office\Exceptions\Treasury\PropertyTaxPendingInvoiceOverlapException;
+use App\Office\Exceptions\Treasury\PropertyTaxYearsNotOpenException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Database\LostConnectionDetector;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -49,7 +50,7 @@ class InboundErrors
             $e instanceof InboundRefusal => $e->answer,
             $e instanceof ValidationException => InboundAnswer::refused('data.payload_invalid', $e->getMessage(), ['errors' => $e->errors()], $e->status),
             $e instanceof TranslatableException => InboundAnswer::refused(match (true) {
-                $e instanceof PropertyTaxPendingInvoiceOverlapException => 'data.years_not_open',
+                $e instanceof PropertyTaxPendingInvoiceOverlapException, $e instanceof PropertyTaxYearsNotOpenException => 'data.years_not_open',
                 $e instanceof DocumentAnnulmentException => 'data.document_paid',
                 default => 'data.payload_invalid',
             }, $e->getMessage(), ['error' => $e->getMessage(), 'error_key' => $e->translationKey()]),

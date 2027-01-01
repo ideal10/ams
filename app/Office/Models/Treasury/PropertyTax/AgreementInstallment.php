@@ -3,12 +3,14 @@
 namespace App\Office\Models\Treasury\PropertyTax;
 
 use App\Office\Casts\Treasury\MoneyCast;
+use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Money\Money;
 
 /**
  * Property Tax Agreement Installment ("cuota")
@@ -21,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $agreement_id
  * @property int $number
  * @property CarbonInterface $due_date
- * @property float $amount
+ * @property Money $amount
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
@@ -56,5 +58,15 @@ class AgreementInstallment extends Model
             'agreement_installment_id',
             'agreement_payment_id',
         )->withPivot('amount')->withTimestamps();
+    }
+
+    /**
+     * What its standing payments cover of it.
+     */
+    public function paidAmount(): Money
+    {
+        return MoneyFactory::fromDecimalString((string) $this->payments()
+            ->whereNull('property_tax_agreement_payments.reversed_at')
+            ->sum('property_tax_agreement_payment_installments.amount'));
     }
 }

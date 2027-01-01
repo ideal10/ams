@@ -93,6 +93,7 @@ class FinancieroPostingOrder
         if ($posting->operation === FinancieroPostingOperation::SYNC || $posting->operation === FinancieroPostingOperation::AUDIT) {
             return $this->siblings($posting)
                 ->where('booking_cycle', '>', $posting->booking_cycle)
+                ->where('direction', FinancieroPosting::OUT)
                 ->where('status', FinancieroPostingStatus::PENDING)
                 ->orderBy('booking_cycle')
                 ->first();
@@ -103,6 +104,7 @@ class FinancieroPostingOrder
         return $this->siblings($posting)
             ->where('operation', $isVoucher ? FinancieroPostingOperation::VOUCHER_REVERSAL : FinancieroPostingOperation::VOUCHER)
             ->where('booking_cycle', $isVoucher ? $posting->booking_cycle : $posting->booking_cycle + 1)
+            ->where('direction', FinancieroPosting::OUT)
             ->where('status', FinancieroPostingStatus::PENDING)
             ->first();
     }

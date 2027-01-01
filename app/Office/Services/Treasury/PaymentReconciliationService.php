@@ -2,10 +2,13 @@
 
 namespace App\Office\Services\Treasury;
 
+use App\Office\Enums\Treasury\TransactionStatus;
+use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Concerns\HasAnnulment;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -72,16 +75,41 @@ class PaymentReconciliationService
         }
     }
 
+    /**
+     * One of its payments was undone. It stays paid while another stands, and
+     * Financiero is told either way: it may have opened its own copy again.
+     */
     public function markUnpaid(Model $payable): void
     {
         DB::transaction(function () use ($payable): void {
-            $payable->forceFill(['paid_at' => null])->save();
+            // Its lock first: payments of it that are undone at once are judged one after the other.
+            $payable->newQueryWithoutScopes()->whereKey($payable->getKey())->lockForUpdate()->value($payable->getKeyName());
 
-            $this->propertyRecordsFor($payable)->whereNotNull('paid_at')->get()
-                ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => null]));
+            if ($this->standingPayment($payable) === null) {
+                $payable->forceFill(['paid_at' => null])->save();
+
+                $this->propertyRecordsFor($payable)->whereNotNull('paid_at')->get()
+                    ->each(fn (PropertyRecord $record) => $record->update(['paid_at' => null]));
+            }
 
             $this->syncFinancieroLiquidation($payable);
         });
+    }
+
+    /**
+     * The payment that keeps a document paid: its cash receipt, or else its
+     * online payment. Null when neither stands, as in a document paid before
+     * AMS kept them. Read under a lock, so one just recorded or undone counts.
+     */
+    public function standingPayment(Model $payable): PaymentReceipt|ElectronicPayment|null
+    {
+        $paying = fn (Builder $query): Builder => $query
+            ->where('payable_type', $payable->getMorphClass())
+            ->where('payable_id', $payable->getKey())
+            ->lockForUpdate();
+
+        return $paying(PaymentReceipt::query())->whereNull('reversed_at')->latest('consecutive')->first()
+            ?? $paying(ElectronicPayment::query())->where('status', TransactionStatus::SUCCEEDED)->first();
     }
 
     /**
