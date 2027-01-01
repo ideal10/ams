@@ -229,7 +229,7 @@ class FinancieroPostingController extends Controller
             $postable instanceof Forgiveness, $postable instanceof Exemption, $postable instanceof PaymentReceipt, $postable instanceof Invoice, $postable instanceof AuthorizedInvoice => "Nro. {$postable->consecutive}",
             $postable instanceof PayrollSheet => "{$postable->filename} ({$postable->month}/{$postable->fiscal_year})",
             $postable instanceof Declaration => "Nro. {$postable->number} (versión {$postable->version}) — {$postable->taxpayer_identification}",
-            $postable instanceof PaymentSlip => "Recibo Nro. {$postable->number} — ".MoneyFactory::toDecimalString($postable->total),
+            $postable instanceof PaymentSlip => "Recibo Nro. {$postable->number} — ".MoneyFactory::toPesosLabel($postable->total),
             default => (string) $postable->getKey(),
         };
     }

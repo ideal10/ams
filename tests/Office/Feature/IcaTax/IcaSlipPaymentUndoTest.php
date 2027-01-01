@@ -143,6 +143,14 @@ class IcaSlipPaymentUndoTest extends TenantTestCase
         $this->assertNull(app(FinancieroPostingUser::class)->requester($receipt->fresh()));
     }
 
+    public function test_its_posting_names_the_slip_with_its_amount_in_pesos(): void
+    {
+        $slip = $this->paidSlip();
+
+        $this->get(route('office.treasury.financiero_postings.show', $this->postings($slip)[0]))
+            ->assertInertia(fn ($page) => $page->where('posting.document', "Recibo Nro. {$slip->number} — $ 728.000"));
+    }
+
     public function test_the_interest_of_the_slip_is_undone_and_charged_again(): void
     {
         InterestRate::create(['applies_in_year' => 2025, 'applies_in_month' => 3, 'late_rate' => 0.3, 'current_rate' => 0.2]);

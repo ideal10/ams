@@ -4,6 +4,7 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { UiAlert, UiButton, UiInput, UiPanel, UiTable, type UiColumn } from '@ideal10/stylebook';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { annul, correct, download, edit, file, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
@@ -82,27 +83,28 @@ const slipColumns: UiColumn[] = [
 <template>
     <Layout :title="`Declaración ${declaration.number ?? '(borrador)'} — versión ${declaration.version}`">
         <template #actions>
-            <ActionBarLink label="Atrás" icon="chevron-left" :href="index().url"></ActionBarLink>
-            <ActionBarLink v-if="declaration.is_draft && can('treasury.ica_declarations.create')" label="Editar borrador" icon="edit" :href="edit(declaration.id).url"></ActionBarLink>
-            <ConfirmAction
-                v-if="declaration.is_draft"
-                bar
-                label="Presentar"
-                variant="primary"
-                permission="treasury.ica_declarations.file"
-                message="La declaración se numera, se causa en la cuenta del contribuyente y se contabiliza en Financiero. ¿Presentarla?"
-                @confirm="router.post(file.url(declaration.id))"
-            ></ConfirmAction>
-            <ConfirmAction
-                v-if="declaration.is_in_force"
-                bar
-                label="Corregir"
-                variant="warning"
-                permission="treasury.ica_declarations.create"
-                message="Se crea una nueva versión en borrador con los valores de esta. ¿Continuar?"
-                @confirm="router.post(correct.url(declaration.id))"
-            ></ConfirmAction>
-            <ActionBarLink v-if="!declaration.is_draft" label="PDF" icon="pdf" :href="download.url(declaration.id)" external></ActionBarLink>
+            <ActionButtons :back-href="index().url">
+                <ActionBarLink v-if="declaration.is_draft && can('treasury.ica_declarations.create')" label="Editar borrador" icon="edit" :href="edit(declaration.id).url"></ActionBarLink>
+                <ConfirmAction
+                    v-if="declaration.is_draft"
+                    bar
+                    label="Presentar"
+                    variant="primary"
+                    permission="treasury.ica_declarations.file"
+                    message="La declaración se numera, se causa en la cuenta del contribuyente y se contabiliza en Financiero. ¿Presentarla?"
+                    @confirm="router.post(file.url(declaration.id))"
+                ></ConfirmAction>
+                <ConfirmAction
+                    v-if="declaration.is_in_force"
+                    bar
+                    label="Corregir"
+                    variant="warning"
+                    permission="treasury.ica_declarations.create"
+                    message="Se crea una nueva versión en borrador con los valores de esta. ¿Continuar?"
+                    @confirm="router.post(correct.url(declaration.id))"
+                ></ConfirmAction>
+                <ActionBarLink v-if="!declaration.is_draft" label="PDF" icon="pdf" :href="download.url(declaration.id)" external></ActionBarLink>
+            </ActionButtons>
         </template>
 
         <UiAlert v-if="declaration.replacement" tone="info">

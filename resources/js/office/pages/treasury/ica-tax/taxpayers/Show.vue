@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { UiBadge, UiButton, UiCheckbox, UiFormGrid, UiInput, UiPanel, UiSelect, UiTable, confirm, type UiColumn } from '@ideal10/stylebook';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { index, update } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaTaxpayerController';
@@ -88,8 +89,9 @@ const representationColumns: UiColumn[] = [
 <template>
     <Layout :title="`${taxpayer.identification_number} — ${taxpayer.name}`">
         <template #actions>
-            <ActionBarLink label="Atrás" icon="chevron-left" :href="index().url"></ActionBarLink>
-            <ActionBarLink v-if="can('treasury.ica_declarations.create') && taxpayer.status === 'active'" label="Nueva declaración" icon="add" :href="createDeclaration({ query: { taxpayer: taxpayer.id } }).url"></ActionBarLink>
+            <ActionButtons :back-href="index().url">
+                <ActionBarLink v-if="can('treasury.ica_declarations.create') && taxpayer.status === 'active'" label="Nueva declaración" icon="add" :href="createDeclaration({ query: { taxpayer: taxpayer.id } }).url"></ActionBarLink>
+            </ActionButtons>
         </template>
 
         <UiPanel>
@@ -118,6 +120,7 @@ const representationColumns: UiColumn[] = [
                 <template #cell-address="{ row }">{{ row.address ?? '—' }}</template>
                 <template #cell-activities="{ row }">
                     <div v-for="activity in row.activities" :key="activity.code">{{ activity.code }} — {{ activity.name }}<span v-if="activity.is_primary"> (principal)</span></div>
+                    <template v-if="!row.activities.length">—</template>
                 </template>
                 <template #cell-has_signs="{ row }">{{ row.has_signs ? 'Sí' : 'No' }}</template>
                 <template #cell-opened_on="{ row }">{{ row.opened_on ?? '—' }}<span v-if="row.closed_on"> a {{ row.closed_on }}</span></template>

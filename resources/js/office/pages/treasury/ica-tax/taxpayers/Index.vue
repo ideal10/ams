@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { UiButton, UiCheckbox, UiField, UiFormGrid, UiInput, UiPanel, UiSelect } from '@ideal10/stylebook';
 import ActionBarButton from '@/shared/components/ActionBarButton.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
@@ -91,7 +92,9 @@ async function lookUp(): Promise<void> {
 <template>
     <Layout title="Contribuyentes de industria y comercio">
         <template #actions>
-            <ActionBarButton v-if="can('treasury.ica_taxpayers.manage')" label="Inscribir contribuyente" icon="add" @click="registering = !registering"></ActionBarButton>
+            <ActionButtons>
+                <ActionBarButton v-if="can('treasury.ica_taxpayers.manage')" label="Inscribir contribuyente" icon="add" @click="registering = !registering"></ActionBarButton>
+            </ActionButtons>
         </template>
 
         <UiPanel v-if="registering">

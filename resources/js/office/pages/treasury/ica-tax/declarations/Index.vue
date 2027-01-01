@@ -2,6 +2,7 @@
 import { UiButton, UiSelect } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/PropertyTax.vue';
 import ActionBarLink from '@/shared/components/ActionBarLink.vue';
+import ActionButtons from '@/shared/components/ActionButtons.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import ResourceFilters from '@/office/components/tables/ResourceFilters.vue';
 import FilterField from '@/office/components/filters/FilterField.vue';
@@ -24,7 +25,9 @@ const { state } = useTableState({ identification: undefined, fiscal_year: undefi
 <template>
     <Layout title="Declaraciones de industria y comercio">
         <template #actions>
-            <ActionBarLink v-if="can('treasury.ica_declarations.create')" label="Nueva declaración" icon="add" :href="create().url"></ActionBarLink>
+            <ActionButtons>
+                <ActionBarLink v-if="can('treasury.ica_declarations.create')" label="Nueva declaración" icon="add" :href="create().url"></ActionBarLink>
+            </ActionButtons>
         </template>
 
         <ResourceFilters>
