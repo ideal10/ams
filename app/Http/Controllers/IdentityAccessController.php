@@ -91,6 +91,7 @@ class IdentityAccessController extends Controller
                 'number' => $user->document,
                 'email' => $user->email,
                 'active' => $user->is_active,
+                'shown' => IdentityFinancieroUser::shownAs($user->only(['document', 'username', 'name'])),
                 'proved' => $user->financiero_user_id === $proved,
                 'linkedTo' => $user->account === null ? null : ['id' => $user->account->getKey(), 'email' => $user->account->email],
                 'differs' => $matches->differences($user, $account),
@@ -122,10 +123,11 @@ class IdentityAccessController extends Controller
     {
         $validated = $request->validate([
             'financiero_user_id' => ['required', 'integer', 'min:2'],
+            'shown' => ['required', 'string', 'max:64'],
             'confirmed' => ['boolean'],
         ]);
 
-        $sameNumber = $links->approve($accessRequest, (int) $validated['financiero_user_id'], (bool) ($validated['confirmed'] ?? false), $request->user('admin'));
+        $sameNumber = $links->approve($accessRequest, (int) $validated['financiero_user_id'], $validated['shown'], (bool) ($validated['confirmed'] ?? false), $request->user('admin'));
         $this->mail($accessRequest);
 
         return to_route('admin.identity-access.index')->with('admin.status', $sameNumber

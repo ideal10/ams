@@ -81,14 +81,14 @@ class IdentityFinancieroUser extends Model
     }
 
     /**
-     * Whether Financiero still has the user as it was copied, which is what an
-     * operator saw.
+     * What tells an operator who the user is, in one value: it goes with the
+     * page they look at and comes back with their approval.
      *
      * @param  array{document: string, username: string, name: string}  $user
      */
-    public function isStillShownAs(array $user): bool
+    public static function shownAs(array $user): string
     {
-        return [$this->document, $this->username, $this->name] === [$user['document'], $user['username'], $user['name']];
+        return hash('sha256', json_encode([$user['document'], $user['username'], $user['name']], JSON_THROW_ON_ERROR));
     }
 
     /**

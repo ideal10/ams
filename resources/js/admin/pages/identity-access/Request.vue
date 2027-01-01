@@ -23,6 +23,8 @@ interface FinancieroUserRow {
     number: string;
     email: string | null;
     active: boolean;
+    /** Goes back with the approval, which is refused if the user is another by then. */
+    shown: string;
     /** The person typed its password right. */
     proved: boolean;
     linkedTo: { id: string; email: string } | null;
@@ -50,7 +52,7 @@ const search = ref(props.q);
 const chosen = ref<FinancieroUserRow | null>(null);
 const refusing = ref(false);
 const refreshing = ref(false);
-const approval = useForm({ financiero_user_id: 0, confirmed: false });
+const approval = useForm({ financiero_user_id: 0, shown: '', confirmed: false });
 const refusal = useForm({ reason: '' });
 const isOpen = computed(() => props.request.status === 'open');
 const marked = (differs: boolean): string => (differs ? 'rounded bg-amber-100 px-1 text-amber-900' : '');
@@ -65,6 +67,7 @@ const update = (): void => router.post(refresh.url(props.request.id), {}, {
 function choose(user: FinancieroUserRow): void {
     approval.reset();
     approval.financiero_user_id = user.id;
+    approval.shown = user.shown;
     chosen.value = user;
 }
 

@@ -150,7 +150,7 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
 
     public function test_a_user_that_is_no_longer_the_one_shown_is_not_approved(): void
     {
-        $shown = $this->financieroUser(['document' => '0', 'name' => 'Ana pérez']);
+        $user = $this->financieroUser(['document' => '0', 'name' => 'Ana pérez']);
 
         foreach ([['document' => '80999888'], ['document' => '0', 'name' => 'Pedro Ruiz']] as $now) {
             $this->financieroHas([...self::ANA, ...$now]);
@@ -159,9 +159,27 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
         }
 
         // Nor one the operator never saw.
-        $shown->delete();
+        $user->delete();
         $this->approve(['confirmed' => true])->assertSessionHas('admin.error', 'Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
         $this->assertNothingDecided();
+    }
+
+    /**
+     * The hourly import changes the copy while the operator still looks at
+     * the old page.
+     */
+    public function test_a_user_imported_again_since_the_page_was_opened_is_not_approved(): void
+    {
+        $user = $this->financieroUser(['document' => '0', 'name' => self::ANA['name']]);
+        $shown = $this->shown();
+        $handedOver = [...self::ANA, 'document' => '80999888', 'name' => 'Pedro Ruiz'];
+        $user->update(['document' => '80999888', 'document_number' => '80999888', 'name' => 'Pedro Ruiz']);
+        $this->financieroHas($handedOver);
+
+        $this->approve(['confirmed' => true, 'shown' => $shown])->assertSessionHas('admin.error', 'Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
+        $this->assertNothingDecided();
+
+        $this->approve(['confirmed' => true, 'shown' => $this->shown()])->assertSessionHas('admin.status');
     }
 
     public function test_an_account_whose_number_changed_while_financiero_answered_is_not_approved(): void
@@ -218,7 +236,7 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
         // Two operators opened it: the second still has it as open.
         $stale = IdentityAccessRequest::query()->find($this->accessRequest->id);
         $this->refuse()->assertSessionHas('admin.status');
-        $this->assertThrows(fn () => app(FinancieroUserLinks::class)->approve($stale, 7, false, $this->operator), AccessRefused::class);
+        $this->assertThrows(fn () => app(FinancieroUserLinks::class)->approve($stale, 7, 'shown', false, $this->operator), AccessRefused::class);
         $this->assertSame(0, IdentityFinancieroUser::query()->whereNotNull('identity_account_id')->count());
     }
 
@@ -330,7 +348,17 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
      */
     private function approve(array $data = []): TestResponse
     {
-        return $this->inertia('post', route('admin.identity-access.approve', $this->accessRequest), ['financiero_user_id' => 7, ...$data]);
+        return $this->inertia('post', route('admin.identity-access.approve', $this->accessRequest), ['financiero_user_id' => 7, 'shown' => $this->shown(), ...$data]);
+    }
+
+    /**
+     * What the operator's page says of the user when it is opened now.
+     */
+    private function shown(): string
+    {
+        $user = IdentityFinancieroUser::query()->where('financiero_user_id', 7)->first();
+
+        return $user === null ? 'never shown' : collect($this->inertia('get', route('admin.identity-access.show', [$this->accessRequest, 'q' => $user->username]))->json('props.users'))->firstWhere('id', 7)['shown'];
     }
 
     private function refuse(string $reason = 'No'): TestResponse

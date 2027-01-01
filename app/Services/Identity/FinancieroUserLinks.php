@@ -95,12 +95,13 @@ class FinancieroUserLinks
      * Gives the person who asked the user the operator chose, as Financiero
      * has it now.
      *
+     * @param  string  $shown  the user as the operator's page showed it (IdentityFinancieroUser::shownAs())
      * @param  bool  $confirmed  the operator confirmed with the entity that a user with another number is the same person
      * @return bool whether the user has the account's number
      *
      * @throws AccessRefused with the reason, and nothing changed
      */
-    public function approve(IdentityAccessRequest $request, int $financieroUserId, bool $confirmed, AdminUser $operator): bool
+    public function approve(IdentityAccessRequest $request, int $financieroUserId, string $shown, bool $confirmed, AdminUser $operator): bool
     {
         $account = $request->account;
         $entity = $request->entity;
@@ -130,8 +131,9 @@ class FinancieroUserLinks
 
         $sameNumber = $account->document_number !== null && DocumentNumber::normalize($user['document']) === $account->document_number;
 
-        // Another number: what the operator confirmed is the user the page showed.
-        if (! $sameNumber && ! IdentityFinancieroUser::query()->whereBelongsTo($entity)->where('financiero_user_id', $user['id'])->first()?->isStillShownAs($user)) {
+        // Another number: what the operator confirmed is the user the page showed,
+        // and the copy may have been read again since.
+        if (! $sameNumber && ! hash_equals(IdentityFinancieroUser::shownAs($user), $shown)) {
             throw new AccessRefused('Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
         }
 
