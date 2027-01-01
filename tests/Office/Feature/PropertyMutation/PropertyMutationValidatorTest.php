@@ -72,6 +72,19 @@ class PropertyMutationValidatorTest extends TenantTestCase
         );
     }
 
+    public function test_next_year_is_still_out_of_range_on_the_last_evening_of_the_year(): void
+    {
+        // 23:30 in Bogotá on December 31st, already next year in UTC.
+        Carbon::setTestNow(Carbon::parse('2027-01-01 04:30:00'));
+
+        $codes = fn (int $year): array => $this->issueCodes($this->validate($this->makeDraft([
+            ['operation' => PropertyMutationOperation::CANCEL, 'fiscal_year' => $year],
+        ])), PropertyMutationIssueSeverity::ERROR);
+
+        $this->assertContains('fiscal_year_out_of_range', $codes(2027));
+        $this->assertNotContains('fiscal_year_out_of_range', $codes(2026));
+    }
+
     public function test_reports_duplicate_lines(): void
     {
         $this->makeProperty();

@@ -693,7 +693,7 @@ class PropertyTaxDocumentGenerationService
             foreach (array_values($installments) as $index => $installment) {
                 $agreement->installments()->create([
                     'number' => $index + 1,
-                    'due_date' => $installment['due_date'],
+                    'due_date' => Carbon::parse($installment['due_date'])->toDateString(),
                     'amount' => $installmentAmounts[$index],
                 ]);
             }

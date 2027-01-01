@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Money\Money;
 
@@ -124,7 +125,7 @@ class AgreementPayment extends Model
                 'office_user_id' => $officeUserId,
                 'payment_method' => $details['payment_method'] ?? null,
                 'bank_account' => $details['bank_account'] ?? null,
-                'paid_on' => $details['paid_on'] ?? null,
+                'paid_on' => isset($details['paid_on']) ? Carbon::parse($details['paid_on'])->toDateString() : null,
                 'concept' => $details['concept'] ?? null,
                 'settled_years' => array_values(array_diff($agreement->coveredYears($paidAfter), $settledBefore)),
             ]);

@@ -156,8 +156,10 @@ No usar `now()->year`, `today()`, `whereDate()` ni `toDateString()` de un
 instante para una decisión de negocio. Un valor que ya es un día calendario
 (una columna `date`, un día recibido de Financiero) no se convierte; las
 columnas `date` usan el cast `date:Y-m-d` para llegar al navegador como ese
-día. Este código se prueba a las 23:30 de Bogotá, en un día corriente y un 31
-de diciembre.
+día. Ese cast, a diferencia de `date` solo, guarda lo que recibe, y la base de
+datos deja como `0000-00-00` lo que no puede leer: esas columnas se escriben
+como `Y-m-d`. Este código se prueba a las 23:30 de Bogotá, en un día corriente
+y un 31 de diciembre.
 
 ## Scopes y Traits
 

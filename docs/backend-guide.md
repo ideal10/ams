@@ -145,7 +145,9 @@ converts:
 Do not take `now()->year`, `today()`, `whereDate()` or `toDateString()` of an
 instant for a business decision. A value that already is a calendar day (a
 `date` column, a day received from Financiero) is not converted; cast `date`
-columns as `date:Y-m-d` so they reach the browser as that day. Test such code at
+columns as `date:Y-m-d` so they reach the browser as that day. That cast, unlike
+a bare `date`, saves what it is given, and the database keeps what it cannot
+read as `0000-00-00`: write such a column as `Y-m-d`. Test such code at
 23:30 in Bogotá, on an ordinary day and on 31 December.
 
 ## Scopes and Traits
