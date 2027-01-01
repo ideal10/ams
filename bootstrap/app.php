@@ -144,11 +144,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->name('office.')->prefix('office')
                 ->group(__DIR__.'/../routes/office/web.php');
 
-            // eCollect ERP agents still configured with the pre-rename URLs.
+            // eCollect ERP agents still configured with the pre-rename URLs, and
+            // gateway confirmations of payments that were given those URLs.
 
             Route::middleware('office.api')
                 ->name('office.api.legacy.v1.')->prefix('private/api/v1')
-                ->group(__DIR__.'/../routes/office/ecollect.php');
+                ->group(function () {
+                    require __DIR__.'/../routes/office/electronic-payments.php';
+                    require __DIR__.'/../routes/office/ecollect.php';
+                });
 
             // Financiero releases that still call the pre-rename bridge and embed URLs.
 

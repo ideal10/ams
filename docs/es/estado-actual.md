@@ -137,9 +137,8 @@ La API de Office actualmente expone:
 
 - `office.api.v1.ziggy`;
 - `office.api.v1.electronic-payments.{ecollect,wompi}.webhook` y
-  `office.api.v1.ecollect.*`; los webhooks de eCollect también siguen
-  respondiendo en el alias legacy `/private/api/v1/...`
-  (`office.api.legacy.v1.*`);
+  `office.api.v1.ecollect.*`; ambos grupos también siguen respondiendo en el
+  alias legacy `/private/api/v1/...` (`office.api.legacy.v1.*`);
 - `office.api.financiero.*` — ver "Financiero Bridge" más abajo.
 
 Rutas de Treasury de Office activas (bajo el prefijo `office.treasury.`):

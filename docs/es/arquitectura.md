@@ -186,8 +186,9 @@ Las rutas se registran en `bootstrap/app.php`.
 - prefijo de URL `office` (APIs bajo `office/api`);
 - prefijo de nombre de ruta `office.`;
 - viven bajo `routes/office`;
-- único alias legacy: los webhooks de eCollect siguen respondiendo en
-  `/private/api/v1/...` (nombres de ruta `office.api.legacy.v1.*`).
+- alias legacy de la API: el agente de eCollect y las confirmaciones de pago de
+  eCollect y Wompi siguen respondiendo en `/private/api/v1/...` (nombres de
+  ruta `office.api.legacy.v1.*`).
 
 **Rutas Counter:**
 - usan `counter.web`;

@@ -74,7 +74,7 @@ Migrations handle schema, table renames, persisted FQCNs and the entity backfill
 1. Back up the central and all tenant databases. Table renames and the FQCN rewrite are not trivially reversible.
 2. Schedule the deploy off-hours and tell entity staff to expect a sign-in. Renamed guards invalidate every session and remember-me cookie (`login_private_*`, `remember_private_*`, `*_public_*`), so all Office and Counter users are logged out.
 3. Drain the queue (skip if production uses `sync`). Queued and failed job payloads serialize `App\Admin|Private|Public\…` class names and fail after the rename.
-4. Confirm there are no pending eCollect transactions and no Wompi merchant still sending events to `/private/api/...`. The webhook URLs move to `/office/api/...` and no alias is kept.
+4. No need to wait for pending payments: the webhook URLs move to `/office/api/...` and the old `/private/api/v1/electronic-payments/...` ones keep answering, because a payment started before the release confirms there.
 5. Prepare the matching `financiero` client release, which calls `/office/api/*`.
 
 **Deploy**
@@ -90,7 +90,7 @@ Migrations handle schema, table renames, persisted FQCNs and the entity backfill
 11. Ask eCollect to move the ERP agent to the `/office/api/v1/ecollect/*` URLs so the compatibility aliases can be dropped later.
 12. Smoke test: Admin login, Office login and a Treasury screen, Counter home and property-tax lookup, the financiero bridge, and the central directory links.
 
-Old `/private/*` links (bookmarks, already-sent emails) will return 404. That is accepted for now; no redirects or webhook aliases are planned.
+Old `/private/*` page links (bookmarks, already-sent emails) redirect to `/office/*`. Gateway confirmations on the old webhook addresses are answered there, not redirected.
 
 No Caddy or container changes are needed: neither has path-specific rules.
 

@@ -2,8 +2,9 @@
 
 namespace Tests\Counter\Feature;
 
-use App\Models\ElectronicPaymentSetting;
+use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use App\Events\ElectronicPaymentStatusUpdated;
+use App\Models\ElectronicPaymentSetting;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Http\Controllers\Api\EcollectWebhookController;
@@ -15,11 +16,12 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\EcollectElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
-use App\Counter\Http\Controllers\Page\ElectronicPaymentController;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class ElectronicPaymentTest extends TenantTestCase
@@ -84,6 +86,14 @@ class ElectronicPaymentTest extends TenantTestCase
 
     private function makeWompiWebhookRequest(string $reference, string $status, string $eventsSecret): Request
     {
+        return Request::create('/webhook', 'POST', $this->makeWompiWebhookPayload($reference, $status, $eventsSecret));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function makeWompiWebhookPayload(string $reference, string $status, string $eventsSecret): array
+    {
         $timestamp = now()->timestamp;
         $data = [
             'transaction' => [
@@ -97,7 +107,7 @@ class ElectronicPaymentTest extends TenantTestCase
 
         $checksum = hash('sha256', $data['transaction']['id'].$data['transaction']['status'].$data['transaction']['amount_in_cents'].$timestamp.$eventsSecret);
 
-        return Request::create('/webhook', 'POST', [
+        return [
             'event' => 'transaction.updated',
             'data' => $data,
             'signature' => [
@@ -106,7 +116,119 @@ class ElectronicPaymentTest extends TenantTestCase
                 'checksum' => $checksum,
             ],
             'sent_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * A payment waiting for its gateway, with that gateway configured.
+     */
+    private function makePendingGatewayPayment(string $gateway): ElectronicPayment
+    {
+        $invoice = Invoice::create([
+            'consecutive' => 1,
+            'amount' => 5000,
+            'years' => [2026],
+            'due_date' => now()->addMonth(),
         ]);
+
+        $tenantId = tenant()->id;
+        $settings = $gateway === 'wompi'
+            ? ['test_mode' => true, ...$this->makeWompiCredentials()]
+            : ['test_mode' => true, 'entity_code' => 'TEST_ENTITY', 'api_key' => 'TEST_KEY', 'service_code' => '1001'];
+
+        tenancy()->central(fn () => ElectronicPaymentSetting::create([
+            'tenant_id' => $tenantId,
+            'type' => $gateway,
+            'is_active' => true,
+            'settings' => $settings,
+        ]));
+
+        return ElectronicPayment::create([
+            'status' => TransactionStatus::PROCESSING,
+            'provider' => $gateway,
+            'amount' => 5000,
+            'currency' => 'COP',
+            'payable_id' => $invoice->id,
+            'payable_type' => $invoice->getMorphClass(),
+        ]);
+    }
+
+    /**
+     * Sends the gateway's approval of the payment to the address under the
+     * given prefix. A forged one fails the gateway's own check.
+     */
+    private function sendGatewayNotice(string $prefix, ElectronicPayment $payment, bool $forged = false): TestResponse
+    {
+        $gateway = $payment->provider;
+
+        if ($gateway === 'wompi') {
+            $secret = $forged ? 'wrong-secret' : $this->makeWompiCredentials()['events_secret'];
+            $notice = $this->makeWompiWebhookPayload($payment->id, 'APPROVED', $secret);
+        } else {
+            Http::fake([
+                '*/getSessionToken' => Http::response(['ReturnCode' => 'SUCCESS', 'SessionToken' => 'verify-token']),
+                '*/verifySessionToken' => Http::response(['ReturnCode' => $forged ? 'FAIL_SESSIONNOTFOUND' : 'SUCCESS']),
+            ]);
+
+            $notice = [
+                'SessionToken' => 'ecollect-session-token',
+                'TicketId' => 'TICKET-001',
+                'TranState' => 'OK',
+                'TransValue' => 5000,
+                'PayCurrency' => 'COP',
+            ];
+        }
+
+        return $this->postJson("/{$prefix}/api/v1/electronic-payments/{$gateway}/{$payment->id}/webhook", $notice);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function gateways(): array
+    {
+        return ['eCollect' => ['ecollect'], 'Wompi' => ['wompi']];
+    }
+
+    #[DataProvider('gateways')]
+    public function test_notice_on_the_pre_rename_address_marks_the_payment_as_paid(string $gateway): void
+    {
+        $payment = $this->makePendingGatewayPayment($gateway);
+
+        $this->sendGatewayNotice('private', $payment)->assertOk();
+
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+        $this->assertNotNull($payment->payable->fresh()->paid_at);
+    }
+
+    #[DataProvider('gateways')]
+    public function test_forged_notice_is_rejected_alike_on_both_addresses(string $gateway): void
+    {
+        $payment = $this->makePendingGatewayPayment($gateway);
+
+        $onCurrent = $this->sendGatewayNotice('office', $payment, forged: true)->assertStatus(422);
+        $onPreRename = $this->sendGatewayNotice('private', $payment, forged: true)->assertStatus(422);
+
+        $this->assertSame($onCurrent->json(), $onPreRename->json());
+        $this->assertSame(TransactionStatus::PROCESSING, $payment->fresh()->status);
+        $this->assertNull($payment->payable->fresh()->paid_at);
+    }
+
+    #[DataProvider('gateways')]
+    public function test_same_notice_on_both_addresses_settles_the_payment_once(string $gateway): void
+    {
+        $payment = $this->makePendingGatewayPayment($gateway);
+
+        $this->sendGatewayNotice('private', $payment)->assertOk();
+        $paidAt = $payment->payable->fresh()->paid_at;
+        $processedAt = $payment->fresh()->processed_at;
+
+        $this->travel(1)->hours();
+        $this->sendGatewayNotice('office', $payment)->assertOk();
+
+        $this->assertSame(TransactionStatus::SUCCEEDED, $payment->fresh()->status);
+        $this->assertEquals($paidAt, $payment->payable->fresh()->paid_at);
+        $this->assertEquals($processedAt, $payment->fresh()->processed_at);
     }
 
     public function test_initiate_creates_invoice_and_payment_and_calls_ecollect(): void
@@ -138,6 +260,10 @@ class ElectronicPaymentTest extends TenantTestCase
         $this->assertTrue($success);
         $this->assertNotNull($payment->payment_url);
         $this->assertSame('https://test1.e-collect.com/pay/TICKET-001', $payment->payment_url);
+        Http::assertSent(fn ($sent): bool => str_ends_with(
+            $sent['URLResponse'] ?? '',
+            "/office/api/v1/electronic-payments/ecollect/{$payment->id}/webhook",
+        ));
         $this->assertDatabaseCount('property_tax_invoices', 1);
         $this->assertDatabaseCount('electronic_payments', 1);
     }

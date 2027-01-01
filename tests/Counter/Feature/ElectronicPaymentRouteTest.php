@@ -34,6 +34,16 @@ class ElectronicPaymentRouteTest extends TestCase
         );
 
         $this->assertRouteUses(
+            'office.api.legacy.v1.electronic-payments.ecollect.webhook',
+            EcollectWebhookController::class
+        );
+
+        $this->assertRouteUses(
+            'office.api.legacy.v1.electronic-payments.wompi.webhook',
+            WompiWebhookController::class
+        );
+
+        $this->assertRouteUses(
             'office.api.v1.ecollect.invoices.query',
             InvoiceQueryController::class.'@store'
         );

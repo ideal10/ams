@@ -208,8 +208,10 @@ Office routes:
 - use route name prefix `office.` (`office.api.` for APIs);
 - live under `routes/office`.
 
-The only pre-rename alias kept is `/private/api/v1/...` for eCollect webhooks
-(`routes/office/ecollect.php`, route names `office.api.legacy.v1.*`).
+The pre-rename API aliases kept are under `/private/api/v1/...`: the eCollect
+agent (`routes/office/ecollect.php`) and the eCollect and Wompi payment
+confirmations (`routes/office/electronic-payments.php`), route names
+`office.api.legacy.v1.*`.
 
 Counter routes:
 

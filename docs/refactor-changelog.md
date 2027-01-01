@@ -48,7 +48,8 @@ The subapp split was later renamed and extended:
   `resources/js/office` / `resources/js/counter`, guards `office` / `counter`,
   route names `office.*` / `counter.*`, tables `office_users` / `counter_users`.
   Office URLs moved from `/private` to `/office`; Counter stays prefix-less. Only
-  the `/private/api/v1` ecollect webhook alias remains.
+  the `/private/api/v1` gateway aliases (eCollect agent, eCollect and Wompi
+  payment confirmations) remain.
 - `App\Admin` was flattened into `app/Models` and `app/Http`, since Admin code
   (tenants, admin users, the financiero bridge) is used by every part of the app.
 - Polymorphic `*_type` columns store morph-map aliases instead of class names,

@@ -160,16 +160,18 @@ class OfficeRoutingTest extends TestCase
         $this->assertSame(route('office.login'), $middleware->redirectFor(Request::create('/office/treasury')));
     }
 
-    public function test_ecollect_agent_routes_keep_their_pre_rename_urls(): void
+    public function test_gateway_routes_keep_their_pre_rename_urls(): void
     {
         $aliases = [
-            'invoices.query' => 'private/api/v1/ecollect/invoices/query',
-            'payments.store' => 'private/api/v1/ecollect/payments',
+            'ecollect.invoices.query' => 'private/api/v1/ecollect/invoices/query',
+            'ecollect.payments.store' => 'private/api/v1/ecollect/payments',
+            'electronic-payments.ecollect.webhook' => 'private/api/v1/electronic-payments/ecollect/{electronicPayment}/webhook',
+            'electronic-payments.wompi.webhook' => 'private/api/v1/electronic-payments/wompi/{electronicPayment}/webhook',
         ];
 
         foreach ($aliases as $name => $uri) {
-            $alias = $this->routeByName("office.api.legacy.v1.ecollect.{$name}");
-            $route = $this->routeByName("office.api.v1.ecollect.{$name}");
+            $alias = $this->routeByName("office.api.legacy.v1.{$name}");
+            $route = $this->routeByName("office.api.v1.{$name}");
 
             $this->assertSame($uri, $alias->uri());
             $this->assertSame(str_replace('private/', 'office/', $uri), $route->uri());

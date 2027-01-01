@@ -47,7 +47,7 @@ Do not use:
 
 - `Private` or `Public` for new code; they are the v0.1 names of Office and
   Counter (see `docs/refactor-changelog.md`). The only surviving uses are the
-  legacy `/private/api/v1` ecollect webhook alias and the migrations that
+  legacy `/private/api/v1` gateway aliases and the migrations that
   rename old tables, guards and morph types;
 - Central as the code namespace for new Admin work;
 - Organization as the primary name for new Office work;

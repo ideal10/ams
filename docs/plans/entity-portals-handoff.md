@@ -128,7 +128,9 @@ Follow-up fixes after Phase 6, each its own commit:
   prefixed, per-tenant tokens on the Admin "Financiero bridge" page); entities have no Financiero
   link. site-merge adds a shared `entities.subdomain` that builds both the Financiero and AMS links
   from env (user decision 2026-12-10), plus `entity_links` for other systems.
-- No webhook aliases or `/private/*` redirects are planned (user decision); see the rollout.
+- The old payment webhook addresses under `/private/api/v1` keep answering, so no payment in
+  progress is lost at the release (2027-01-01, replaces "no webhook aliases"); `/private/*` page
+  visits redirect to `/office/*`.
 
 ## Verification status
 

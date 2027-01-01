@@ -64,7 +64,7 @@ class InvoiceQueryTest extends TenantTestCase
     public function test_other_pre_rename_office_urls_only_redirect_page_visits(): void
     {
         $this->get(url('/private/login'))->assertRedirect(url('/office/login'));
-        $this->postJson(url('/private/api/v1/electronic-payments/wompi/01ARZ3NDEKTSV4RRFFQ69G5FAV/webhook'))->assertMethodNotAllowed();
+        $this->postJson(url('/private/login'))->assertMethodNotAllowed();
     }
 
     public function test_query_by_reference1_returns_owner_invoices(): void
