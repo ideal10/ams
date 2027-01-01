@@ -3,8 +3,8 @@
 namespace App\Services\Spreadsheet;
 
 use App\Office\Helpers\Treasury\TreasuryLogoHelper;
+use App\Services\Pdf\DocumentDate;
 use App\Services\Pdf\DocumentIssuer;
-use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
@@ -107,7 +107,7 @@ final class ListingSpreadsheet
 
     private static function heading(Worksheet $sheet, DocumentIssuer $issuer, string $title, string $filters, string $last): void
     {
-        $generated = 'Generado el '.Carbon::now('America/Bogota')->format('d/m/Y H:i');
+        $generated = 'Generado el '.DocumentDate::format(now(), 'd/m/Y H:i');
         $lines = [
             1 => [$issuer->name, 14, true, self::HEADER_TEXT],
             2 => ['NIT '.$issuer->taxId, 10, false, self::MUTED],

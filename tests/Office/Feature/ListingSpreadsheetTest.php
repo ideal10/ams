@@ -12,13 +12,16 @@ class ListingSpreadsheetTest extends TenantTestCase
 {
     public function test_it_has_the_look_and_the_types_of_the_listings_of_financiero(): void
     {
+        // 23:30 on 31 December in Bogotá.
+        $this->travelTo('2027-01-01 04:30:00');
+
         $book = ListingSpreadsheet::build('Documentos', 'Listado maestro', 'Vigentes', [
             ['Código', 12, ListingSpreadsheet::CODE], ['Título', 40], ['Folios', 9, ListingSpreadsheet::NUMBER], ['Aprobado', 12, ListingSpreadsheet::DATE],
         ], [['007', '=1+1', 3, '2026-02-10'], ['008', '', null, 'sin fecha']]);
         $sheet = $book->getActiveSheet();
 
         $this->assertSame('LISTADO MAESTRO', $sheet->getCell('B3')->getValue());
-        $this->assertStringStartsWith('Vigentes   ·   Generado el ', $sheet->getCell('B4')->getValue());
+        $this->assertSame('Vigentes   ·   Generado el 31/12/2026 23:30', $sheet->getCell('B4')->getValue());
         $this->assertSame(['Código', '007', '=1+1', 3, '10/02/2026', 'sin fecha'], [
             $sheet->getCell('A6')->getValue(), $sheet->getCell('A7')->getValue(), $sheet->getCell('B7')->getCalculatedValue(), $sheet->getCell('C7')->getValue(), $sheet->getCell('D7')->getFormattedValue(), $sheet->getCell('D8')->getValue(),
         ]);
