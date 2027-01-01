@@ -7,6 +7,7 @@ use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Financiero\Bridge\BridgeAnswer;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -53,6 +54,37 @@ class FinancieroPostingDispatcher
         }
 
         return $dispatched;
+    }
+
+    /**
+     * Sends again a posting that failed, waits or is stuck, without waiting
+     * for its next try. Financiero is idempotent on the posting's document, so
+     * this never books it twice. While the entity is paused only the message
+     * that found out why may leave.
+     *
+     * @param  string|null  $triggeredBy  the user who asks for it
+     *
+     * @throws DomainException when it may not be sent again; its text is for staff
+     */
+    public function retry(FinancieroPosting $posting, ?string $triggeredBy = null): void
+    {
+        $state = FinancieroBridgeState::current();
+
+        if ($state->isPaused() && $state->paused_by_posting_id !== $posting->id) {
+            throw new DomainException("Los envíos a Financiero están detenidos: {$state->paused_message}");
+        }
+
+        DB::transaction(function () use ($posting): void {
+            $posting = FinancieroPosting::query()->whereKey($posting->id)->lockForUpdate()->firstOrFail();
+
+            if (! $posting->isRetryable()) {
+                throw new DomainException('Solo se puede reintentar una contabilización fallida, en espera o detenida.');
+            }
+
+            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null]);
+        });
+
+        ProcessFinancieroPosting::dispatch($posting->fresh(), $triggeredBy);
     }
 
     /**

@@ -6,10 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Http\Requests\Treasury\ResolveFinancieroPostingRequest;
-use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\Treasury\ElectronicPayment;
-use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
@@ -22,6 +20,7 @@ use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
 use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -134,36 +133,15 @@ class FinancieroPostingController extends Controller
     }
 
     /**
-     * Queues again a posting that failed, waits or is stuck, without waiting
-     * for its next try. Financiero is idempotent on the posting's document, so
-     * a retry never books it twice. While the entity is paused only the message
-     * that found out why may leave.
+     * Sends again a posting that failed, waits or is stuck.
      */
-    public function retry(Request $request, FinancieroPosting $financieroPosting): RedirectResponse
+    public function retry(Request $request, FinancieroPosting $financieroPosting, FinancieroPostingDispatcher $dispatcher): RedirectResponse
     {
-        $state = FinancieroBridgeState::current();
-
-        if ($state->isPaused() && $state->paused_by_posting_id !== $financieroPosting->id) {
-            return back()->with('office.error', "Los envíos a Financiero están detenidos: {$state->paused_message}");
+        try {
+            $dispatcher->retry($financieroPosting, $request->user('office')->id);
+        } catch (DomainException $e) {
+            return back()->with('office.error', $e->getMessage());
         }
-
-        $retried = DB::transaction(function () use ($financieroPosting): bool {
-            $posting = FinancieroPosting::query()->whereKey($financieroPosting->id)->lockForUpdate()->firstOrFail();
-
-            if (! $posting->isRetryable()) {
-                return false;
-            }
-
-            $posting->update(['status' => FinancieroPostingStatus::PENDING, 'next_attempt_at' => null]);
-
-            return true;
-        });
-
-        if (! $retried) {
-            return back()->with('office.error', 'Solo se puede reintentar una contabilización fallida, en espera o detenida.');
-        }
-
-        ProcessFinancieroPosting::dispatch($financieroPosting->fresh(), $request->user('office')->id);
 
         return back()->with('office.success', 'Contabilización enviada de nuevo a Financiero.');
     }

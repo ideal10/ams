@@ -469,8 +469,9 @@ class SendingTest extends TenantTestCase
     public function test_a_document_withdrawn_while_its_voucher_is_being_sent_leaves_it_to_the_reversal(Closure $answer): void
     {
         $posting = $this->voucher();
-        $this->answer = function () use ($posting, $answer) {
-            $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, app(FinancieroPostingRecorder::class)->withdraw($posting->loadPostable())?->operation);
+        $reversal = null;
+        $this->answer = function () use ($posting, $answer, &$reversal) {
+            $reversal = app(FinancieroPostingRecorder::class)->withdraw($posting->loadPostable());
             Queue::fake();
 
             return $answer();
@@ -478,6 +479,7 @@ class SendingTest extends TenantTestCase
 
         $this->runJob($posting);
 
+        $this->assertSame(FinancieroPostingOperation::VOUCHER_REVERSAL, $reversal?->operation);
         $this->assertSame(FinancieroPostingStatus::SKIPPED, $posting->fresh()->status);
         $this->assertFalse(FinancieroBridgeState::current()->isPaused());
 
