@@ -16,6 +16,7 @@ return [
             'agreement' => 'Acuerdo de pago',
             'agreement_payment' => 'Pago de acuerdo',
             'payment_receipt' => 'Recibo de pago',
+            'financiero_difference' => 'Diferencia con Financiero',
             'forgiveness' => 'Prescripción',
             'exemption' => 'Exoneración / exento',
             'payroll_sheet' => 'Planilla de nómina',

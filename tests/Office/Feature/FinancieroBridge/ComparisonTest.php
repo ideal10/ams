@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TenantTestCase;
 
 /**
@@ -191,6 +192,13 @@ class ComparisonTest extends TenantTestCase
         $this->held['bookings'] = [$this->booking('electronic_payment', $payment->id, ['amount' => '800'])];
         $this->compare(BookingComparison::class);
         $this->assertSame([FinancieroDifferenceStatus::OPEN, null], [$difference->refresh()->status, $difference->resolved_by]);
+
+        // Who dismissed it is no longer in the row, and stays in the audit trail.
+        $changes = Activity::query()->forSubject($difference)->oldest('id')->get()->map(fn (Activity $activity): array => $activity->attribute_changes['attributes']);
+        $this->assertSame([
+            ['status' => 'dismissed', 'resolved_by' => $this->staff->id, 'note' => 'Ajustado a mano.'],
+            ['status' => 'open', 'resolved_by' => null],
+        ], $changes->all());
     }
 
     /**

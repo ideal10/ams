@@ -2,6 +2,7 @@
 
 namespace App\Office\Models\Treasury\Financiero;
 
+use App\Models\Concerns\AuditsChanges;
 use App\Office\Enums\Treasury\FinancieroDifferenceKind;
 use App\Office\Enums\Treasury\FinancieroDifferenceStatus;
 use App\Office\Models\OfficeUser;
@@ -32,7 +33,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class FinancieroDifference extends Model
 {
-    use HasUlids;
+    use AuditsChanges, HasUlids;
+
+    /**
+     * The comparison that finds it is not logged; what was decided about it is.
+     *
+     * @var list<string>
+     */
+    protected static array $recordEvents = ['updated'];
 
     protected $table = 'financiero_differences';
 
@@ -48,6 +56,11 @@ class FinancieroDifference extends Model
             'first_seen_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];
+    }
+
+    public function auditedAttributes(): array
+    {
+        return ['status', 'resolved_by', 'note'];
     }
 
     public function posting(): BelongsTo
