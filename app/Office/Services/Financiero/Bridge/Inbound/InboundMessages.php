@@ -112,8 +112,9 @@ class InboundMessages
     }
 
     /**
-     * The message this one undoes, locked, or null when it was never applied.
-     * One that is still trying is called off: it will be refused from now on.
+     * The message this one undoes, locked, or null when it never came. One that
+     * came but was not applied points to no document, and is called off: it
+     * will be refused from now on.
      *
      * @throws InboundRefusal when the key it names is not the one its own key belongs to
      */
@@ -125,13 +126,11 @@ class InboundMessages
 
         $original = FinancieroPosting::query()->where('idempotency_key', $key)->lockForUpdate()->first();
 
-        if ($original === null || $original->status === FinancieroPostingStatus::EXTERNAL) {
-            return $original;
+        if ($original !== null && $original->status !== FinancieroPostingStatus::EXTERNAL) {
+            $original->update(['status' => FinancieroPostingStatus::SKIPPED]);
         }
 
-        $original->update(['status' => FinancieroPostingStatus::SKIPPED]);
-
-        return null;
+        return $original;
     }
 
     /**

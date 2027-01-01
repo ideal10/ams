@@ -13,12 +13,16 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Office\Feature\Api\Financiero\Concerns\DeliversBridgeMessages;
 use Tests\TenantTestCase;
+use Throwable;
 
 /**
  * The cash receipts Financiero collects for an AMS invoice, and their
@@ -71,6 +75,7 @@ class InboundReceiptsTest extends TenantTestCase
             ['in', 'payment_receipt', FinancieroPostingStatus::EXTERNAL, 'payment_receipt', $receipt->id, 1, null],
             [$posting->direction, $posting->type, $posting->status, $posting->postable_type, $posting->postable_id, $posting->attempts, $posting->error_code],
         );
+        $this->assertSame(self::CORRELATION_ID, $posting->correlation_id);
         $this->assertSame(1, $posting->attemptLog()->count());
         $this->assertSame(1, FinancieroPosting::where('direction', 'in')->count());
     }
@@ -144,9 +149,40 @@ class InboundReceiptsTest extends TenantTestCase
         FinancieroBridgeState::current()->update(['worker_seen_at' => now()]);
         $this->assertFalse($posting->fresh()->isSendable());
         $this->assertFalse(FinancieroPosting::query()->stalled()->whereKey($posting->id)->exists());
+        $this->assertFalse(FinancieroBridgeState::current()->isStopped());
 
         $isBroken = false;
         $this->deliver(self::RECEIPTS, self::KEY, $this->receipt())->assertCreated();
+    }
+
+    public function test_one_the_database_gives_up_in_a_deadlock_is_applied_again(): void
+    {
+        $this->makeBilledInvoice();
+        $this->failOnce(new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction'));
+
+        $this->deliver(self::RECEIPTS, self::KEY, $this->receipt())->assertCreated()->assertJsonPath('replayed', false);
+
+        $this->assertSame(1, PaymentReceipt::count());
+        $this->assertSame(['posted'], $this->posting(self::KEY)->attemptLog()->pluck('outcome')->all());
+    }
+
+    public function test_a_failure_does_not_hide_that_another_delivery_went_through_meanwhile(): void
+    {
+        $this->makeBilledInvoice();
+        $this->failOnce(new RuntimeException('broken'));
+        $isDue = true;
+        Event::listen(function (TransactionRolledBack $event) use (&$isDue): void {
+            if ($isDue && $event->connection->transactionLevel() === 0) {
+                $isDue = false;
+                $this->elsewhere(fn () => $this->deliver(self::RECEIPTS, self::KEY, $this->receipt())->assertCreated()->assertJsonPath('replayed', false));
+            }
+        });
+
+        $this->assertAnswers($this->deliver(self::RECEIPTS, self::KEY, $this->receipt()), 'payment_receipt', 'replayed', ['receipt_consecutive' => 1]);
+
+        $this->assertFalse($isDue);
+        $this->assertSame(1, PaymentReceipt::count());
+        $this->assertSame([FinancieroPostingStatus::EXTERNAL, 1], [$this->posting(self::KEY)->status, $this->posting(self::KEY)->attempts]);
     }
 
     /**
@@ -339,6 +375,23 @@ class InboundReceiptsTest extends TenantTestCase
         $this->assertNotNull($invoice->fresh()->paid_at);
     }
 
+    /**
+     * An older release recorded the receipt that pays the invoice, without its
+     * number. AMS refused 501, so that one is not it.
+     */
+    public function test_the_reversal_of_a_refused_receipt_leaves_the_one_without_a_number_standing(): void
+    {
+        $invoice = $this->makeBilledInvoice();
+        PaymentReceipt::record($invoice, 1310);
+        $this->deliver(self::RECEIPTS, self::KEY, $this->receipt())->assertConflict()->assertJsonPath('code', 'data.document_paid');
+
+        $this->assertAnswers($this->deliver(self::REVERSALS, self::KEY.':reversal', $this->reversal()), 'payment_receipt_reversal', 'nothing_to_reverse');
+
+        $this->assertNull(PaymentReceipt::sole()->reversed_at);
+        $this->assertNotNull($invoice->fresh()->paid_at);
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $this->posting(self::KEY)->status);
+    }
+
     public function test_an_invoice_stays_paid_while_another_payment_of_it_stands(): void
     {
         $invoice = $this->makeBilledInvoice();
@@ -456,6 +509,21 @@ class InboundReceiptsTest extends TenantTestCase
         }
 
         $this->assertSame(0, FinancieroPosting::count());
+    }
+
+    /**
+     * The first receipt saved fails so, and no later one.
+     */
+    private function failOnce(Throwable $failure): void
+    {
+        $isDue = true;
+        PaymentReceipt::created(function () use (&$isDue, $failure): void {
+            if ($isDue) {
+                $isDue = false;
+
+                throw $failure;
+            }
+        });
     }
 
     private function electronicPayment(Invoice $invoice): ElectronicPayment

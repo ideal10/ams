@@ -20,6 +20,8 @@ trait DeliversBridgeMessages
     /** Whether what `meanwhile()` did was blocked; null when its moment never came. */
     private ?bool $hadToWait = null;
 
+    private const string CORRELATION_ID = '01JGF0000000000000000000CR';
+
     private const string OFFICE = '/office/api/financiero/property-tax/';
 
     /** The URLs from before the Office rename. */
@@ -30,7 +32,7 @@ trait DeliversBridgeMessages
      */
     private function deliver(string $endpoint, ?string $key, array $body, string $prefix = self::OFFICE): TestResponse
     {
-        return $this->postJson($prefix.$endpoint, $body, ['X-Bridge-Contract' => '1', ...($key === null ? [] : ['Idempotency-Key' => $key])]);
+        return $this->postJson($prefix.$endpoint, $body, ['X-Bridge-Contract' => '1', 'X-Correlation-Id' => self::CORRELATION_ID, ...($key === null ? [] : ['Idempotency-Key' => $key])]);
     }
 
     /**

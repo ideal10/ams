@@ -103,9 +103,9 @@ class CashReceipts
 
             $original = $this->messages->undone($message, $reversal['receipt_key']);
             $document = $this->documents->locked($reversal['document_type'], (int) $reversal['consecutive']);
-            $receipt = $original !== null
+            $receipt = $original?->postable_id !== null
                 ? PaymentReceipt::query()->whereKey($original->postable_id)->lockForUpdate()->firstOrFail()
-                : $this->unkeyedReceipt($document, (int) $reversal['receipt_number']);
+                : $this->unkeyedReceipt($document, (int) $reversal['receipt_number'], mayLackNumber: $original === null);
 
             if ($receipt === null) {
                 return InboundAnswer::nothingToReverse();
@@ -283,9 +283,11 @@ class CashReceipts
      * which gave none, recorded it. Any other receipt was collected apart and
      * must stand.
      *
+     * @param  bool  $mayLackNumber  false when its message came and was refused, so no receipt without a number is it
+     *
      * @throws InboundRefusal
      */
-    private function unkeyedReceipt(Invoice|AuthorizedInvoice|null $document, int $number): ?PaymentReceipt
+    private function unkeyedReceipt(Invoice|AuthorizedInvoice|null $document, int $number, bool $mayLackNumber): ?PaymentReceipt
     {
         if ($document === null) {
             return null;
@@ -295,7 +297,7 @@ class CashReceipts
         $standing = $receipts->whereNull('reversed_at');
         $numbered = $standing->firstWhere('financiero_receipt_number', $number) ?? $receipts->firstWhere('financiero_receipt_number', $number);
 
-        if ($numbered !== null || $standing->whereNull('financiero_receipt_number')->isEmpty()) {
+        if ($numbered !== null || ! $mayLackNumber || $standing->whereNull('financiero_receipt_number')->isEmpty()) {
             return $numbered;
         }
 
