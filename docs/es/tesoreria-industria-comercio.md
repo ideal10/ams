@@ -21,7 +21,6 @@ La contabilidad se envía a Financiero. El diseño está en
 | `parties` | Los contribuyentes son terceros. |
 | `treasury-ledger` | Las declaraciones se causan y se pagan en la cuenta corriente. |
 | `counter-restyle` | Las páginas de la ventanilla se ven en Tailwind; apagada, en Bootstrap. |
-| `pdf-document-restyle` | Los PDF salen con el nuevo diseño; apagada, con el diseño clásico. |
 
 Inscribir un tercero nuevo y contabilizar requieren además un Financiero que los
 reciba (capacidades `terceros` e `ica_tax_posting`, ver
@@ -44,6 +43,46 @@ En Tesorería, ICA, el personal tiene:
 La declaración y el recibo se descargan en PDF. El recibo lleva el código de
 barras GS1-128 con el código de servicio de ICA. La declaración lleva un
 código QR que lleva a la página pública de verificación.
+
+## Qué se causa con una declaración
+
+Los cargos de la cuenta corriente y las líneas del comprobante salen de las
+mismas cifras:
+
+- Las líneas y el ajuste al mil suman el renglón 40 menos el saldo a favor
+  (renglón 34). Una declaración que no cuadra, o que tiene un renglón con valor
+  y sin concepto para contabilizarlo, no se puede presentar: AMS dice las dos
+  cifras y la deja en borrador.
+- Los créditos (retenciones, anticipos, descuentos y el redondeo hacia abajo)
+  rebajan los cargos en orden. Lo que sobra es el saldo a favor: no se cobra
+  nada, y el comprobante lleva igual todos los renglones.
+- El pago voluntario (renglón 39) se cobra completo y puede tener centavos. El
+  renglón 38 siempre va en miles.
+- Una corrección causa y contabiliza solo la diferencia con la versión que
+  reemplaza, a favor o en contra. Los recibos abiertos de esa versión se anulan.
+
+Todas las fechas son días de Colombia. Una declaración está en mora, y un recibo
+vencido, desde el día siguiente a su fecha.
+
+## Qué se envía a Financiero
+
+| En AMS | En Financiero |
+|---|---|
+| Se presenta una declaración | Comprobante tipo 3 |
+| Se presenta una corrección | Comprobante tipo 3 por la diferencia |
+| Se anula una declaración | La reversa de su comprobante |
+| Se paga un recibo | Recibo de caja, con su comprobante tipo 5 y su presupuesto |
+| Se deshace el pago de un recibo | Se anulan el recibo de caja y su comprobante; las líneas de presupuesto quedan |
+
+**Deshacer pago**, en la página de la declaración, sirve para un pago que el
+personal registró por error, y lo puede hacer quien registra pagos. El recibo
+vuelve a quedar abierto, o anulado si su declaración fue reemplazada o ya tiene
+otro recibo abierto. Si se paga de nuevo, se contabiliza de nuevo. Un pago hecho
+en línea o importado no se deshace desde AMS.
+
+Las declaraciones y los recibos entran en la comparación diaria con Financiero
+(ver [puente-financiero.md](puente-financiero.md)). Financiero rechaza un
+concepto sin código: el contador debe indicar el de los renglones 26, 28 y 32.
 
 ## Ventanilla virtual
 

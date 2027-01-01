@@ -646,6 +646,18 @@ número de cuotas, el id del recibo sale de `insert_id`, y las cifras que no
 concilian con el valor pagado se rechazan en vez de absorberse en el ajuste
 de redondeo. El recibo es por la cuota, no por toda la liquidación.
 
+Con la funcionalidad `ica-tax` activa, las declaraciones y los recibos son de AMS, y
+`POST /api/ica-tax-posting` los contabiliza: qué contabiliza cada operación está en
+[tesoreria-industria-comercio.md](tesoreria-industria-comercio.md), "Qué se envía a
+Financiero".
+
+- La anulación de una declaración y la del recibo de caja de un recibo de pago son el
+  mensaje `ica_tax_posting` con `operation: void`. Cada una nombra en
+  `reverses_posting_key` el comprobante de su propio ciclo, se haya enviado o no.
+- La comparación toma como valor de una declaración su renglón 40, o en una corrección la
+  diferencia con la versión que reemplaza. La versión reemplazada sigue en pie allá: su
+  corrección solo contabilizó la diferencia.
+
 ### Espejo transitorio: `tesoliquidapredial*`
 
 Las facturas de AMS se reflejan en las tablas legacy `tesoliquidapredial` /

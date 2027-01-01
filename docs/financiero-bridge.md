@@ -674,6 +674,17 @@ installments, the receipt id comes from `insert_id`, and figures that do not
 reconcile with the amount paid are refused instead of absorbed by the rounding
 adjustment. The receipt is for the installment, not the whole liquidation.
 
+With the `ica-tax` feature on, AMS has the returns and the slips, and
+`POST /api/ica-tax-posting` books them: what each operation books is in
+[treasury-ica-tax.md](treasury-ica-tax.md), "What is sent to Financiero".
+
+- The void of a return and the void of a slip's receipt are both the
+  `ica_tax_posting` message with `operation: void`. Each names the voucher of
+  its own cycle in `reverses_posting_key`, sent or not.
+- The comparison reads the amount of a return as its line 40, or for a
+  correction the difference with the version it replaces. A replaced version
+  still stands there: its correction only booked the difference.
+
 ### Transitional mirror: `tesoliquidapredial*`
 
 AMS invoices are mirrored into financiero's legacy `tesoliquidapredial` /
@@ -817,7 +828,7 @@ The action bar's "Nueva ventana" and "Duplicar ventana" buttons use these
 messages; "Atrás" and "Buscar" are plain links to the parent page and the
 Index of the current context (`ActionButtons` `back-href`/`search-href`).
 
-New AMS modules (ICA Tax included, once implemented) are integrated the same
+New AMS modules (ICA Tax included) are integrated the same
 way, as one module page and one menu link in financiero, never one embed per
 route. The financiero side is described in its `docs/ams-modules.md`. Gestión
 humana still uses the older per-page wrapper.

@@ -16,7 +16,6 @@ and sends the accounting to Financiero. Design and decisions:
 | `parties` | Taxpayers are parties (`App\Office\Models\Parties\Party`). |
 | `treasury-ledger` | Returns are charged to and paid from the taxpayer's ledger account. |
 | `counter-restyle` | The Counter pages render in Tailwind; off, in Bootstrap. Same page names. |
-| `pdf-document-restyle` | PDFs render in the document kit; off, in the classic look (`resources/views/pdf/classic/treasury/ica-tax`). |
 
 Registering a party and every ICA posting also need a Financiero that takes them
 (capabilities `terceros` and `ica_tax_posting`, see [financiero-bridge.md](financiero-bridge.md)).
@@ -51,6 +50,53 @@ Until then no new party is registered, and the postings wait in the posting log.
   slips, SIMPLE transfers, portal requests and access codes, and reports
   (non-filers, returns that still owe, income by activity).
 - **Counter** (`counter.ica.*`, under `/industria-comercio`): see below.
+
+## What a return charges
+
+`DeclarationCharges` turns the lines of a return into the charges of the
+ledger and the components of its voucher, both from the same figures:
+
+- The components and the rounding add up to line 40 less the balance in favor
+  (line 34). A return that does not add up, or has a line with an amount and no
+  concept to book it, is refused when it is filed
+  (`exceptions.office.ica_tax.does_not_add_up`) and stays a draft.
+- Credits (withholdings, advances, discounts, rounding down) lower the charges
+  in order. What is left of them is the balance in favor: nothing is charged,
+  and the voucher still books every line.
+- The voluntary payment (line 39) is charged whole. It may have cents; line 38
+  is always in thousands.
+- A correction charges and books only the difference with the version it
+  replaces, in either direction. The open slips of that version are voided.
+- The importer keeps a return of Financiero that does not add up, with a warning.
+
+Every date of a return, a slip or a payment is a day in Colombia
+(`App\Office\Support\LocalDate`; `today()` of
+`resources/js/shared/formatting/dates.ts` in the browser). A return is overdue,
+and a slip expired, from the day after its date.
+
+## What is sent to Financiero
+
+Every message goes to `POST /api/ica-tax-posting` and waits for its
+`ica_tax_posting` capability.
+
+| In AMS | Operation | In Financiero |
+|---|---|---|
+| A return is filed | `accrual` | Type 3 voucher |
+| A correction is filed | `adjustment` | Type 3 voucher of the difference |
+| A return is voided | `void` | Its reversal |
+| A slip is paid | `receipt` | Cash receipt, its type 5 voucher and its budget lines |
+| The payment of a slip is undone | `void` | The receipt and its voucher are annulled; the budget lines stay |
+
+`Deshacer pago`, on the page of the return, undoes a payment staff recorded by
+mistake (`PaymentSlipService::undoPayment`, with the permission to record
+payments). Its ledger movements are reversed and the slip is open again, or
+voided when its return was replaced or has another open slip. Paid again, it is
+booked in its next cycle (`ica_tax_payment_slip:{id}:voucher:{cycle}`). A
+payment made online or imported is not undone from AMS.
+
+Returns and slips are part of the daily comparison with Financiero (see
+[financiero-bridge.md](financiero-bridge.md)). A concept without a Financiero
+code is refused there: an accountant has to name one for lines 26, 28 and 32.
 
 ## Counter portal
 
@@ -110,3 +156,9 @@ Imported interest is frozen. Exit code 2 means it finished with warnings.
 `tests/Office/Unit/IcaTax`, `tests/Office/Feature/IcaTax` (including
 `IcaTaxFlagsOffTest`), `tests/Counter/Feature/IcaTax`, and Financiero's
 `tests/Unit/Modules/Tesoreria/IndustriaComercio`.
+
+- `IcaReturnsAddUpTest` files and books cases worked out by hand and thousands
+  of made-up returns (`GeneratesIcaReturns`), with balances in favor and
+  corrections. `BRIDGE_TEST_SEED` tries others.
+- `tests/Bridge/IcaTaxTest` (`just test-bridge`) books returns, corrections,
+  voids and slips in the real Financiero.

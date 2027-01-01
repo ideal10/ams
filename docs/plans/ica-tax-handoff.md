@@ -1,6 +1,6 @@
 # ICA tax: handoff
 
-Last updated: 2026-12-28 (ICA pass 2 of 2 ended on 2026-12-21). Plan: [ica-tax.md](ica-tax.md) (approved 2026-12-17). Reference doc: [../treasury-ica-tax.md](../treasury-ica-tax.md) (Spanish: [../es/tesoreria-industria-comercio.md](../es/tesoreria-industria-comercio.md)).
+Last updated: 2027-01-01 (ICA pass 2 of 2 ended on 2026-12-21). Plan: [ica-tax.md](ica-tax.md) (approved 2026-12-17). Reference doc: [../treasury-ica-tax.md](../treasury-ica-tax.md) (Spanish: [../es/tesoreria-industria-comercio.md](../es/tesoreria-industria-comercio.md)).
 
 ## Where this stopped
 
@@ -9,6 +9,14 @@ Passes 1 and 2 did workflows A, D, E, F, G, H and I of plan section 7. Everythin
 The branch sits on `feature/parties` and below `feature/document-management`. Current tips, in AMS and Financiero, are in [stack-handoff.md](stack-handoff.md). The commit hashes below are those of their date: later restacks rewrote them.
 
 Next piece of work: the Counter declaration page, planned in [ica-counter-declaration-rewrite.md](ica-counter-declaration-rewrite.md).
+
+## Done on 2027-01-01 (bridge)
+
+- A return adds up to line 40 or is not filed (`DeclarationCharges::assertAddUp`), also with a balance in favor.
+- Staff can undo a payment they recorded on a slip; its receipt is annulled in Financiero and it may be paid and booked again in its next cycle.
+- Returns and slips are in the daily comparison. Every ICA date is a day in Colombia.
+- Generated returns (`IcaReturnsAddUpTest`) and the ICA flows of the both-apps suite (`tests/Bridge/IcaTaxTest`).
+- Left: the contract has no example of an ICA void (adding one changes both repositories), and lines 26, 28 and 32 have no Financiero concept.
 
 ## Done in pass 2
 
