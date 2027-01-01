@@ -1,6 +1,13 @@
 {
     auto_https off
 
+    # Mail leaves after the response and holds its thread until the mail server
+    # answers. The default is two threads per processor, too few while it is slow.
+    frankenphp {
+        num_threads 32
+        max_threads 64
+    }
+
     servers {
         trusted_proxies static 0.0.0.0/0 ::0
     }
