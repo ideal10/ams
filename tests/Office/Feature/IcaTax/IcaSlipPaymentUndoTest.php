@@ -211,6 +211,20 @@ class IcaSlipPaymentUndoTest extends TenantTestCase
         $this->assertNotNull($slip->voided_at);
     }
 
+    /** Nobody may pay it any more: there is no return it is of. */
+    public function test_voiding_a_return_voids_its_open_slip(): void
+    {
+        $slip = $this->paidSlip();
+        $this->slips->undoPayment($slip);
+
+        $declaration = $this->filings->void($slip->declaration, 'Duplicada');
+
+        $this->assertSame([DeclarationStatus::VOIDED, PaymentSlipStatus::VOIDED], [$declaration->status, $slip->refresh()->status]);
+        $this->assertNotNull($slip->voided_at);
+        $this->expectExceptionObject(new IcaTaxRefused('exceptions.office.ica_tax.slip_not_open', ['number' => $slip->number]));
+        $this->pay($slip, 'BANCO-2');
+    }
+
     /** Nobody voids a return while the payment of its slip is being recorded: it would be left paid and voided. */
     public function test_a_return_is_not_voided_while_its_slip_is_being_paid(): void
     {
