@@ -4,6 +4,7 @@ namespace Tests\Admin\Feature\Identity;
 
 use App\Models\Entity;
 use App\Models\IdentityAccount;
+use App\Models\IdentityFinancieroUser;
 use App\Models\IdentityMembership;
 use App\Models\OAuthClient;
 use App\Services\Identity\Jwt;
@@ -15,7 +16,8 @@ use Tests\TestCase;
 
 /**
  * An enabled issuer at http://accounts.test with one entity, its Financiero
- * client and a member account, plus helpers for the code flow.
+ * client and an account with a user in it (and a membership, for Office),
+ * plus helpers for the code flow.
  */
 abstract class IdentityIssuerTestCase extends TestCase
 {
@@ -34,6 +36,8 @@ abstract class IdentityIssuerTestCase extends TestCase
 
     protected IdentityAccount $account;
 
+    protected IdentityFinancieroUser $link;
+
     protected function setUp(): void
     {
         $this->bootWithTheIdentityIssuer();
@@ -51,6 +55,12 @@ abstract class IdentityIssuerTestCase extends TestCase
             'entity_id' => $this->entity->getKey(),
             'office_user_id' => '01JFAKEOFFICEUSER000000000',
             'roles' => ['Tesorero'],
+        ]);
+        $this->link = IdentityFinancieroUser::factory()->linkedTo($this->account)->create([
+            'entity_id' => $this->entity->getKey(),
+            'financiero_user_id' => 7,
+            'document' => '52.123.456',
+            'username' => 'APEREZ',
         ]);
     }
 

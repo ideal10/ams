@@ -25,6 +25,14 @@ class IdentityDiscoveryTest extends IdentityIssuerTestCase
             ]);
     }
 
+    public function test_discovery_names_the_claims_financiero_looks_for_before_switching(): void
+    {
+        $claims = $this->get($this->issuer('.well-known/openid-configuration'))->json('claims_supported');
+
+        $this->assertContains('financiero_user', $claims);
+        $this->assertContains('support', $claims);
+    }
+
     public function test_jwks_publishes_the_signing_key(): void
     {
         $this->get($this->issuer('oauth/jwks'))

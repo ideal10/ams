@@ -26,6 +26,7 @@ abstract class EntityAccessTestCase extends IdentityIssuerTestCase
 
         $this->client->forceFill(['service_secret' => OAuthClientFactory::SECRET, 'users_imported_at' => now()])->save();
         $this->account->forceFill(['document_number' => '52123456', 'password_changed_at' => now()])->save();
+        $this->link->delete();
         Http::preventStrayRequests();
     }
 

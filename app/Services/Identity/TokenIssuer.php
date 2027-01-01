@@ -34,7 +34,7 @@ class TokenIssuer
             'expires_at' => $now->copy()->addSeconds($ttl),
         ]);
 
-        $claims = array_merge(IdentityClaims::for($code->account, $code->entity, $code->scopes), [
+        $claims = array_merge(IdentityClaims::for($code->account, $code->client, $code->scopes), [
             'iss' => IssuerSettings::url(),
             'aud' => $code->oauth_client_id,
             'azp' => $code->oauth_client_id,

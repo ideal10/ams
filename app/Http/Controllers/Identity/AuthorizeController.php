@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Identity;
 use App\Http\Controllers\Controller;
 use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
+use App\Services\Identity\AccountEntities;
 use App\Services\Identity\IssuerSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,8 +16,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The authorization endpoint: authorization code flow with PKCE (S256)
- * only. Every client is first-party, so a signed-in account with a
- * membership for the client's entity gets a code without a consent screen.
+ * only. Every client is first-party, so a signed-in account that may enter
+ * the client (IdentityAccount::mayEnter()) gets a code without a consent
+ * screen. One without a user in a Financiero is sent to prove which is theirs.
  *
  * Errors about the client or its redirect URI are shown on the issuer, never
  * redirected; every other error goes back to the client (RFC 6749 §4.1.2.1).
@@ -27,7 +29,7 @@ class AuthorizeController extends Controller
 
     public const SESSION_JUST_SIGNED_IN = 'identity.just_signed_in';
 
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, AccountEntities $entities): Response
     {
         $client = OAuthClient::query()->with('entity')->find((string) $request->query('client_id'));
         $redirectUri = (string) $request->query('redirect_uri');
@@ -82,7 +84,14 @@ class AuthorizeController extends Controller
             return redirect()->route('identity.login');
         }
 
-        if ($account->membershipFor($client->entity) === null) {
+        if (! $account->mayEnter($client)) {
+            // Where to prove which user is theirs, or to choose another entity.
+            if ($client->product === OAuthClient::PRODUCT_FINANCIERO && ! in_array('none', $prompts, true)) {
+                return $entities->openClient($client->entity) === null
+                    ? to_route('identity.home')->with('identity.status', __('Su cuenta todavía no tiene acceso al Financiero de :entity.', ['entity' => $client->entity->name]))
+                    : to_route('identity.entities.show', $client->entity);
+            }
+
             return $this->redirectError($redirectUri, 'access_denied', 'The account may not sign in for this entity.', $state);
         }
 

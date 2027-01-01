@@ -100,6 +100,30 @@ class IdentityAccount extends Authenticatable
     }
 
     /**
+     * The account's own user in the Financiero of an entity.
+     */
+    public function financieroUserIn(Entity $entity): ?IdentityFinancieroUser
+    {
+        return IdentityFinancieroUser::query()->whereBelongsTo($this, 'account')->whereBelongsTo($entity)->first();
+    }
+
+    /**
+     * Whether the account may sign in to a product of an entity: a Financiero
+     * takes whoever is one of its users, and Ideal 10 support; any other
+     * product, the entity's members.
+     */
+    public function mayEnter(OAuthClient $client): bool
+    {
+        if (! $this->is_active || ! $client->isUsable()) {
+            return false;
+        }
+
+        return $client->product === OAuthClient::PRODUCT_FINANCIERO
+            ? $this->is_support || $this->financieroUserIn($client->entity) !== null
+            : $this->membershipFor($client->entity) !== null;
+    }
+
+    /**
      * The active membership for an active entity, or null when the account
      * may not sign in for it.
      */

@@ -30,7 +30,7 @@ class DiscoveryController extends Controller
             'id_token_signing_alg_values_supported' => ['RS256'],
             'token_endpoint_auth_methods_supported' => ['client_secret_basic', 'client_secret_post'],
             'code_challenge_methods_supported' => ['S256'],
-            'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'name', 'email', 'email_verified', 'entity', 'roles', 'office_user_id'],
+            'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'name', 'email', 'email_verified', 'entity', 'roles', 'office_user_id', 'financiero_user', 'support'],
             'authorization_response_iss_parameter_supported' => true,
         ])->header('Cache-Control', 'public, max-age=300');
     }

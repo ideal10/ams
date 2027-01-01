@@ -52,8 +52,7 @@ class AuthorizationCodeGrant
             throw new InvalidGrant('The PKCE code_verifier does not match.');
         }
 
-        if ($authorizationCode->account === null || $authorizationCode->entity === null
-            || $authorizationCode->account->membershipFor($authorizationCode->entity) === null) {
+        if ($authorizationCode->account === null || $authorizationCode->entity === null || ! $authorizationCode->account->mayEnter($client)) {
             throw new InvalidGrant('The account may no longer sign in for this entity.');
         }
 

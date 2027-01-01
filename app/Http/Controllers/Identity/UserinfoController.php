@@ -19,21 +19,19 @@ class UserinfoController extends Controller
         $bearer = (string) $request->bearerToken();
 
         $token = $bearer === '' ? null : OAuthAccessToken::query()
-            ->with(['account', 'entity', 'client'])
+            ->with(['account', 'client.entity'])
             ->find(OAuthAccessToken::hashToken($bearer));
 
         if ($token === null
             || ! $token->isValid()
             || $token->client === null
-            || $token->client->revoked_at !== null
             || $token->account === null
-            || $token->entity === null
-            || $token->account->membershipFor($token->entity) === null) {
+            || ! $token->account->mayEnter($token->client)) {
             return response()->json(['error' => 'invalid_token'], 401)
                 ->header('WWW-Authenticate', 'Bearer error="invalid_token"');
         }
 
-        return response()->json(IdentityClaims::for($token->account, $token->entity, $token->scopes))
+        return response()->json(IdentityClaims::for($token->account, $token->client, $token->scopes))
             ->header('Cache-Control', 'no-store');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Services\Identity;
 use App\Models\Entity;
 use App\Models\IdentityAccount;
 use App\Models\IdentityMembership;
+use App\Models\OAuthClient;
 
 /**
  * The user claims the issuer releases, by scope, from central data only
@@ -16,7 +17,9 @@ use App\Models\IdentityMembership;
  * - `email`: `email`, `email_verified`;
  * - `entity`: `entity` ({id, slug, subdomain, name}) and, when the
  *   membership is linked to an Office user, `roles` (its role names) and
- *   `office_user_id`.
+ *   `office_user_id`;
+ * - for a Financiero, with any scope: `financiero_user` ({id, document_hash}),
+ *   which of its users the person is, or `support` (true) for Ideal 10's account.
  */
 class IdentityClaims
 {
@@ -24,8 +27,9 @@ class IdentityClaims
      * @param  list<string>  $scopes
      * @return array<string, mixed>
      */
-    public static function for(IdentityAccount $account, Entity $entity, array $scopes): array
+    public static function for(IdentityAccount $account, OAuthClient $client, array $scopes): array
     {
+        $entity = $client->entity;
         $claims = ['sub' => $account->getKey()];
 
         if (in_array('profile', $scopes, true)) {
@@ -56,6 +60,27 @@ class IdentityClaims
             }
         }
 
-        return $claims;
+        return $client->product === OAuthClient::PRODUCT_FINANCIERO ? [...$claims, ...self::financieroUser($account, $entity)] : $claims;
+    }
+
+    /**
+     * Financiero compares the hash with the document it has now, so a user
+     * that changed hands is refused. It is of the document as Financiero sent
+     * it, which needs no rule of its own there.
+     *
+     * @return array<string, mixed>
+     */
+    private static function financieroUser(IdentityAccount $account, Entity $entity): array
+    {
+        if ($account->is_support) {
+            return ['support' => true];
+        }
+
+        $user = $account->financieroUserIn($entity);
+
+        return $user === null ? [] : ['financiero_user' => [
+            'id' => $user->financiero_user_id,
+            'document_hash' => hash('sha256', $account->getKey().':'.trim($user->document)),
+        ]];
     }
 }

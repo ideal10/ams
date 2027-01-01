@@ -3,10 +3,12 @@
 namespace Tests\Admin\Feature\Identity;
 
 use App\Models\Entity;
+use App\Models\IdentityAccount;
 use App\Models\IdentityMembership;
 use App\Models\OAuthAccessToken;
 use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
+use App\Services\Identity\IdentityClaims;
 use App\Services\Identity\Jwt;
 use App\Services\Identity\SigningKey;
 use Database\Factories\OAuthClientFactory;
@@ -152,21 +154,72 @@ class IdentityAuthorizationCodeFlowTest extends IdentityIssuerTestCase
         $this->assertArrayHasKey('code', $this->redirectQuery($this->authorize(['prompt' => 'login'])));
     }
 
-    public function test_an_account_without_a_membership_for_the_entity_is_denied(): void
+    public function test_an_account_without_a_user_in_the_financiero_is_sent_to_prove_one(): void
     {
-        IdentityMembership::query()->update(['entity_id' => Entity::factory()->create()->getKey()]);
+        $this->link->update(['entity_id' => Entity::factory()->create()->getKey()]);
         $this->actingAs($this->account, 'identity');
 
-        $this->assertSame('access_denied', $this->redirectQuery($this->authorize())['error']);
+        $this->authorize()->assertRedirect(route('identity.home'))
+            ->assertSessionHas('identity.status', 'Su cuenta todavía no tiene acceso al Financiero de Alcaldía de Acme.');
+        $this->client->update(['service_secret' => 'x', 'users_imported_at' => now()]);
+        $this->authorize()->assertRedirect(route('identity.entities.show', $this->entity));
+
+        $this->assertSame('access_denied', $this->redirectQuery($this->authorize(['prompt' => 'none']))['error']);
         $this->assertSame(0, OAuthAuthorizationCode::query()->count());
     }
 
-    public function test_an_inactive_membership_is_denied(): void
+    public function test_the_same_email_or_a_membership_is_no_access_to_a_financiero(): void
     {
-        IdentityMembership::query()->update(['is_active' => false]);
+        $this->link->update(['identity_account_id' => null, 'email' => $this->account->email]);
         $this->actingAs($this->account, 'identity');
 
+        $this->assertSame('access_denied', $this->redirectQuery($this->authorize(['prompt' => 'none']))['error']);
+    }
+
+    public function test_a_link_undone_before_the_exchange_is_refused(): void
+    {
+        $code = $this->codeForSignedInAccount();
+        $this->link->update(['identity_account_id' => null]);
+
+        $this->exchange($code)->assertStatus(400)->assertJson(['error' => 'invalid_grant']);
+    }
+
+    public function test_office_still_asks_for_an_active_membership(): void
+    {
+        $this->client->update(['product' => OAuthClient::PRODUCT_OFFICE]);
+        $this->link->delete();
+
+        $claims = (new SigningKey)->verify($this->exchange($this->codeForSignedInAccount())->json('id_token'));
+        $this->assertArrayNotHasKey('financiero_user', $claims);
+
+        IdentityMembership::query()->update(['is_active' => false]);
         $this->assertSame('access_denied', $this->redirectQuery($this->authorize())['error']);
+    }
+
+    public function test_the_token_names_the_financiero_user_with_any_scope(): void
+    {
+        $this->actingAs($this->account, 'identity');
+        $tokens = $this->exchange($this->redirectQuery($this->authorize(['scope' => 'openid']))['code'])->json();
+        $expected = ['id' => 7, 'document_hash' => hash('sha256', $this->account->getKey().':52.123.456')];
+
+        $claims = (new SigningKey)->verify($tokens['id_token']);
+        $this->assertSame($expected, $claims['financiero_user']);
+        $this->assertArrayNotHasKey('support', $claims);
+        $this->withToken($tokens['access_token'])->get($this->issuer('oauth/userinfo'))->assertOk()->assertJson(['financiero_user' => $expected]);
+    }
+
+    /**
+     * The text both applications hash, as the contract writes it.
+     */
+    public function test_the_document_hash_is_the_one_of_the_contract(): void
+    {
+        $account = IdentityAccount::factory()->create(['id' => '01JGH8Z3M5Q7R9T1V3X5Z7B9D1']);
+        $this->link->update(['identity_account_id' => $account->getKey()]);
+
+        $this->assertSame(
+            hash('sha256', '01JGH8Z3M5Q7R9T1V3X5Z7B9D1:52.123.456'),
+            IdentityClaims::for($account, $this->client, ['openid'])['financiero_user']['document_hash'],
+        );
     }
 
     public function test_the_code_is_stored_hashed(): void
@@ -250,10 +303,10 @@ class IdentityAuthorizationCodeFlowTest extends IdentityIssuerTestCase
 
         $tokens = $this->exchange($this->codeForSignedInAccount())->json();
 
-        IdentityMembership::query()->update(['is_active' => false]);
+        $this->link->update(['identity_account_id' => null]);
         $this->withToken($tokens['access_token'])->get($this->issuer('oauth/userinfo'))->assertUnauthorized();
 
-        IdentityMembership::query()->update(['is_active' => true]);
+        $this->link->update(['identity_account_id' => $this->account->getKey()]);
         $this->travel(3601)->seconds();
         $this->withToken($tokens['access_token'])->get($this->issuer('oauth/userinfo'))->assertUnauthorized();
     }
