@@ -433,6 +433,7 @@ Sus campos, en orden (`?` puede ir vacío):
 | `payment_receipt_reversal` | Financiero | `POST /office/api/financiero/property-tax/payment-receipt-reversals` |
 | `payment_receipt_short` | Financiero | `POST /office/api/financiero/property-tax/payment-receipts` |
 | `payroll_approvals` | AMS | `GET /api/payroll-approvals` |
+| `terceros_save` | AMS | `POST /api/terceros-save` |
 
 #### Códigos, y qué se le dice al funcionario
 

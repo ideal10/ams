@@ -445,6 +445,7 @@ Their fields, in order (`?` may be empty):
 | `payment_receipt_reversal` | Financiero | `POST /office/api/financiero/property-tax/payment-receipt-reversals` |
 | `payment_receipt_short` | Financiero | `POST /office/api/financiero/property-tax/payment-receipts` |
 | `payroll_approvals` | AMS | `GET /api/payroll-approvals` |
+| `terceros_save` | AMS | `POST /api/terceros-save` |
 
 #### Codes, and what staff are told to do
 
