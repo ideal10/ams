@@ -9,6 +9,7 @@ use App\Notifications\IdentityResetPassword;
 use App\Services\Identity\SigningKey;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Spatie\Activitylog\Models\Activity;
 
 class SupportAccountTest extends EntityAccessTestCase
@@ -65,6 +66,18 @@ class SupportAccountTest extends EntityAccessTestCase
         $save('corta-12345')->assertSessionHasErrors('password');
         $save('una-clave-bien-larga')->assertSessionHasNoErrors();
         $this->assertTrue(Hash::check('una-clave-bien-larga', $this->support()->password));
+    }
+
+    public function test_a_link_mailed_before_the_grant_no_longer_works(): void
+    {
+        $token = Password::broker('identity_accounts')->createToken($this->account);
+
+        $this->artisan('identity:support', ['email' => $this->account->email, '--grant' => true])->assertSuccessful();
+
+        $this->post($this->issuer('password/reset'), ['token' => $token, 'email' => $this->account->email, 'password' => 'una-clave-bien-larga', 'password_confirmation' => 'una-clave-bien-larga'])
+            ->assertSessionHasErrors(['password' => 'El enlace ya no es válido. Pida uno nuevo.']);
+        $this->assertFalse($this->account->refresh()->hasPassword());
+        $this->assertGuest('identity');
     }
 
     public function test_it_enters_any_entity_and_each_entry_is_recorded(): void

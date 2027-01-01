@@ -80,6 +80,8 @@ class ManageIdentitySupport extends Command
             'is_active' => true,
             'is_support' => true,
         ])->save();
+        // A link mailed before, to whoever had the account, would choose the password.
+        Password::broker('identity_accounts')->deleteToken($account);
         IdentityAudit::record('support_granted', $account, $email);
         $this->info("[{$email}] is the support account. Set its password with --send-link.");
 
