@@ -10,6 +10,8 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroDifference;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -233,6 +235,8 @@ class FinancieroDifferences
             'agreement_payment' => AgreementPayment::query()->where('consecutive', $number)->first(),
             'forgiveness' => Forgiveness::query()->where('consecutive', $number)->first(),
             'exoneration', 'exemption' => Exemption::query()->where('kind', $difference->document_type)->where('consecutive', $number)->first(),
+            'ica_tax_declaration' => Declaration::query()->find($number),
+            'ica_tax_payment_slip' => PaymentSlip::query()->find($number),
             default => null,
         };
     }

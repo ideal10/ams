@@ -5,10 +5,14 @@ namespace App\Office\Services\Treasury\Financiero\Comparison;
 use App\Office\Enums\Treasury\FinancieroDifferenceKind;
 use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
+use App\Office\Enums\Treasury\IcaTax\DeclarationStatus;
+use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Models\Treasury\IcaTax\Declaration;
+use App\Office\Models\Treasury\IcaTax\PaymentSlip;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
@@ -16,6 +20,7 @@ use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Money\Money;
 
 /**
  * What AMS sent to be booked against Financiero's registry of it, and the
@@ -28,12 +33,12 @@ use Illuminate\Support\Str;
 class BookingComparison extends Comparison
 {
     /** @var list<class-string<Model>> What AMS books, and undoes. */
-    private const array DOCUMENTS = [ElectronicPayment::class, AgreementPayment::class, Forgiveness::class, Exemption::class];
+    private const array DOCUMENTS = [ElectronicPayment::class, AgreementPayment::class, Forgiveness::class, Exemption::class, Declaration::class, PaymentSlip::class];
 
     private const string ICA_PAYMENT = 'ica_electronic_payment';
 
     /** The types of those documents in the registry. */
-    private const array TYPES = ['electronic_payment', self::ICA_PAYMENT, 'agreement_payment', 'forgiveness', 'exoneration', 'exemption'];
+    private const array TYPES = ['electronic_payment', self::ICA_PAYMENT, 'agreement_payment', 'forgiveness', 'exoneration', 'exemption', 'ica_tax_declaration', 'ica_tax_payment_slip'];
 
     /** The audit lines of Human Resources, which are of no voucher. */
     private const string PAYROLL_SHEET = 'payroll_sheet';
@@ -100,9 +105,14 @@ class BookingComparison extends Comparison
         $voucher = $postings->last(fn (FinancieroPosting $posting): bool => $posting->operation === FinancieroPostingOperation::VOUCHER);
         $reversal = $postings->last(fn (FinancieroPosting $posting): bool => $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL
             && $posting->booking_cycle >= ($voucher->booking_cycle ?? 0));
-        $amount = $document->getAttribute('amount');
+        $amount = self::amountOf($document);
         $ams = [
-            'amount' => $amount === null ? null : MoneyFactory::toWholeUnitDecimalString($amount),
+            'amount' => match (true) {
+                $amount === null => null,
+                // The voluntary payment of a return may have cents.
+                $document instanceof Declaration, $document instanceof PaymentSlip => MoneyFactory::toDecimalString($amount),
+                default => MoneyFactory::toWholeUnitDecimalString($amount),
+            },
             'booking_cycle' => $voucher->booking_cycle ?? $reversal->booking_cycle ?? null,
             'standing' => self::stands($document),
         ];
@@ -142,7 +152,8 @@ class BookingComparison extends Comparison
     /**
      * What collects money books what AMS says was paid, all of it in the
      * account of the money. A settlement books what is written off, without
-     * the interest, which only Financiero works out.
+     * the interest, which only Financiero works out. An ICA return books each
+     * of its lines, credits too, so its entries are not of its total.
      *
      * @param  array<string, mixed>  $ams
      * @param  array<string, mixed>  $booking
@@ -150,8 +161,9 @@ class BookingComparison extends Comparison
      */
     private function compareAmounts(Model $document, array $ams, array $booking, string $number): iterable
     {
-        $collects = $document instanceof ElectronicPayment || $document instanceof AgreementPayment;
-        $expected = $collects ? $ams['amount'] : $booking['amount'];
+        $collects = $document instanceof ElectronicPayment || $document instanceof AgreementPayment || $document instanceof PaymentSlip;
+        $expected = $collects || $document instanceof Declaration ? $ams['amount'] : $booking['amount'];
+        $entries = $document instanceof Declaration ? $booking['debit'] : $booking['amount'];
 
         // One from before the registry may not say for how much it was.
         if ($booking['amount'] === null) {
@@ -160,7 +172,7 @@ class BookingComparison extends Comparison
 
         if (! self::isSame($booking['amount'], $expected)) {
             yield $this->found(FinancieroDifferenceKind::BOOKING_AMOUNT, $ams, $booking, $number);
-        } elseif (! self::isSame($booking['debit'], $booking['amount']) || ! self::isSame($booking['credit'], $booking['amount'])) {
+        } elseif (! self::isSame($booking['debit'], $entries) || ! self::isSame($booking['credit'], $entries)) {
             yield $this->found($collects ? FinancieroDifferenceKind::DEBIT_NOT_RECEIPT : FinancieroDifferenceKind::BOOKING_AMOUNT, $ams, $booking, $number);
         }
     }
@@ -224,6 +236,24 @@ class BookingComparison extends Comparison
             $document instanceof ElectronicPayment => $document->status === TransactionStatus::SUCCEEDED,
             $document instanceof AgreementPayment => $document->reversed_at === null,
             $document instanceof Forgiveness, $document instanceof Exemption => ! $document->isAnnulled(),
+            // What a replaced version booked stays: its correction books the difference.
+            $document instanceof Declaration => in_array($document->status, [DeclarationStatus::FILED, DeclarationStatus::SUPERSEDED], true),
+            $document instanceof PaymentSlip => $document->status === PaymentSlipStatus::PAID,
+        };
+    }
+
+    /**
+     * What its voucher is for: of a correction, the difference with the
+     * version it replaces.
+     */
+    private static function amountOf(Model $document): ?Money
+    {
+        return match (true) {
+            $document instanceof PaymentSlip => $document->total,
+            $document instanceof Declaration => $document->loadMissing('replaces')->replaces === null
+                ? $document->total_payable
+                : $document->total_payable->subtract($document->replaces->total_payable),
+            default => $document->getAttribute('amount'),
         };
     }
 
@@ -240,6 +270,7 @@ class BookingComparison extends Comparison
                 'type' => $document->payable_type === (new IcaPayment)->getMorphClass() ? self::ICA_PAYMENT : $document->getMorphClass(),
                 'number' => $document->id,
             ],
+            $document instanceof Declaration, $document instanceof PaymentSlip => ['type' => $document->getMorphClass(), 'number' => $document->id],
             default => ['type' => $document->getMorphClass(), 'number' => (string) $document->getAttribute('consecutive')],
         };
     }
