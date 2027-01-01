@@ -25,8 +25,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_can_generate_invoice_for_property(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -61,8 +61,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         // the enclosing DB::transaction(), so two concurrent generations could both read the
         // same max and persist duplicate consecutive numbers. Assert the query is now locked.
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
@@ -100,8 +100,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         // manually-created (batch: null) and mass-generation (batch: <generation>) callers share
         // the same locked nextPersuasiveInvoiceConsecutive() helper.
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026, 'interest_start_year' => 2027]);
@@ -139,8 +139,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_can_generate_account_statement_for_property(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -172,8 +172,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_administrative_charge_from_single_statute_is_added_to_invoice_amount(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -337,8 +337,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_invoice_generation_throws_when_debt_below_minimum(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
@@ -368,8 +368,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_invoice_generation_throws_when_debt_above_maximum(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
@@ -463,8 +463,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
         $this->actingAs($user, 'office');
 
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
@@ -515,8 +515,8 @@ class PropertyTaxDocumentGenerationTest extends TenantTestCase
     public function test_agreement_creation_rejects_mismatched_installments_and_overlapping_live_agreements(): void
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => 2026])
+            ->hasRecords(1, fn () => ['fiscal_year' => 2026, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
