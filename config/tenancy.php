@@ -37,10 +37,10 @@ return [
 
     /*
      * Central domains whose subdomains resolve tenants (*.domain). A central
-     * domain left out of this list is central-only. Null means every central
-     * domain allows subdomain tenancy. Comma-separated in the environment.
+     * domain left out of this list is central-only. Null (unset or empty) means
+     * every central domain allows subdomain tenancy. Comma-separated.
      */
-    'subdomain_tenancy_domains' => env('APP_SUBDOMAIN_TENANCY_DOMAINS') === null
+    'subdomain_tenancy_domains' => blank(env('APP_SUBDOMAIN_TENANCY_DOMAINS'))
         ? null
         : array_values(array_filter(array_map(
             trim(...),
@@ -50,10 +50,10 @@ return [
     /*
      * Central domains that serve Admin (and the marketing Site, see
      * `site_domains`). Central domains left out (e.g. a tenant-only base
-     * domain) redirect their apex to the first admin domain. Null means every central domain serves Admin.
-     * Comma-separated in the environment.
+     * domain) redirect their apex to the first admin domain. Null (unset or empty)
+     * means every central domain serves Admin. Comma-separated in the environment.
      */
-    'admin_domains' => env('APP_ADMIN_DOMAINS') === null
+    'admin_domains' => blank(env('APP_ADMIN_DOMAINS'))
         ? null
         : array_values(array_filter(array_map(
             trim(...),

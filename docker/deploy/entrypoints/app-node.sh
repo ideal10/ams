@@ -4,6 +4,7 @@
 . /entrypoints/base.sh
 
 require_env
+sh /entrypoints/require-site-domain.sh
 prepare_storage
 cache_config
 

@@ -2,8 +2,8 @@
 
 AMS ships as two Docker images built from the same commit:
 
-- **app node** (`ghcr.io/ideal10/ams-app`): the FrankenPHP web server and the
-  queue workers under supervisord. Run it as N replicas behind the load
+- **app node** (`ghcr.io/ideal10/ams-app`): the FrankenPHP web server, the
+  queue workers and the Site's renderer under supervisord. Run it as N replicas behind the load
   balancer.
 - **schedule node** (`ghcr.io/ideal10/ams-schedule`): runs migrations on boot,
   then the scheduler. Run exactly one per environment.
@@ -47,9 +47,13 @@ from that environment's runtime variables:
 1. `php artisan wayfinder:generate`
 2. `npm run build` (dependencies are already in the image; nothing is
    installed at boot). This also builds the Site's server-side rendering
-   bundle, `bootstrap/ssr/ssr.js`. No node runs it yet (an
-   `inertia:start-ssr` program is planned for the cutover phase), so the Site
-   is rendered in the browser until then.
+   bundle, `bootstrap/ssr/ssr.js`, which the `ssr` program
+   (`inertia:start-ssr`) serves for the Site's titles and link previews. If it
+   stops, pages are drawn in the browser until supervisord brings it back.
+
+The Admin pages import the Site's routes, which exist only on a domain listed
+in `APP_SITE_DOMAINS`. Without such a domain the build cannot succeed, so an app
+node stops right away and says so (`entrypoints/require-site-domain.sh`).
 
 The web server starts only after the build, so a node passes its health check
 only once its assets exist. Every replica of a commit builds the same files
@@ -115,7 +119,7 @@ entrypoint runs `php artisan config:cache` on startup using these values.
 | `APP_KEY` | Generate with `php artisan key:generate --show` |
 | `APP_URL` | Full URL with scheme: `https://ams.example.com` |
 | `APP_DOMAIN` | **Bare domain, no scheme:** `ams.example.com` — this is the tenancy central domain. Tenant subdomains are derived from it. Comma-separate several central domains; restrict subdomain tenancy with `APP_SUBDOMAIN_TENANCY_DOMAINS` (default: all) and Admin/Site hosting with `APP_ADMIN_DOMAINS` (default: all; other central domains redirect their apex to the first admin domain). |
-| `APP_SITE_DOMAINS` | Admin domains that also serve the IDEAL.10 marketing Site (home, `/nosotros`, `/contacto`, `/entidades`, ...). **Leave unset until the ideal-10.com cutover:** the admin domains then keep the AMS welcome page at `/`, and Site URLs answer 404. Comma-separated. |
+| `APP_SITE_DOMAINS` | Admin domains that also serve the IDEAL.10 marketing Site (home, `/nosotros`, `/contacto`, `/entidades`, ...). **Required by the app node**, even before the ideal-10.com cutover: at least one must be a domain that serves Admin (in `APP_ADMIN_DOMAINS`, or in `APP_DOMAIN` when that is unset). A listed domain serves the Site at `/` instead of the AMS welcome page. Comma-separated. |
 | `DB_HOST` | MariaDB host |
 | `DB_PORT` | `3306` |
 | `DB_DATABASE` | Central database name |
@@ -186,6 +190,8 @@ apps on the same site.
 | `MAIL_MAILER` | `smtp` or `ses` |
 | `MAIL_HOST` | SMTP host |
 | `MAIL_PORT` | SMTP port |
+| `MAIL_USERNAME` | SMTP user |
+| `MAIL_PASSWORD` | SMTP password |
 | `MAIL_FROM_ADDRESS` | Sender address |
 | `MAIL_FROM_NAME` | Sender name |
 
@@ -221,7 +227,7 @@ if real-time features are active:
 
 | Node | Image | Runs | Replicas |
 |---|---|---|---|
-| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`) and `bridge` (the `financiero` queue × `BRIDGE_WORKERS`) | N, behind the load balancer |
+| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`), `bridge` (the `financiero` queue × `BRIDGE_WORKERS`) and `ssr` (`inertia:start-ssr`) | N, behind the load balancer |
 | Schedule | `ams-schedule` | migrations (if `RUN_MIGRATIONS=true`), then `schedule:work` | **exactly 1** |
 
 Both entrypoints source `docker/deploy/entrypoints/base.sh`, which checks the
@@ -252,6 +258,10 @@ it as a Coolify **Docker Compose** resource:
 it started). `schedule` does not: it migrates when it starts, so after a failed migration it
 would try again in a loop. Start it by hand when the database was away or the server
 rebooted. Coolify has its own restart setting: check that it agrees.
+
+The stack gives a stopping node 180 seconds (`stop_grace_period`), so running
+jobs can finish. If Coolify does not use this file, set that stop timeout in its
+panel.
 
 `AMS_TAG` is `staging` or `production`, the floating tags CI moves. MariaDB,
 Valkey and Soketi stay the environment's existing services. Soketi is not
@@ -443,6 +453,7 @@ After every production deploy:
   instance only).
 - [ ] Confirm every app replica is healthy (`/up`) and its `queue` and `bridge`
   workers are running.
+- [ ] Run `php artisan inertia:check-ssr` on an app node.
 - [ ] Only in the release that turns the Financiero posting log on for everyone: with the
   queue drained, run `treasury:backfill-financiero-postings` once, after the migrations
   and before traffic and workers return. A settlement restored before it would be sent as

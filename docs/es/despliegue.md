@@ -49,7 +49,15 @@ arrancar, con las variables de runtime de su entorno:
 
 1. `php artisan wayfinder:generate`
 2. `npm run build` (las dependencias ya están en la imagen; nada se instala al
-   arrancar)
+   arrancar). También construye el bundle de renderizado en servidor del Sitio,
+   `bootstrap/ssr/ssr.js`, que sirve el programa `ssr` (`inertia:start-ssr`)
+   para los títulos y las vistas previas de enlaces. Si se detiene, las páginas
+   se dibujan en el navegador hasta que supervisord lo levanta.
+
+Las páginas de Admin importan las rutas del Sitio, que solo existen en un
+dominio listado en `APP_SITE_DOMAINS`. Sin un dominio así el build no puede
+terminar, por lo que el nodo app se detiene de inmediato y lo dice
+(`entrypoints/require-site-domain.sh`).
 
 El servidor web arranca solo después del build, así que un nodo pasa su health
 check únicamente cuando sus assets existen. Todas las réplicas de un commit
@@ -117,7 +125,7 @@ de la app corre `php artisan config:cache` al arrancar usando estos valores.
 | `APP_KEY` | Generar con `php artisan key:generate --show` |
 | `APP_URL` | URL completa con esquema: `https://ams.ejemplo.com` |
 | `APP_DOMAIN` | **Dominio sin esquema:** `ams.ejemplo.com` — es el dominio central de tenancy. Los subdominios tenant se derivan de este. Se pueden separar varios dominios centrales con comas; `APP_SUBDOMAIN_TENANCY_DOMAINS` limita los que resuelven tenants y `APP_ADMIN_DOMAINS` los que sirven Admin (por defecto todos; los demás redirigen su raíz al primer dominio de Admin). |
-| `APP_SITE_DOMAINS` | Dominios de Admin que además sirven el sitio IDEAL.10 (inicio, `/nosotros`, `/contacto`, `/entidades`, ...). **Dejar sin definir hasta el cambio desde ideal-10.com:** mientras tanto los dominios de Admin conservan la página de bienvenida de AMS en `/` y las URL del sitio responden 404. Separados por comas. |
+| `APP_SITE_DOMAINS` | Dominios de Admin que además sirven el sitio IDEAL.10 (inicio, `/nosotros`, `/contacto`, `/entidades`, ...). **Obligatoria en el nodo app**, incluso antes del cambio desde ideal-10.com: al menos uno debe ser un dominio que sirva Admin (de `APP_ADMIN_DOMAINS`, o de `APP_DOMAIN` si aquella no está definida). Un dominio listado sirve el sitio en `/` en lugar de la página de bienvenida de AMS. Separados por comas. |
 | `DB_HOST` | Host de MariaDB |
 | `DB_PORT` | `3306` |
 | `DB_DATABASE` | Nombre de la base de datos central |
@@ -173,6 +181,8 @@ de la app corre `php artisan config:cache` al arrancar usando estos valores.
 | `MAIL_MAILER` | `smtp` u otro driver |
 | `MAIL_HOST` | Host SMTP |
 | `MAIL_PORT` | Puerto SMTP |
+| `MAIL_USERNAME` | Usuario SMTP |
+| `MAIL_PASSWORD` | Contraseña SMTP |
 | `MAIL_FROM_ADDRESS` | Dirección remitente |
 | `MAIL_FROM_NAME` | Nombre remitente |
 
@@ -195,6 +205,7 @@ Requerido si las funcionalidades en tiempo real están activas:
 |---|---|
 | `FINANCIERO_APP_HOST` | Host del servicio Financiero paralelo |
 | `FINANCIERO_APP_SCHEME` | `https` en producción |
+| `FINANCIERO_APP_PORT` | Puerto del servicio Financiero (`443` con `https`) |
 | `FINANCIERO_DB_HOST` | Host de la BD de Financiero |
 | `FINANCIERO_DB_DATABASE` | Nombre de la BD de Financiero |
 | `FINANCIERO_DB_USERNAME` | Usuario de la BD de Financiero |
@@ -206,7 +217,7 @@ Requerido si las funcionalidades en tiempo real están activas:
 
 | Nodo | Imagen | Ejecuta | Réplicas |
 |---|---|---|---|
-| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`) y `bridge` (la cola `financiero` × `BRIDGE_WORKERS`) | N, detrás del balanceador |
+| App | `ams-app` | supervisord: `web` (FrankenPHP), `queue` (`queue:work` × `QUEUE_WORKERS`), `bridge` (la cola `financiero` × `BRIDGE_WORKERS`) y `ssr` (`inertia:start-ssr`) | N, detrás del balanceador |
 | Schedule | `ams-schedule` | migraciones (si `RUN_MIGRATIONS=true`), luego `schedule:work` | **exactamente 1** |
 
 Ambos entrypoints cargan `docker/deploy/entrypoints/base.sh`, que valida las
@@ -239,6 +250,10 @@ Desplegarlo como recurso **Docker Compose** en Coolify:
 arrancó). `schedule` no: migra al arrancar, así que después de una migración fallida lo
 intentaría otra vez en un ciclo. Hay que iniciarlo a mano si la base de datos no estaba o si
 el servidor se reinició. Coolify tiene su propio ajuste de reinicio: confirmar que coincida.
+
+El stack le da 180 segundos a un nodo para detenerse (`stop_grace_period`), así
+los jobs en curso alcanzan a terminar. Si Coolify no usa este archivo, configurar
+ese tiempo de parada en su panel.
 
 `AMS_TAG` es `staging` o `production`, los tags flotantes que mueve CI. MariaDB,
 Valkey y Soketi siguen siendo los servicios existentes del entorno. Soketi no
@@ -408,6 +423,7 @@ Después de cada despliegue a producción:
   (solo una instancia).
 - [ ] Confirmar que cada réplica app está saludable (`/up`) y sus workers `queue` y
   `bridge` corren.
+- [ ] Ejecutar `php artisan inertia:check-ssr` en un nodo app.
 - [ ] Solo en la versión que activa el registro de contabilizaciones para todos: con la
   cola vacía, ejecutar `treasury:backfill-financiero-postings` una vez, después de las
   migraciones y antes de que vuelvan el tráfico y los workers. Una prescripción o

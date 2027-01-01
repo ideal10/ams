@@ -11,6 +11,18 @@ x-ams-environment: &ams-environment
     APP_KEY: ${APP_KEY}
     APP_URL: ${APP_URL}
     APP_DOMAIN: ${APP_DOMAIN}
+    # The app node needs one Admin domain here: it cannot build without the Site.
+    APP_SITE_DOMAINS: ${APP_SITE_DOMAINS:-}
+    # Empty means every APP_DOMAIN.
+    APP_ADMIN_DOMAINS: ${APP_ADMIN_DOMAINS:-}
+    APP_SUBDOMAIN_TENANCY_DOMAINS: ${APP_SUBDOMAIN_TENANCY_DOMAINS:-}
+    APP_MAINTENANCE_DRIVER: ${APP_MAINTENANCE_DRIVER:-file}
+    FEATURES_FORCE_OFF: ${FEATURES_FORCE_OFF:-}
+    ADMIN_COMMAND_RUNNER_USERS: ${ADMIN_COMMAND_RUNNER_USERS:-}
+    # No value on purpose, so they reach the container only when set: an empty
+    # one would replace the default role with none.
+    OFFICE_EMBED_DEFAULT_ROLE:
+    PRIVATE_EMBED_DEFAULT_ROLE:
     DB_CONNECTION: mysql
     DB_HOST: ${DB_HOST}
     DB_PORT: ${DB_PORT:-3306}
@@ -20,9 +32,18 @@ x-ams-environment: &ams-environment
     REDIS_HOST: ${REDIS_HOST}
     REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     REDIS_PORT: ${REDIS_PORT:-6379}
+    # Apart: a deploy empties the cache database, not the queue and sessions.
+    REDIS_DB: ${REDIS_DB:-0}
+    REDIS_CACHE_DB: ${REDIS_CACHE_DB:-1}
     # Shared state: every app replica must see the same cache, sessions and queue.
     CACHE_DRIVER: redis
     SESSION_DRIVER: redis
+    SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+    # Office runs in a frame inside Financiero. SESSION_DOMAIN is left out on
+    # purpose: each host keeps its own session.
+    SESSION_SAME_SITE: ${SESSION_SAME_SITE:-none}
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+    SESSION_PARTITIONED_COOKIE: ${SESSION_PARTITIONED_COOKIE:-true}
     QUEUE_CONNECTION: redis
     LOG_CHANNEL: stderr
     LOG_LEVEL: ${LOG_LEVEL:-error}
@@ -34,6 +55,20 @@ x-ams-environment: &ams-environment
     PUSHER_PORT: ${PUSHER_PORT:-6001}
     PUSHER_SCHEME: ${PUSHER_SCHEME:-https}
     PUSHER_APP_CLUSTER: ${PUSHER_APP_CLUSTER:-mt1}
+    MAIL_MAILER: ${MAIL_MAILER:-smtp}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-AMS}
+    # Financiero's deployments, {subdomain}.FINANCIERO_APP_HOST.
+    FINANCIERO_APP_HOST: ${FINANCIERO_APP_HOST:-}
+    FINANCIERO_APP_SCHEME: ${FINANCIERO_APP_SCHEME:-https}
+    FINANCIERO_APP_PORT: ${FINANCIERO_APP_PORT:-443}
+    FINANCIERO_DB_HOST: ${FINANCIERO_DB_HOST:-127.0.0.1}
+    FINANCIERO_DB_PORT: ${FINANCIERO_DB_PORT:-3306}
+    FINANCIERO_DB_DATABASE: ${FINANCIERO_DB_DATABASE:-financiero}
     # Read by the Vite build on app node boot.
     VITE_APP_NAME: ${APP_NAME:-AMS}
     VITE_PUSHER_APP_KEY: ${PUSHER_APP_KEY}
@@ -53,7 +88,7 @@ services:
             QUEUE_MEMORY_LIMIT: ${QUEUE_MEMORY_LIMIT:-2G}
             QUEUE_TRIES: ${QUEUE_TRIES:-3}
             BRIDGE_WORKERS: ${BRIDGE_WORKERS:-2}
-        # supervisord stops its programs one after another: web 10, queue 60, bridge 100.
+        # supervisord stops its programs one after another: web 10, queue 60, bridge 100, ssr 10.
         stop_grace_period: 180s
         deploy:
             replicas: ${APP_REPLICAS:-2}
