@@ -23,6 +23,13 @@ class EntityPortalsTest extends TenantTestCase
         $this->get(route('office.login'))->assertOk();
     }
 
+    public function test_a_phone_draws_the_portals_at_its_own_width(): void
+    {
+        foreach (['counter.home', 'office.login'] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('<meta name="viewport" content="width=device-width, initial-scale=1">', false);
+        }
+    }
+
     public function test_a_disabled_office_portal_answers_not_found(): void
     {
         $this->entity()->update(['is_office_enabled' => false]);

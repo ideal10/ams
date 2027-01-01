@@ -70,7 +70,7 @@ const historyColumns: UiColumn[] = [
     <Layout title="Pago en Línea">
         <template #actions>
             <ActionButtons :back-href="index().url" :search-href="index().url">
-                <ActionBarLink v-if="documentHref" :href="documentHref" label="Ver factura" icon="file"></ActionBarLink>
+                <ActionBarLink v-if="documentHref" :href="documentHref" label="Ver factura" icon="document"></ActionBarLink>
             </ActionButtons>
         </template>
 

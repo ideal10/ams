@@ -45,3 +45,12 @@
   .ui-table--raw > tbody > tr:nth-child(even) { background-color: var(--ui-sunken); }
   .ui-table--raw > tbody > tr:hover { background-color: var(--ui-primary-tint); }
 }
+
+/*
+ * The page scrolls, not its parts: a panel or a table that is taller than the
+ * window keeps its height, or those of a long page are squeezed until nothing
+ * of them shows. Only a table that fills the page (`fill`) has its own scroll.
+ */
+@layer components {
+  .ui-app__content > :is(.ui-panel, .ui-table-wrap:not(.ui-table-wrap--fill)) { flex-shrink: 0; }
+}

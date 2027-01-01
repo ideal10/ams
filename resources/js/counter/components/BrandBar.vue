@@ -152,4 +152,17 @@ withDefaults(
     justify-content: flex-end;
     min-width: 0;
 }
+
+/* Beside the buttons of a phone, a long name is cut with an ellipsis instead of running under them. */
+@media (max-width: 991.98px) {
+    .brandbar-brand {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+
+    .brandbar-mark,
+    .brandbar-content {
+        flex-shrink: 0;
+    }
+}
 </style>
