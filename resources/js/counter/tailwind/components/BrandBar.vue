@@ -17,9 +17,9 @@ defineProps<{
                 <component
                     :is="href ? Link : 'div'"
                     :href="href"
-                    class="tw:inline-flex tw:shrink-0 tw:items-center tw:gap-2.5 tw:text-slate-900"
+                    class="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2.5 tw:lg:shrink-0 tw:text-slate-900"
                 >
-                    <span class="tw:inline-flex tw:size-9 tw:items-center tw:justify-center tw:rounded-xl tw:bg-linear-to-br tw:from-emerald-500 tw:to-emerald-700 tw:text-white tw:shadow-md tw:shadow-emerald-600/30">
+                    <span class="tw:inline-flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-linear-to-br tw:from-emerald-500 tw:to-emerald-700 tw:text-white tw:shadow-md tw:shadow-emerald-600/30">
                         <i :class="`bi bi-${icon ?? 'buildings-fill'}`"></i>
                     </span>
                     <span class="tw:flex tw:min-w-0 tw:flex-col tw:leading-tight">
@@ -28,7 +28,7 @@ defineProps<{
                     </span>
                 </component>
 
-                <div v-if="$slots.default" class="tw:flex tw:min-w-0 tw:grow tw:items-center tw:justify-end tw:gap-3">
+                <div v-if="$slots.default" class="tw:flex tw:shrink-0 tw:grow tw:items-center tw:justify-end tw:lg:min-w-0 tw:lg:shrink tw:gap-3">
                     <slot />
                 </div>
             </div>
