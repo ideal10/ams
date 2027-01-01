@@ -6,6 +6,7 @@ use App\Models\IdentityAccount;
 use App\Notifications\IdentityResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Timebox;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
 
@@ -119,6 +120,43 @@ class IdentityRegistrationTest extends IdentityIssuerTestCase
 
         $this->useLink(IdentityAccount::factory()->create(['email' => 'x+2@acme.test']), ['document_number' => '52123456'])
             ->assertSessionHasErrors('document_number');
+    }
+
+    public function test_writing_the_mailbox_another_way_does_not_escape_its_limit(): void
+    {
+        foreach (['x+1@acme.test' => 'x+1@acme.test', 'x+2@acme.test' => 'ẋ+2@acme.test', 'x+3@acme.test' => 'ẍ+3@acme.test'] as $email => $written) {
+            $response = $this->useLink(IdentityAccount::factory()->create(['email' => $email]), ['email' => $written]);
+        }
+
+        $response->assertSessionHasErrors();
+        $this->assertSame(2, IdentityAccount::query()->whereNotNull('document_number')->count() + (int) ! IdentityAccount::query()->where('email', 'x+2@acme.test')->sole()->document_number);
+    }
+
+    /**
+     * Checking a link is slow only for an email that was sent one, so without
+     * this anyone could ask for a link and then measure who has an account.
+     */
+    public function test_a_wrong_link_takes_the_same_time_whether_or_not_the_email_has_an_account(): void
+    {
+        $waits = [];
+        $this->app->bind(Timebox::class, function () use (&$waits): Timebox {
+            return new class($waits) extends Timebox
+            {
+                public function __construct(private array &$waits) {}
+
+                protected function usleep(int $microseconds): void
+                {
+                    $this->waits[] = $microseconds;
+                }
+            };
+        });
+        $this->token($this->newAccount());
+
+        foreach (['new@acme.test', 'ana@acme.test', 'nobody@acme.test'] as $number => $email) {
+            $this->get($this->issuer('password/reset/wrong').'?email='.$email)->assertViewHas('valid', false);
+            $this->post($this->issuer('password/reset'), ['token' => 'wrong', 'email' => $email]);
+            $this->assertCount(2 * ($number + 1), $waits);
+        }
     }
 
     public function test_one_network_registers_many_people_up_to_the_days_limit(): void

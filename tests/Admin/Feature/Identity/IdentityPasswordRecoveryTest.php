@@ -84,6 +84,29 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
         $this->post($this->issuer('password/forgot'), ['email' => 'Nobody@acme.test'])->assertSessionHasErrors('email');
     }
 
+    public function test_writing_an_address_another_way_does_not_send_more_links(): void
+    {
+        foreach (['aná@acme.test', 'ańa@acme.test', "an\u{200B}a@acme.test", 'ａna@acme.test'] as $email) {
+            foreach (['password/forgot', 'register'] as $page) {
+                $this->post($this->issuer($page), ['email' => $email])->assertSessionHasErrors('email');
+            }
+        }
+
+        Notification::assertNothingSent();
+        $this->assertSame(1, IdentityAccount::query()->count());
+    }
+
+    public function test_writing_an_address_another_way_does_not_give_more_tries_to_sign_in(): void
+    {
+        foreach (['aná@acme.test', 'ańa@acme.test', 'añá@acme.test', 'ǎna@acme.test', 'ānā@acme.test'] as $email) {
+            $this->post($this->issuer('login'), ['email' => $email, 'password' => 'wrong'])->assertSessionHasErrors(['email' => __('auth.failed')]);
+        }
+
+        $this->post($this->issuer('login'), ['email' => 'ana\u{0301}@acme.test', 'password' => 'password']);
+        $this->post($this->issuer('login'), ['email' => 'anä@acme.test', 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest('identity');
+    }
+
     public function test_changing_the_password_closes_the_other_sessions(): void
     {
         $this->actingAs($this->account, 'identity')->withSession([AuthorizeController::SESSION_AUTH_TIME => now()->getTimestamp()]);

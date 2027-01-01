@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -32,6 +33,9 @@ class NewPasswordController extends Controller
     private const NUMBERS_PER_MAILBOX = 2;
 
     private const DAY = 86400;
+
+    /** What checking a link takes at least: more than comparing its token, which only happens for an email that was sent one. */
+    private const LINK_CHECK_MICROSECONDS = 300_000;
 
     public function create(Request $request, string $token): View
     {
@@ -64,7 +68,7 @@ class NewPasswordController extends Controller
             'password' => ['required', 'string', 'min:'.$account->minimumPasswordLength(), 'max:255', 'confirmed'],
         ]);
 
-        $details = $this->asksForNumber($account) ? $this->personDetails($request) : [];
+        $details = $this->asksForNumber($account) ? $this->personDetails($request, $account) : [];
 
         $status = Password::broker(self::BROKER)->reset(
             ['email' => $email, ...$request->only('password', 'password_confirmation', 'token')],
@@ -102,9 +106,17 @@ class NewPasswordController extends Controller
 
     private function accountWithLink(string $email, string $token): ?IdentityAccount
     {
-        $account = $email === '' ? null : IdentityAccount::query()->where('email', $email)->where('is_active', true)->first();
+        return app(Timebox::class)->call(function (Timebox $timebox) use ($email, $token): ?IdentityAccount {
+            $account = $email === '' ? null : IdentityAccount::query()->where('email', $email)->where('is_active', true)->first();
 
-        return $account !== null && Password::broker(self::BROKER)->tokenExists($account, $token) ? $account : null;
+            if ($account === null || ! Password::broker(self::BROKER)->tokenExists($account, $token)) {
+                return null;
+            }
+
+            $timebox->returnEarly();
+
+            return $account;
+        }, self::LINK_CHECK_MICROSECONDS);
     }
 
     private function asksForNumber(IdentityAccount $account): bool
@@ -120,7 +132,7 @@ class NewPasswordController extends Controller
     /**
      * @return array{name: string, document_number: string}
      */
-    private function personDetails(Request $request): array
+    private function personDetails(Request $request, IdentityAccount $account): array
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -130,7 +142,7 @@ class NewPasswordController extends Controller
         $number = DocumentNumber::normalize($validated['document_number'])
             ?? throw ValidationException::withMessages(['document_number' => __('Escriba su número de identificación completo.')]);
 
-        $this->limitNewNumbers($request);
+        $this->limitNewNumbers($request, $account);
 
         return ['name' => trim($validated['name']), 'document_number' => $number];
     }
@@ -139,9 +151,9 @@ class NewPasswordController extends Controller
      * Each number shows where a person works, so looking up many has to cost
      * many mailboxes and many networks.
      */
-    private function limitNewNumbers(Request $request): void
+    private function limitNewNumbers(Request $request, IdentityAccount $account): void
     {
-        $mailbox = preg_replace('/\+[^@]*(?=@)/', '', mb_strtolower(trim((string) $request->input('email'))));
+        $mailbox = preg_replace('/\+[^@]*(?=@)/', '', mb_strtolower($account->email));
 
         $limits = [
             'identity-number-mailbox:'.$mailbox => self::NUMBERS_PER_MAILBOX,

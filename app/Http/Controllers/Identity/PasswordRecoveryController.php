@@ -66,10 +66,16 @@ class PasswordRecoveryController extends Controller
         ]);
     }
 
+    /**
+     * Only plain letters: the database takes "ańa@" and "ana@" as one address,
+     * so whoever wrote it first would keep the other person from registering.
+     */
     private function email(Request $request): string
     {
         return mb_strtolower(trim($request->validate([
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'ascii'],
+        ], [
+            'email.ascii' => __('Escriba su correo sin tildes, eñes ni otros signos especiales.'),
         ])['email']));
     }
 
