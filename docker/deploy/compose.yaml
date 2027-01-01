@@ -51,6 +51,8 @@ services:
             QUEUE_MEMORY_LIMIT: ${QUEUE_MEMORY_LIMIT:-2G}
             QUEUE_TRIES: ${QUEUE_TRIES:-3}
             BRIDGE_WORKERS: ${BRIDGE_WORKERS:-2}
+        # supervisord stops its programs one after another: web 10, queue 60, bridge 100.
+        stop_grace_period: 180s
         deploy:
             replicas: ${APP_REPLICAS:-2}
         volumes:
@@ -61,6 +63,8 @@ services:
         environment:
             <<: *ams-environment
             RUN_MIGRATIONS: "true"
+        # Time to finish what is running before Docker kills it.
+        stop_grace_period: 180s
         # Exactly one: it runs the migrations and the scheduler.
         deploy:
             replicas: 1
