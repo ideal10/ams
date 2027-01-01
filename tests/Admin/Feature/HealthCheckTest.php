@@ -25,7 +25,10 @@ class HealthCheckTest extends TestCase
 
     public function test_health_check_stays_reachable_during_maintenance(): void
     {
+        // The default file would take the other parallel test processes down too.
+        config(['app.maintenance' => ['driver' => 'cache', 'store' => 'array']]);
         $this->artisan('down');
+        $this->assertTrue($this->app->isDownForMaintenance());
 
         try {
             $this->getJson('/up')->assertOk();
