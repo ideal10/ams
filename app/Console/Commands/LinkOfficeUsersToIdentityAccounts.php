@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
  * - accounts are matched by email (lowercase); a user without an email is
  *   skipped and listed;
  * - a new account copies the Office user's password hash, so people keep
- *   their password; an account that already has one keeps it;
+ *   their password; an account that already has one keeps it, and the
+ *   support account only gets its own by mail (`identity:support`);
  * - the membership stores the Office user's ULID and role names (the `roles`
  *   claim), refreshed on every run;
  * - memberships whose Office user no longer exists are deactivated.
@@ -129,7 +130,7 @@ class LinkOfficeUsersToIdentityAccounts extends Command
 
         // Copy the hash as is: the query builder skips the `hashed` cast,
         // which would refuse a hash made with other bcrypt settings.
-        if ($account->password === null && filled($officeUser['password'])) {
+        if ($account->password === null && ! $account->is_support && filled($officeUser['password'])) {
             IdentityAccount::query()->whereKey($account->getKey())->update(['password' => $officeUser['password']]);
             $result .= ', password copied';
         }

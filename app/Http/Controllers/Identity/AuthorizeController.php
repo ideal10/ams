@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
 use App\Services\Identity\AccountEntities;
+use App\Services\Identity\IdentityAudit;
 use App\Services\Identity\IssuerSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -110,6 +111,11 @@ class AuthorizeController extends Controller
             'auth_time' => Carbon::createFromTimestamp($authTime),
             'expires_at' => now()->addSeconds((int) config('identity.issuer.code_ttl', 60)),
         ]);
+
+        // Recorded here: the exchange only sees the Financiero server's address.
+        if ($account->is_support && $client->product === OAuthClient::PRODUCT_FINANCIERO) {
+            IdentityAudit::record('support_entry', $client->entity, $client->entity->name, causer: $account);
+        }
 
         $request->session()->forget(EntityAccessController::SESSION_CAME_FROM);
 

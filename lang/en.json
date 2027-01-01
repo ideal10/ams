@@ -1087,5 +1087,9 @@
     "Deshizo un vínculo de Financiero": "Undid a Financiero link",
     "Rechazó una solicitud de acceso": "Refused an access request",
     "Cambió un número de identificación": "Changed an ID number",
-    "Cuentas IDEAL.10": "IDEAL.10 accounts"
+    "Cuentas IDEAL.10": "IDEAL.10 accounts",
+    "Entró soporte a Financiero": "Support entered Financiero",
+    "Creó la cuenta de soporte": "Created the support account",
+    "Envió el enlace de la cuenta de soporte": "Sent the support account's link",
+    "Retiró la cuenta de soporte": "Revoked the support account"
 }
