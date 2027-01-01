@@ -45,6 +45,7 @@ use App\Office\Services\Treasury\Ledger\TreasuryLedger;
 use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -473,7 +474,7 @@ class LegacyIcaImporter
                         default => ActivityType::COMMERCIAL,
                     },
                     'installments' => max(1, (int) $row->ncuotas),
-                    'voided_at' => $isVoided ? ($this->date($row->fecha_reversion ?? null) ?? $this->date($row->fecha)) : null,
+                    'voided_at' => $isVoided ? ($this->startOf($row->fecha_reversion ?? null) ?? $this->startOf($row->fecha)) : null,
                     'void_reason' => $isVoided ? (trim((string) ($row->concepto_reversion ?? '')) ?: 'Anulada en Financiero') : null,
                 ], new DeclarationInput(
                     CalculationMode::MANUAL,
@@ -582,7 +583,7 @@ class LegacyIcaImporter
                     'calculation_mode' => CalculationMode::MANUAL,
                     'activity_type' => ActivityType::COMMERCIAL,
                     'installments' => 1,
-                    'voided_at' => $isVoided ? $this->date($row->fecha) : null,
+                    'voided_at' => $isVoided ? $this->startOf($row->fecha) : null,
                     'void_reason' => $isVoided ? 'Anulada en Financiero' : null,
                 ], new DeclarationInput(
                     CalculationMode::MANUAL,
@@ -753,7 +754,7 @@ class LegacyIcaImporter
             'version' => $declaration->version ?? 1,
             'interest_mode' => InterestMode::FROZEN,
             'filed_on' => $filedOn,
-            'filed_at' => $filedOn,
+            'filed_at' => LocalDate::startOfDay($filedOn),
             'taxpayer_identification' => $taxpayer->party->identification_number,
             'taxpayer_name' => $taxpayer->party->name,
             'tax_due' => $lines[FormLine::TOTAL_TAX->value],
@@ -1184,6 +1185,16 @@ class LegacyIcaImporter
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * The instant a day of Financiero begins, which AMS shows as that day.
+     */
+    private function startOf(mixed $value): ?CarbonInterface
+    {
+        $day = $this->date($value);
+
+        return $day === null ? null : LocalDate::startOfDay($day);
     }
 
     private function table(string $table): Builder

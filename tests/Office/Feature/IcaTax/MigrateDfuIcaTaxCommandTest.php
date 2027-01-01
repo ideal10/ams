@@ -17,6 +17,7 @@ use App\Office\Models\Treasury\IcaTax\YearSetting;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Services\Treasury\IcaTax\PaymentSlipService;
 use App\Office\Services\Treasury\Ledger\ImputationAllocator;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Schema\Blueprint;
@@ -72,7 +73,9 @@ class MigrateDfuIcaTaxCommandTest extends TenantTestCase
         $this->assertSame('700000.00', MoneyFactory::toDecimalString($correction->lineAmount(FormLine::ICA_TAX)));
         $this->assertSame('714000.00', MoneyFactory::toDecimalString($correction->total_payable));
 
-        $this->assertSame(DeclarationStatus::VOIDED, Declaration::query()->where('legacy_id', '102')->value('status'));
+        $voided = Declaration::query()->where('legacy_id', '102')->firstOrFail();
+        $this->assertSame(DeclarationStatus::VOIDED, $voided->status);
+        $this->assertSame(['2023-03-01', '2023-03-01', '2024-04-01'], [LocalDate::of($voided->voided_at), LocalDate::of($voided->filed_at), LocalDate::of($correction->filed_at)], 'the day Financiero says');
 
         $unregistered = Declaration::query()->where('legacy_id', '103')->with('taxpayer.party')->firstOrFail();
         $this->assertSame('1020', $unregistered->taxpayer->party->identification_number);
