@@ -2,11 +2,11 @@
 
 namespace App\Office\Services\Treasury\IcaTax\Import;
 
+use App\Enums\IdType;
 use App\Office\Calculators\Treasury\IcaTax\DeclarationInput;
 use App\Office\Calculators\Treasury\IcaTax\PostingComponent;
 use App\Office\Calculators\Treasury\IcaTax\TaxpayerProfile;
 use App\Office\Calculators\Treasury\IcaTax\WithholdingInput;
-use App\Enums\IdType;
 use App\Office\Enums\Parties\PersonType;
 use App\Office\Enums\Treasury\IcaTax\ActivityType;
 use App\Office\Enums\Treasury\IcaTax\CalculationMode;
@@ -44,9 +44,9 @@ use App\Office\Services\Treasury\Ledger\TreasuryLedger;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Money\Money;
 
 /**
@@ -1178,7 +1178,7 @@ class LegacyIcaImporter
         }
     }
 
-    private function table(string $table): \Illuminate\Database\Query\Builder
+    private function table(string $table): Builder
     {
         return $this->source->table($table);
     }
