@@ -114,7 +114,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
     {
         $property = $this->makeBillableProperty();
         $first = $this->generateInvoice($property);
-        $first->update(['due_date' => today()]);
+        $first->update(['due_date' => LocalDate::endOfDay()]);
 
         $this->expectException(PropertyTaxPendingInvoiceOverlapException::class);
 
