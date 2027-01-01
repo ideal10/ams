@@ -5,6 +5,9 @@ namespace Tests\Site\Feature;
 use App\Models\AdminUser;
 use App\Site\Support\SiteSsrGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use Inertia\Ssr\Gateway;
 use Tests\Site\Concerns\RendersWithSsr;
 use Tests\TestCase;
@@ -24,6 +27,25 @@ class SiteRenderingTest extends TestCase
             ->assertSee('IDEAL.10 organiza la gestión', false)
             ->assertSee('/build/assets/site-', false)
             ->assertDontSee('/build/assets/admin-', false);
+    }
+
+    public function test_a_page_is_drawn_in_the_browser_when_the_ssr_process_does_not_answer_in_time(): void
+    {
+        config(['inertia.ssr.throw_on_error' => false]);
+        $limits = [];
+        Http::fake(function (ClientRequest $request, array $options) use (&$limits): never {
+            $limits[] = $options['timeout'];
+
+            throw new ConnectionException('cURL error 28: Operation timed out');
+        });
+
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('data-server-rendered', false)
+            ->assertSee('/build/assets/site-', false);
+        rescue(fn () => Http::get('http://another.test'), report: false);
+
+        $this->assertSame([3, 30], $limits, 'Only the SSR request has the short limit.');
     }
 
     public function test_admin_pages_are_rendered_in_the_browser_only(): void

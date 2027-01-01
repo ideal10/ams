@@ -49,7 +49,8 @@ from that environment's runtime variables:
    installed at boot). This also builds the Site's server-side rendering
    bundle, `bootstrap/ssr/ssr.js`, which the `ssr` program
    (`inertia:start-ssr`) serves for the Site's titles and link previews. If it
-   stops, pages are drawn in the browser until supervisord brings it back.
+   stops, or does not answer in three seconds, pages are drawn in the browser.
+   supervisord brings back a stopped one.
 
 The Admin pages import the Site's routes, which exist only on a domain listed
 in `APP_SITE_DOMAINS`. Without such a domain the build cannot succeed, so an app

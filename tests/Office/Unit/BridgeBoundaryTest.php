@@ -43,6 +43,8 @@ class BridgeBoundaryTest extends TestCase
                 // The payment gateways.
                 'app/Office/Services/Treasury/EcollectElectronicPaymentService.php',
                 'app/Office/Services/Treasury/WompiElectronicPaymentService.php',
+                // The Site's own render process.
+                'app/Site/Support/SiteSsrGateway.php',
             ]],
             'the database of Financiero' => ['/\blegacyDatabase\(/', [
                 // Imports, run once.

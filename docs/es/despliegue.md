@@ -51,8 +51,9 @@ arrancar, con las variables de runtime de su entorno:
 2. `npm run build` (las dependencias ya están en la imagen; nada se instala al
    arrancar). También construye el bundle de renderizado en servidor del Sitio,
    `bootstrap/ssr/ssr.js`, que sirve el programa `ssr` (`inertia:start-ssr`)
-   para los títulos y las vistas previas de enlaces. Si se detiene, las páginas
-   se dibujan en el navegador hasta que supervisord lo levanta.
+   para los títulos y las vistas previas de enlaces. Si se detiene, o no responde
+   en tres segundos, las páginas se dibujan en el navegador. supervisord levanta
+   uno que se detuvo.
 
 Las páginas de Admin importan las rutas del Sitio, que solo existen en un
 dominio listado en `APP_SITE_DOMAINS`. Sin un dominio así el build no puede
