@@ -37,6 +37,8 @@ class ManageIdentityClientCommandTest extends TestCase
         $this->assertSame('financiero', $client->product);
         $this->assertSame(['https://cubarral.financiero.ideal-10.com/identity/callback'], $client->redirect_uris);
         $this->assertSame(['https://cubarral.financiero.ideal-10.com/auth/login'], $client->post_logout_redirect_uris);
+        $this->assertTrue($client->secretMatches($client->service_secret));
+        $this->assertNotSame($client->service_secret, $client->getRawOriginal('service_secret'));
     }
 
     public function test_an_office_client_prints_no_secret_and_needs_an_office_url(): void
@@ -81,6 +83,7 @@ class ManageIdentityClientCommandTest extends TestCase
             ->assertSuccessful();
         $this->assertNotSame($secret, OAuthClient::query()->sole()->secret);
         $this->assertSame(1, OAuthClient::query()->count());
+        $this->assertTrue(OAuthClient::query()->sole()->secretMatches(OAuthClient::query()->sole()->service_secret));
     }
 
     public function test_it_revokes_a_client(): void

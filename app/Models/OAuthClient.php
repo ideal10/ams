@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Database\Factories\OAuthClientFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,9 +24,11 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property string $product
  * @property string $name
  * @property string $secret
+ * @property string|null $service_secret The same secret, encrypted, to call that product's own API (App\Services\Identity\FinancieroUserApi).
  * @property list<string> $redirect_uris
  * @property list<string>|null $post_logout_redirect_uris
  * @property CarbonInterface|null $revoked_at
+ * @property CarbonInterface|null $users_imported_at First complete import of the Financiero's users; it opens registration.
  */
 class OAuthClient extends Model
 {
@@ -44,22 +47,27 @@ class OAuthClient extends Model
         'product',
         'name',
         'secret',
+        'service_secret',
         'redirect_uris',
         'post_logout_redirect_uris',
         'revoked_at',
+        'users_imported_at',
     ];
 
     protected $hidden = [
         'secret',
+        'service_secret',
     ];
 
     protected function casts(): array
     {
         return [
             'secret' => 'hashed',
+            'service_secret' => 'encrypted',
             'redirect_uris' => 'array',
             'post_logout_redirect_uris' => 'array',
             'revoked_at' => 'datetime',
+            'users_imported_at' => 'datetime',
         ];
     }
 
@@ -86,6 +94,43 @@ class OAuthClient extends Model
     public function isUsable(): bool
     {
         return $this->revoked_at === null && $this->entity !== null && $this->entity->is_active;
+    }
+
+    /**
+     * Financiero clients that can sign people in: not revoked, of an active entity.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeUsableFinanciero(Builder $query): void
+    {
+        $query->where('product', self::PRODUCT_FINANCIERO)
+            ->whereNull('revoked_at')
+            ->whereHas('entity', fn (Builder $entity) => $entity->where('is_active', true));
+    }
+
+    /**
+     * Those whose people can register: AMS can ask that Financiero about its
+     * users, and has copied them once.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOpenForRegistration(Builder $query): void
+    {
+        $query->usableFinanciero()->whereNotNull('service_secret')->whereNotNull('users_imported_at');
+    }
+
+    /**
+     * An address of the entity's Financiero, from where it asked to return
+     * after signing in, so an installation in a folder or with its own name
+     * works too. Null when that is not a Financiero's.
+     */
+    public function financieroUrl(string $path): ?string
+    {
+        $callback = (string) ($this->redirect_uris[0] ?? '');
+
+        return $this->product === self::PRODUCT_FINANCIERO && str_ends_with($callback, '/identity/callback')
+            ? Str::beforeLast($callback, '/identity/callback').$path
+            : null;
     }
 
     /**

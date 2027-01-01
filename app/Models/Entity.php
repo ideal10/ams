@@ -76,6 +76,14 @@ class Entity extends Model
     }
 
     /**
+     * The entity a console command names by its id, slug or subdomain.
+     */
+    public static function findByKey(string $key): ?self
+    {
+        return self::query()->whereKey($key)->orWhere('slug', $key)->orWhere('subdomain', $key)->first();
+    }
+
+    /**
      * @return BelongsTo<Tenant, $this>
      */
     public function tenant(): BelongsTo

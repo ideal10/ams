@@ -32,6 +32,12 @@ class OAuthClientFactory extends Factory
         ];
     }
 
+    /** Its Financiero's users were imported, so people can register. */
+    public function open(): static
+    {
+        return $this->state(fn (): array => ['service_secret' => self::SECRET, 'users_imported_at' => now()]);
+    }
+
     public function revoked(): static
     {
         return $this->state(fn (): array => ['revoked_at' => now()]);

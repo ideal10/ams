@@ -31,7 +31,7 @@ class ManageIdentityClient extends Command
     public function handle(): int
     {
         $key = (string) $this->argument('entity');
-        $entity = Entity::query()->whereKey($key)->orWhere('slug', $key)->orWhere('subdomain', $key)->first();
+        $entity = Entity::findByKey($key);
 
         if ($entity === null) {
             $this->error("No entity matches [{$key}].");
@@ -74,6 +74,7 @@ class ManageIdentityClient extends Command
         if (! $client->exists || $this->option('rotate-secret')) {
             $secret = Str::random(48);
             $client->secret = $secret;
+            $client->service_secret = $secret;
         }
 
         $client->fill([

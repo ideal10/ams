@@ -13,6 +13,7 @@ use App\Models\EntityLevel;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
 use App\Models\IdentityAccount;
+use App\Models\IdentityFinancieroUser;
 use App\Models\IdentityMembership;
 use App\Models\OAuthAccessToken;
 use App\Models\OAuthAuthorizationCode;
@@ -210,6 +211,7 @@ class AppServiceProvider extends ServiceProvider
             'help_module' => HelpModule::class,
             'ica_payment' => IcaPayment::class,
             'identity_account' => IdentityAccount::class,
+            'identity_financiero_user' => IdentityFinancieroUser::class,
             'identity_membership' => IdentityMembership::class,
             'incentive_discount' => IncentiveDiscount::class,
             'interest_discount' => InterestDiscount::class,

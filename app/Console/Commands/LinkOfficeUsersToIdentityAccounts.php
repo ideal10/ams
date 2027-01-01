@@ -35,7 +35,7 @@ class LinkOfficeUsersToIdentityAccounts extends Command
     public function handle(): int
     {
         $key = (string) $this->argument('entity');
-        $entity = Entity::query()->whereKey($key)->orWhere('slug', $key)->orWhere('subdomain', $key)->first();
+        $entity = Entity::findByKey($key);
 
         if ($entity === null || $entity->tenant === null) {
             $this->error("No entity with a tenant matches [{$key}].");

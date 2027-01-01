@@ -2,16 +2,17 @@
 
 namespace Tests\Office\Feature\Audit;
 
-use App\Models\IdentityAccount;
-use App\Models\IdentityMembership;
-use App\Models\OAuthAccessToken;
-use App\Models\OAuthAuthorizationCode;
-use App\Models\OAuthClient;
 use App\Counter\Models\CounterUser;
 use App\Models\AdminCommandRun;
 use App\Models\Concerns\AuditsChanges;
 use App\Models\FinancieroServicePrincipal;
 use App\Models\FinancieroServiceToken;
+use App\Models\IdentityAccount;
+use App\Models\IdentityFinancieroUser;
+use App\Models\IdentityMembership;
+use App\Models\OAuthAccessToken;
+use App\Models\OAuthAuthorizationCode;
+use App\Models\OAuthClient;
 use App\Office\Models\Authorization\Permission;
 use App\Office\Models\HumanResources\PayrollSheetEntry;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
@@ -68,6 +69,7 @@ class AuditCoverageTest extends TestCase
         SiteVisit::class => 'High volume and not staff-managed; only the visit itself is logged, not the model.',
         ContactMessage::class => 'Written by Site visitors and full of personal data; only its deletion is logged, without that data (ContactMessage::deleteWithAuditTrail()).',
         IdentityAccount::class => 'Central sign-in account, written only by the identity:* console commands and the issuer itself (last sign-in, password set by mail); revisit when Admin screens manage accounts.',
+        IdentityFinancieroUser::class => 'Copy of each Financiero\'s users, refreshed every hour; who is linked to one and by whom is logged on the entity (IdentityAudit).',
         IdentityMembership::class => 'Copy of tenant Office links and role names, rewritten by identity:link-office-users on every run; the Office users and roles it copies are audited.',
         OAuthClient::class => 'Registered from the console (identity:client) and holds a hashed secret; revisit when Admin screens manage clients.',
         OAuthAuthorizationCode::class => 'Single-use code that lives a minute, written on every sign-in.',
