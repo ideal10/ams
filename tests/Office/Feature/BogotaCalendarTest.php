@@ -39,6 +39,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
 
@@ -262,6 +263,8 @@ class BogotaCalendarTest extends TenantTestCase
     #[DataProvider('lateEvenings')]
     public function test_every_staff_list_with_a_date_filter_goes_by_bogota_days(string $utc, string $today): void
     {
+        // What setUp logged has the day of the real clock, which may be the next one here.
+        Activity::query()->delete();
         Carbon::setTestNow(Carbon::parse($utc, 'UTC'));
         $this->actingAs(OfficeUserFactory::new()->create(), 'office');
         $invoice = $this->makeBilledInvoice();
