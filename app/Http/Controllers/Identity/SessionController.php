@@ -24,9 +24,9 @@ class SessionController extends Controller
     /**
      * The issuer's root: who is signed in, or the sign-in page.
      */
-    public function home(): View|RedirectResponse
+    public function home(Request $request): View|RedirectResponse
     {
-        $account = Auth::guard('identity')->user();
+        $account = self::account($request);
 
         return $account === null
             ? redirect()->route('identity.login')
@@ -35,7 +35,7 @@ class SessionController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
-        return Auth::guard('identity')->check()
+        return self::account($request) !== null
             ? redirect()->intended(IssuerSettings::url())
             : view('identity.login', [
                 'continuingTo' => $this->continuingTo($request),
@@ -93,13 +93,10 @@ class SessionController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
-        $request->session()->regenerate();
-        $request->session()->put(AuthorizeController::SESSION_AUTH_TIME, now()->getTimestamp());
-        $request->session()->put(AuthorizeController::SESSION_JUST_SIGNED_IN, true);
 
         /** @var IdentityAccount $account */
         $account = $guard->user();
-        $account->forceFill(['last_login_at' => now()])->save();
+        self::signIn($request, $account);
 
         return redirect()->intended(IssuerSettings::url());
     }
@@ -109,6 +106,42 @@ class SessionController extends Controller
         self::signOut($request);
 
         return redirect()->route('identity.login');
+    }
+
+    /**
+     * Starts the issuer's session of an account the guard just let in.
+     */
+    public static function signIn(Request $request, IdentityAccount $account): void
+    {
+        $request->session()->regenerate();
+        $request->session()->put(AuthorizeController::SESSION_AUTH_TIME, now()->getTimestamp());
+        $request->session()->put(AuthorizeController::SESSION_JUST_SIGNED_IN, true);
+        $account->forceFill(['last_login_at' => now()])->save();
+    }
+
+    /**
+     * The signed-in account, or null. A session that began before the
+     * account's last password change, or of an account that is no longer
+     * active, ends here: changing the password closes the other sessions.
+     */
+    public static function account(Request $request): ?IdentityAccount
+    {
+        /** @var IdentityAccount|null $account */
+        $account = Auth::guard('identity')->user();
+
+        if ($account === null) {
+            return null;
+        }
+
+        $signedInAt = (int) $request->session()->get(AuthorizeController::SESSION_AUTH_TIME, 0);
+
+        if ($account->is_active && ($account->password_changed_at === null || $signedInAt >= $account->password_changed_at->getTimestamp())) {
+            return $account;
+        }
+
+        self::signOut($request);
+
+        return null;
     }
 
     public static function signOut(Request $request): void

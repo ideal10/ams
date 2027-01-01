@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
-use App\Models\IdentityAccount;
 use App\Models\OAuthAuthorizationCode;
 use App\Models\OAuthClient;
 use App\Services\Identity\IssuerSettings;
@@ -71,10 +70,9 @@ class AuthorizeController extends Controller
             $guard->logout();
         }
 
-        /** @var IdentityAccount|null $account */
-        $account = $guard->user();
+        $account = SessionController::account($request);
 
-        if ($account === null || ! $account->is_active) {
+        if ($account === null) {
             if (in_array('none', $prompts, true)) {
                 return $this->redirectError($redirectUri, 'login_required', 'The user is not signed in.', $state);
             }

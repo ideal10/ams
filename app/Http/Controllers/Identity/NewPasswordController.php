@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
 use App\Models\IdentityAccount;
-use App\Services\Identity\IssuerSettings;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +51,7 @@ class NewPasswordController extends Controller
             function (IdentityAccount $account, string $password) use (&$resetAccount): void {
                 $account->forceFill([
                     'password' => $password,
+                    'password_changed_at' => now(),
                     'email_verified_at' => $account->email_verified_at ?? now(),
                     'remember_token' => Str::random(60),
                 ])->save();
@@ -70,12 +70,12 @@ class NewPasswordController extends Controller
             return to_route('identity.login')->with('identity.status', __('Su contraseña quedó guardada.'));
         }
 
+        // Not to the request that sent them to sign in: the application forgets
+        // it after some minutes, and a mail can take longer.
+        $request->session()->forget('url.intended');
         Auth::guard('identity')->login($resetAccount);
-        $request->session()->regenerate();
-        $request->session()->put(AuthorizeController::SESSION_AUTH_TIME, now()->getTimestamp());
-        $request->session()->put(AuthorizeController::SESSION_JUST_SIGNED_IN, true);
-        $resetAccount->forceFill(['last_login_at' => now()])->save();
+        SessionController::signIn($request, $resetAccount);
 
-        return redirect()->intended(IssuerSettings::url());
+        return to_route('identity.home');
     }
 }

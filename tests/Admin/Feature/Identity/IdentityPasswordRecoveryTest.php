@@ -2,7 +2,7 @@
 
 namespace Tests\Admin\Feature\Identity;
 
-use App\Http\Controllers\Identity\PasswordRecoveryController;
+use App\Http\Controllers\Identity\AuthorizeController;
 use App\Mail\ResetPasswordMail;
 use App\Models\IdentityAccount;
 use App\Notifications\IdentityResetPassword;
@@ -40,38 +40,20 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
         $this->get($this->issuer('password/sent'))->assertOk()->assertSee('Revise su correo');
     }
 
-    public function test_an_account_with_a_password_confirms_it_before_the_link_is_sent(): void
+    public function test_an_account_with_a_password_gets_the_link_without_writing_it(): void
     {
         $this->post($this->issuer('password/forgot'), ['email' => 'ana@acme.test'])
-            ->assertRedirect(route('identity.password.confirm'))
-            ->assertSessionHas(PasswordRecoveryController::SESSION_EMAIL, 'ana@acme.test');
-
-        Notification::assertNothingSent();
-
-        $this->get($this->issuer('password/confirm'))->assertOk()->assertSee('ana@acme.test');
-
-        $this->post($this->issuer('password/confirm'), ['password' => 'password'])
-            ->assertRedirect(route('identity.password.sent'))
-            ->assertSessionMissing(PasswordRecoveryController::SESSION_EMAIL);
+            ->assertRedirect(route('identity.password.sent'));
 
         Notification::assertSentTo($this->account, IdentityResetPassword::class);
     }
 
-    public function test_a_wrong_current_password_sends_nothing(): void
+    public function test_the_support_account_gets_the_same_answer_and_no_mail(): void
     {
-        $this->post($this->issuer('password/forgot'), ['email' => 'ana@acme.test']);
+        $this->account->forceFill(['is_support' => true])->save();
 
-        $this->post($this->issuer('password/confirm'), ['password' => 'wrong'])
-            ->assertSessionHasErrors('password')
-            ->assertSessionHas(PasswordRecoveryController::SESSION_EMAIL, 'ana@acme.test');
-
-        Notification::assertNothingSent();
-    }
-
-    public function test_the_confirm_step_needs_an_email_first(): void
-    {
-        $this->get($this->issuer('password/confirm'))->assertRedirect(route('identity.password.request'));
-        $this->post($this->issuer('password/confirm'), ['password' => 'password'])->assertRedirect(route('identity.password.request'));
+        $this->post($this->issuer('password/forgot'), ['email' => 'ana@acme.test'])
+            ->assertRedirect(route('identity.password.sent'));
 
         Notification::assertNothingSent();
     }
@@ -88,27 +70,43 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
         Notification::assertNothingSent();
     }
 
-    public function test_wrong_current_passwords_are_throttled(): void
+    public function test_one_address_gets_five_links_an_hour_and_a_whole_building_is_not_stopped(): void
     {
-        $this->post($this->issuer('password/forgot'), ['email' => 'ana@acme.test']);
+        foreach (range(1, 30) as $person) {
+            $this->post($this->issuer('password/forgot'), ['email' => "nobody{$person}@acme.test"])
+                ->assertRedirect(route('identity.password.sent'));
+        }
 
         foreach (range(1, 5) as $attempt) {
-            $this->post($this->issuer('password/confirm'), ['password' => 'wrong']);
+            $this->post($this->issuer('password/forgot'), ['email' => 'nobody@acme.test'])->assertSessionHasNoErrors();
         }
 
-        $this->post($this->issuer('password/confirm'), ['password' => 'password'])
-            ->assertSessionHasErrors('password');
-
-        Notification::assertNothingSent();
+        $this->post($this->issuer('password/forgot'), ['email' => 'Nobody@acme.test'])->assertSessionHasErrors('email');
     }
 
-    public function test_asking_for_links_is_throttled(): void
+    public function test_changing_the_password_closes_the_other_sessions(): void
     {
-        foreach (range(1, 6) as $attempt) {
-            $this->post($this->issuer('password/forgot'), ['email' => "nobody{$attempt}@acme.test"])->assertRedirect();
-        }
+        $this->actingAs($this->account, 'identity')->withSession([AuthorizeController::SESSION_AUTH_TIME => now()->getTimestamp()]);
+        $this->account->forceFill(['password_changed_at' => now()->addMinute()])->save();
 
-        $this->post($this->issuer('password/forgot'), ['email' => 'nobody@acme.test'])->assertTooManyRequests();
+        $this->authorize()->assertRedirect(route('identity.login'));
+        $this->assertGuest('identity');
+    }
+
+    public function test_a_session_as_old_as_the_password_is_still_good(): void
+    {
+        $now = now();
+        $this->account->forceFill(['password_changed_at' => $now])->save();
+        $this->actingAs($this->account, 'identity')->withSession([AuthorizeController::SESSION_AUTH_TIME => $now->getTimestamp()]);
+
+        $this->assertArrayHasKey('code', $this->redirectQuery($this->authorize()));
+    }
+
+    public function test_the_mail_greets_someone_without_a_name(): void
+    {
+        $account = IdentityAccount::factory()->create(['name' => '']);
+
+        (new IdentityResetPassword('token'))->toMail($account)->assertSeeInHtml('¡Hola!')->assertSeeInText('¡Hola!');
     }
 
     public function test_the_link_sets_the_password_and_signs_in(): void
@@ -131,6 +129,7 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
         $account->refresh();
         $this->assertTrue(Hash::check('a-new-password', $account->password));
         $this->assertNotNull($account->email_verified_at);
+        $this->assertNotNull($account->password_changed_at);
         $this->assertAuthenticatedAs($account, 'identity');
     }
 

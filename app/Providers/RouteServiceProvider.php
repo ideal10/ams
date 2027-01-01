@@ -53,6 +53,27 @@ class RouteServiceProvider extends ServiceProvider
         $this->limitContactForm();
         $this->limitPolicyPublishing();
         $this->limitCounterLogin();
+        $this->limitIdentityRecovery();
+    }
+
+    /**
+     * The issuer's mails and the forms they lead to. High per IP: a whole town
+     * hall goes out through one address. Past a limit the form says to wait.
+     */
+    private function limitIdentityRecovery(): void
+    {
+        $tooMany = fn (string $field): Closure => fn (Request $request): RedirectResponse => back()->withInput($request->except('password', 'password_confirmation'))->withErrors([
+            $field => __('Hizo demasiados intentos. Espere unos minutos e inténtelo de nuevo.'),
+        ]);
+
+        RateLimiter::for('identity-mail', fn (Request $request): array => [
+            Limit::perHour(5)->by('identity-mail:'.Str::lower(trim($request->string('email')->toString())))->response($tooMany('email')),
+            Limit::perMinutes(10, 120)->by('identity-mail-ip:'.$request->ip())->response($tooMany('email')),
+        ]);
+
+        RateLimiter::for('identity-password', fn (Request $request): Limit => Limit::perMinutes(10, 120)
+            ->by('identity-password:'.$request->ip())
+            ->response($tooMany('password')));
     }
 
     /**

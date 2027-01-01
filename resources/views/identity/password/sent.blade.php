@@ -9,6 +9,7 @@
         </span>
         <h2 class="text-2xl font-extrabold">{{ __('Revise su correo') }}</h2>
         <p class="text-sm leading-relaxed text-slate-600">{{ __('Si el correo pertenece a una cuenta IDEAL.10, le llegó un enlace que vence en :count minutos.', ['count' => $expiresInMinutes]) }}</p>
+        <p class="text-sm leading-relaxed text-slate-500">{{ __('Use el último correo que recibió: cada enlace nuevo cancela el anterior.') }}</p>
         <a href="{{ route('identity.login') }}" class="link-arrow">{{ __('Volver a ingresar') }}</a>
     </div>
 @endsection

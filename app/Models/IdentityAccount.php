@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Carbon\CarbonInterface;
 use App\Notifications\IdentityResetPassword;
+use Carbon\CarbonInterface;
 use Database\Factories\IdentityAccountFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,7 +22,10 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property string $email
  * @property CarbonInterface|null $email_verified_at
  * @property string|null $password Null until a password is set (by mail, the `identity_accounts` broker) or copied from a linked Office user.
+ * @property string|null $document_number The person's ID number (App\Services\Identity\DocumentNumber), asked once.
+ * @property CarbonInterface|null $password_changed_at When a password was saved from a mailed link; null for one copied from Office.
  * @property bool $is_active
+ * @property bool $is_support The one account Ideal 10 support shares; it enters every Financiero (`identity:support`).
  * @property CarbonInterface|null $last_login_at
  */
 class IdentityAccount extends Authenticatable
@@ -34,7 +37,9 @@ class IdentityAccount extends Authenticatable
         'name',
         'email',
         'email_verified_at',
+        'document_number',
         'password',
+        'password_changed_at',
         'is_active',
         'last_login_at',
     ];
@@ -47,6 +52,7 @@ class IdentityAccount extends Authenticatable
     /** @var array<string, mixed> */
     protected $attributes = [
         'is_active' => true,
+        'is_support' => false,
     ];
 
     protected function casts(): array
@@ -54,8 +60,10 @@ class IdentityAccount extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'password_changed_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_support' => 'boolean',
         ];
     }
 
