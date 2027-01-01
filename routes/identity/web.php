@@ -19,6 +19,7 @@ Route::middleware(RequireConfirmedIdentityAccount::class)->group(function () {
     Route::get('/', [EntityAccessController::class, 'index'])->name('home');
     Route::get('entities/{entity}', [EntityAccessController::class, 'show'])->name('entities.show');
     Route::post('entities/{entity}/verify', [EntityAccessController::class, 'verify'])->name('entities.verify');
+    Route::post('entities/{entity}/request', [EntityAccessController::class, 'request'])->name('entities.request');
 });
 
 Route::get('login', [SessionController::class, 'create'])->name('login');

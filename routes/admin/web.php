@@ -12,6 +12,7 @@ use App\Http\Controllers\EntityLevelController;
 use App\Http\Controllers\FinancieroBridgeController;
 use App\Http\Controllers\HelpArticleController;
 use App\Http\Controllers\HelpModuleController;
+use App\Http\Controllers\IdentityAccessController;
 use App\Http\Controllers\InterestLinkController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\ProductModuleController;
@@ -87,6 +88,22 @@ Route::prefix('admin')->group(function () use ($guard) {
 
         Route::post('publications/images', [PublicationController::class, 'uploadImage'])->name('publications.images.store')->middleware('permission:publications.create|publications.update,admin');
         $guard(Route::resource('publications', PublicationController::class)->except('show'), 'publications');
+
+        // Financiero: who may enter each entity's (requests, accounts and their links).
+        Route::prefix('acceso-financiero')->name('identity-access.')->group(function () {
+            Route::middleware('permission:identity-access.view,admin')->group(function () {
+                Route::get('/', [IdentityAccessController::class, 'index'])->name('index');
+                Route::get('solicitudes/{accessRequest}', [IdentityAccessController::class, 'show'])->name('show');
+                Route::get('cuentas/{account}', [IdentityAccessController::class, 'account'])->name('account');
+            });
+            Route::middleware('permission:identity-access.update,admin')->group(function () {
+                Route::post('solicitudes/{accessRequest}/actualizar', [IdentityAccessController::class, 'refresh'])->name('refresh');
+                Route::post('solicitudes/{accessRequest}/aprobar', [IdentityAccessController::class, 'approve'])->name('approve');
+                Route::post('solicitudes/{accessRequest}/rechazar', [IdentityAccessController::class, 'refuse'])->name('refuse');
+                Route::patch('cuentas/{account}/numero', [IdentityAccessController::class, 'updateNumber'])->name('number');
+                Route::delete('vinculos/{user}', [IdentityAccessController::class, 'unlink'])->name('unlink');
+            });
+        });
 
         // Contact: messages from the Site's form (Spanish URLs, as on ideal-10.com).
         Route::get('mensajes-contacto', [ContactMessageController::class, 'index'])->name('contact-messages.index')->middleware('permission:contact-messages.view,admin');

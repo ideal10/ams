@@ -30,7 +30,7 @@ class AdminPermissionsTest extends TestCase
             'entities', 'entity-levels',
             'services', 'clients', 'product-modules', 'interest-links', 'support-phones',
             'contact-messages', 'privacy-policy',
-            'help', 'publications',
+            'help', 'publications', 'identity-access',
             'electronic-payment-settings', 'financiero-bridge',
             'users', 'roles', 'audit-logs', 'tenant-features', 'monitoring',
         ], $keys);
@@ -47,6 +47,7 @@ class AdminPermissionsTest extends TestCase
         $this->assertSame(AdminPermissions::DEFAULT_ACTIONS, $actions['services']);
         $this->assertSame(['view', 'update', 'delete', 'notify'], $actions['contact-messages']);
         $this->assertSame(['view', 'update', 'publish'], $actions['privacy-policy']);
+        $this->assertSame(['view', 'update'], $actions['identity-access']);
         $this->assertSame(['view', 'update'], $actions['financiero-bridge']);
         $this->assertSame(['view', 'create', 'update', 'delete', 'password'], $actions['users']);
         $this->assertSame(['view'], $actions['audit-logs']);

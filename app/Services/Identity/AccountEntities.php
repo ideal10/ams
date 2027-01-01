@@ -3,6 +3,7 @@
 namespace App\Services\Identity;
 
 use App\Models\Entity;
+use App\Models\IdentityAccessRequest;
 use App\Models\IdentityAccount;
 use App\Models\IdentityFinancieroUser;
 use App\Models\OAuthClient;
@@ -17,6 +18,9 @@ class AccountEntities
 {
     /** The number exists there as an active user. */
     public const PENDING = 'pending';
+
+    /** The person asked for approval there. */
+    public const REQUESTED = 'requested';
 
     /** The account already has its user there. */
     public const LINKED = 'linked';
@@ -46,7 +50,8 @@ class AccountEntities
     {
         return [
             ...array_fill_keys($this->pending($account), self::PENDING),
-            ...array_fill_keys(IdentityFinancieroUser::query()->whereBelongsTo($account, 'account')->pluck('entity_id')->all(), self::LINKED),
+            ...array_fill_keys(IdentityAccessRequest::query()->whereBelongsTo($account, 'account')->open()->pluck('entity_id')->all(), self::REQUESTED),
+            ...array_fill_keys($account->financieroUsers()->pluck('entity_id')->all(), self::LINKED),
         ];
     }
 

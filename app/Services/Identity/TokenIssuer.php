@@ -2,8 +2,11 @@
 
 namespace App\Services\Identity;
 
+use App\Models\IdentityAccount;
 use App\Models\OAuthAccessToken;
 use App\Models\OAuthAuthorizationCode;
+use App\Models\OAuthClient;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -55,6 +58,21 @@ class TokenIssuer
             'scope' => implode(' ', $code->scopes),
             'id_token' => $this->signingKey->sign($claims),
         ];
+    }
+
+    /**
+     * The account lost its access: what it was given stops working at once,
+     * in one entity's Financiero or everywhere.
+     */
+    public function revokeFor(IdentityAccount $account, ?string $entityId = null): void
+    {
+        $issued = fn (Builder $query): Builder => $query
+            ->where('identity_account_id', $account->getKey())
+            ->when($entityId !== null, fn (Builder $query) => $query->where('entity_id', $entityId)
+                ->whereRelation('client', 'product', OAuthClient::PRODUCT_FINANCIERO));
+
+        $issued(OAuthAuthorizationCode::query())->whereNull('consumed_at')->update(['consumed_at' => now()]);
+        $issued(OAuthAccessToken::query())->whereNull('revoked_at')->update(['revoked_at' => now()]);
     }
 
     /**

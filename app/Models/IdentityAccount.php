@@ -100,11 +100,21 @@ class IdentityAccount extends Authenticatable
     }
 
     /**
+     * Its user in each entity's Financiero.
+     *
+     * @return HasMany<IdentityFinancieroUser, $this>
+     */
+    public function financieroUsers(): HasMany
+    {
+        return $this->hasMany(IdentityFinancieroUser::class);
+    }
+
+    /**
      * The account's own user in the Financiero of an entity.
      */
     public function financieroUserIn(Entity $entity): ?IdentityFinancieroUser
     {
-        return IdentityFinancieroUser::query()->whereBelongsTo($this, 'account')->whereBelongsTo($entity)->first();
+        return $this->financieroUsers()->whereBelongsTo($entity)->first();
     }
 
     /**

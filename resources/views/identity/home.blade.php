@@ -30,7 +30,11 @@
                 <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
                     <div class="min-w-0">
                         <p class="text-[15px] font-semibold text-slate-900">{{ $row['client']->entity->name }}</p>
-                        <p @class(['text-sm', 'text-emerald-700' => $linked, 'text-slate-500' => ! $linked])>{{ $linked ? __('Verificada') : __('Pendiente') }}</p>
+                        <p @class(['text-sm', 'text-emerald-700' => $linked, 'text-slate-500' => ! $linked])>{{ match ($row['state']) {
+                            \App\Services\Identity\AccountEntities::LINKED => __('Verificada'),
+                            \App\Services\Identity\AccountEntities::REQUESTED => __('En aprobación'),
+                            default => __('Pendiente'),
+                        } }}</p>
                     </div>
 
                     @if ($linked)

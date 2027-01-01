@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureCommandRunnerIsAvailable;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\EntityLevel;
+use App\Models\IdentityAccessRequest;
 use App\Models\Tenant;
 use App\Site\Models\Client;
 use App\Site\Models\ContactMessage;
@@ -86,12 +87,14 @@ class AdminNavigation
                 ],
             ],
             [
-                // Written here for every Financiero, which reads it through the bridge (routes/office/financiero.php).
+                // Help and publications are written here for every Financiero, which reads them through the bridge (routes/office/financiero.php).
                 'label' => __('Financiero'),
                 'items' => [
                     // The list of help modules; each opens its articles.
                     ['label' => __('Ayuda'), 'icon' => 'question-mark-circle', 'index' => 'admin.help-modules.index', 'edit' => 'admin.help-articles.edit', 'pattern' => ['admin.help-modules.*', 'admin.help-articles.*'], 'model' => HelpArticle::class, 'permission' => 'help'],
                     ['label' => __('Publicaciones'), 'icon' => 'megaphone', 'index' => 'admin.publications.index', 'pattern' => 'admin.publications.*', 'model' => Publication::class, 'permission' => 'publications'],
+                    // Whoever may update here can give access to any entity's Financiero.
+                    ['label' => __('Acceso a Financiero'), 'icon' => 'key', 'index' => 'admin.identity-access.index', 'pattern' => 'admin.identity-access.*', 'permission' => 'identity-access', 'actions' => ['view', 'update'], 'badge' => fn (): int => IdentityAccessRequest::query()->open()->count()],
                 ],
             ],
             [

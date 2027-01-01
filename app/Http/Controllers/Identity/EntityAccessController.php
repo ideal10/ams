@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Identity;
 
 use App\Http\Controllers\Controller;
 use App\Models\Entity;
+use App\Models\IdentityAccessRequest;
 use App\Models\IdentityAccount;
 use App\Models\IdentityFinancieroUser;
 use App\Models\OAuthClient;
@@ -32,6 +33,11 @@ class EntityAccessController extends Controller
 {
     /** The client the person was going to when the mailed link signed them in. */
     public const SESSION_CAME_FROM = 'identity.came_from';
+
+    /** The user whose password was right but could not be linked, for a request sent soon after. */
+    private const SESSION_PROVED = 'identity.proved';
+
+    private const PROOF_MINUTES = 15;
 
     public function __construct(private AccountEntities $entities) {}
 
@@ -65,7 +71,8 @@ class EntityAccessController extends Controller
         return view('identity.entity', [
             'account' => $account,
             'client' => $client,
-            'linked' => ($this->entities->states($account)[$entity->getKey()] ?? null) === AccountEntities::LINKED,
+            'linked' => $account->financieroUserIn($entity) !== null,
+            'requested' => IdentityAccessRequest::query()->whereBelongsTo($account, 'account')->whereBelongsTo($entity)->open()->exists(),
             'status' => $request->session()->get('identity.status'),
         ]);
     }
@@ -101,14 +108,65 @@ class EntityAccessController extends Controller
 
         // From here on the person knew the password, so the answer may say what is wrong.
         if ($account->document_number === null || DocumentNumber::normalize($user['document']) !== $account->document_number) {
-            throw $this->refused(__('El usuario y la contraseña son correctos, pero en Financiero ese usuario tiene otro número de identificación.'));
+            $this->rememberProof($request, $account, $entity, $user['id']);
+
+            throw $this->refused(__('El usuario y la contraseña son correctos, pero en Financiero ese usuario tiene otro número de identificación. Pida la aprobación.'));
         }
 
-        return match ($links->link($account, $entity, $user, IdentityFinancieroUser::LINKED_BY_PASSWORD)) {
+        $outcome = $links->link($account, $entity, $user, IdentityFinancieroUser::LINKED_BY_PASSWORD);
+
+        if ($outcome !== LinkOutcome::Linked) {
+            $this->rememberProof($request, $account, $entity, $user['id']);
+        }
+
+        return match ($outcome) {
             LinkOutcome::Linked => to_route('identity.home')->with('identity.status', __('Verificó :entity. Ya puede abrir su Financiero con esta cuenta.', ['entity' => $entity->name])),
-            LinkOutcome::TakenByAnother => throw $this->refused(__('Ese usuario ya está vinculado a otra cuenta.')),
+            LinkOutcome::TakenByAnother => throw $this->refused(__('Ese usuario ya está vinculado a otra cuenta. Si es suyo, pida la aprobación.')),
             LinkOutcome::AlreadyHasOne => throw $this->refused(__('Ya tiene un usuario en esta entidad.')),
         };
+    }
+
+    /**
+     * "Olvidé mis datos": an operator decides. The answer never says whether
+     * the person exists in that Financiero.
+     */
+    public function request(Request $request, Entity $entity, FinancieroUserLinks $links): RedirectResponse
+    {
+        $this->client($entity);
+        $account = $this->account();
+        abort_if($account->is_support, 403);
+
+        $message = $request->validate(['message' => ['nullable', 'string', 'max:300']])['message'] ?? null;
+
+        if (! $links->request($account, $entity, $message, $this->proof($request, $account, $entity))) {
+            throw ValidationException::withMessages(['message' => __('Hizo demasiadas solicitudes hoy. Inténtelo mañana o llame a soporte.')]);
+        }
+
+        return to_route('identity.entities.show', $entity)->with('identity.status', __('Recibimos su solicitud para :entity. Le escribiremos a :email. Vence en :days días.', [
+            'entity' => $entity->name, 'email' => $account->email, 'days' => IdentityAccessRequest::DAYS_OPEN,
+        ]));
+    }
+
+    /**
+     * The best help the operator can have, kept with the request: the open
+     * one, or the one the person sends next.
+     */
+    private function rememberProof(Request $request, IdentityAccount $account, Entity $entity, int $financieroUserId): void
+    {
+        $request->session()->put(self::SESSION_PROVED, [
+            'account' => $account->getKey(), 'entity' => $entity->getKey(), 'user' => $financieroUserId, 'at' => now()->getTimestamp(),
+        ]);
+
+        IdentityAccessRequest::query()->whereBelongsTo($account, 'account')->whereBelongsTo($entity)->open()
+            ->update(['proved_financiero_user_id' => $financieroUserId]);
+    }
+
+    private function proof(Request $request, IdentityAccount $account, Entity $entity): ?int
+    {
+        $proof = $request->session()->get(self::SESSION_PROVED);
+
+        return is_array($proof) && $proof['account'] === $account->getKey() && $proof['entity'] === $entity->getKey()
+            && $proof['at'] >= now()->subMinutes(self::PROOF_MINUTES)->getTimestamp() ? $proof['user'] : null;
     }
 
     private function account(): IdentityAccount
