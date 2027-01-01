@@ -30,6 +30,7 @@ use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Database\Factories\Office\Models\Treasury\PropertyOwnerFactory;
 use Database\Factories\Office\Models\Treasury\PropertyRecordFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -103,6 +104,57 @@ class FinancieroMessagesTest extends TenantTestCase
             && $request->header('X-Bridge-Contract') === ['1']
             && $request->header('X-Correlation-Id') === [$posting->correlation_id]
             && $request->data() === $example['request']);
+    }
+
+    /**
+     * Whatever else happens, no message is taken for done nor given up: it
+     * goes out again, as it was, until it is known what came of it.
+     *
+     * @param  class-string<BridgeMessage>  $class
+     */
+    #[DataProvider('messages')]
+    public function test_what_is_not_an_answer_of_the_contract_leaves_the_message_to_be_sent_again(string $class): void
+    {
+        $example = self::example($class::TYPE);
+        $this->sendAlways(new $class(...collect($example['request'])->mapWithKeys(fn (mixed $value, string $key): array => [Str::camel($key) => $value])->all()));
+        $done = collect($example['answers'])->first(fn (array $answer): bool => $answer['body']['ok'] === true && $answer['body']['outcome'] !== 'would_book');
+        $send = function (FinancieroPosting $posting, callable $answer): void {
+            Http::swap(new HttpFactory);
+            Http::fake($answer);
+            app()->call([(new ProcessFinancieroPosting($posting))->withFakeQueueInteractions(), 'handle']);
+        };
+
+        foreach ([
+            'lost' => [fn () => throw new ConnectionException('timed out'), 'temporary.unreachable'],
+            'redirect' => [fn () => Http::response('', 302, ['Location' => '/']), 'temporary.unreadable'],
+            'page' => [fn () => Http::response('<html></html>'), 'temporary.unreadable'],
+            'empty' => [fn () => Http::response(''), 'temporary.unreadable'],
+            'empty list' => [fn () => Http::response('[]'), 'temporary.unreadable'],
+            'outcome of another message' => [fn () => Http::response(['ok' => true, 'outcome' => 'something_else', 'code' => null]), 'temporary.unreadable'],
+            'too many' => [fn () => Http::response('', 429, ['Retry-After' => '5']), 'temporary.rate_limited'],
+            'server error' => [fn () => Http::response('', 500), 'temporary.internal'],
+            'database down' => [fn () => Http::response('', 503), 'temporary.database_unavailable'],
+        ] as $name => [$answer, $code]) {
+            FinancieroPosting::query()->delete();
+            $context = $class::TYPE.": {$name}";
+            $posting = $this->posting($class, $example['headers']['Idempotency-Key']);
+
+            // What does not speak the contract makes AMS check again which Financiero it has.
+            $send($posting, fn (Request $request) => str_ends_with($request->url(), '/health') ? Http::response(self::example('health_financiero')['answers'][0]['body']) : $answer());
+
+            $posting->refresh();
+            $this->assertSame([FinancieroPostingStatus::PENDING, true], [$posting->status, $posting->may_be_booked], $context);
+            $this->assertSame($code, $posting->error_code, $context);
+            $this->assertFalse(FinancieroBridgeState::current()->isPaused(), $context);
+
+            $posting->update(['next_attempt_at' => null]);
+            $send($posting, fn () => Http::response($done['body'], $done['status']));
+
+            $this->assertSame(FinancieroPostingStatus::POSTED, $posting->refresh()->status, $context);
+            Http::assertSent(fn (Request $request): bool => $request->data() === $example['request']
+                && $request->header('Idempotency-Key') === [$posting->idempotency_key]
+                && $request->header('X-Correlation-Id') === [$posting->correlation_id]);
+        }
     }
 
     /**
