@@ -219,15 +219,28 @@ AMS puede ser el único emisor OpenID Connect que inicia la sesión del personal
 | Variable | Notas |
 |---|---|
 | `IDENTITY_ISSUER_ENABLED` | `true` sirve el emisor. Por defecto `false` |
-| `IDENTITY_ISSUER_URL` | Identificador del emisor y dónde se sirve, p. ej. `https://accounts.ideal-10.com` (también sirve una ruta como `https://ideal-10.com/accounts`). Agregue el host a `APP_CENTRAL_DOMAINS` |
+| `IDENTITY_ISSUER_URL` | Identificador del emisor y dónde se sirve, p. ej. `https://accounts.ideal-10.com` (también sirve una ruta como `https://ideal-10.com/accounts`). Agregue el host a `APP_DOMAIN` |
 | `IDENTITY_ISSUER_PRIVATE_KEY` | Llave privada RSA (PEM, `\n` para los saltos de línea) que firma los ID tokens. Sin ella se lee de `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (por defecto `storage/app/private/identity/issuer-private.pem`, que escribe `php artisan identity:keys`) |
 | `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Segundos que viven un código de autorización (60 por defecto) y un token de acceso/ID (3600 por defecto) |
+| `IDENTITY_NUMBERS_PER_IP_PER_DAY` | Números de identificación que se pueden registrar en un día desde una IP (300 por defecto). Súbalo por un día si una entidad grande se registra desde una sola dirección |
 
 Clientes: `php artisan identity:client {entidad}` registra el Financiero de la entidad e imprime sus valores `IDENTITY_*`; `php artisan identity:link-office-users {entidad}` crea cuentas centrales para los usuarios de Office de la entidad.
 
 Office: `php artisan identity:client {entidad} --product=office` pasa la Office de la entidad a ingresar con IDEAL.10. Su página de ingreso va directo al emisor (quien ya tiene sesión allí entra sin pulsar nada; solo un ingreso fallido muestra una página), se rechazan los ingresos con contraseña y no hay formulario de respaldo; `--revoke` la devuelve a su ingreso propio. Vincule antes a los usuarios de Office (`identity:link-office-users`), o nadie podrá ingresar. Office canjea sus códigos dentro del mismo proceso, así que no necesita valores. La URI de regreso es `{URL de Office}/sso/callback`; use `--redirect-uri` si la entidad se abre en otro host.
 
-Contraseñas: las personas crean o cambian su contraseña central en `{IDENTITY_ISSUER_URL}/password/forgot`. Una cuenta sin contraseña recibe el correo tras escribir su correo; una con contraseña primero la confirma. El correo necesita una configuración `MAIL_*` que funcione.
+Contraseñas: las personas crean o cambian su contraseña central con un enlace que envía `{IDENTITY_ISSUER_URL}/password/forgot`. Toda cuenta activa lo recibe al escribir su correo; la página responde igual si el correo no existe. Necesita una configuración `MAIL_*` que funcione.
+
+Registro: el personal crea su propia cuenta en `{IDENTITY_ISSUER_URL}/register` con un correo verificado y su número de identificación. «Sus entidades» muestra dónde ese número es un usuario activo de Financiero, y cada entidad se verifica una sola vez con el usuario y la contraseña anteriores de Financiero. AMS los comprueba en el momento con ese Financiero, solo por `https`, y nunca los guarda. Mientras la persona no esté vinculada a un usuario, ese Financiero no la deja entrar.
+
+Antes de cambiar una entidad:
+
+1. `php artisan identity:client {entidad}` e `identity-configure` en su Financiero, con la línea que imprime. AMS y ese Financiero usan el mismo secreto para la importación y la comprobación, así que un cliente registrado antes de esta versión necesita `--rotate-secret`.
+2. `php artisan identity:import-financiero-users {entidad} --dry-run` y luego sin esa opción: lee los usuarios de la entidad y la abre al registro. El programador actualiza cada hora las entidades abiertas (`--refresh`).
+3. Quien administra la entidad se registra y verifica primero.
+
+Aprobaciones: quien no puede verificar pide la aprobación, y un operador decide en Admin → Financiero → Acceso a Financiero. El permiso `identity-access.update` puede dar acceso al Financiero de cualquier entidad: déselo a pocas personas. Deshacer un vínculo no cierra una sesión de Financiero ya abierta: para eso la entidad desactiva el usuario.
+
+Soporte: `php artisan identity:support {correo} --grant` crea la única cuenta compartida, que entra a todos los Financiero como el usuario 1; `--send-link` envía el enlace para elegir su contraseña (16 caracteres o más) y `--revoke` la retira. Use `--send-link` de nuevo cada vez que alguien deje el equipo: también cierra sus sesiones. Cada ingreso queda en Admin → Auditoría.
 
 ---
 

@@ -229,15 +229,28 @@ AMS can be the one OpenID Connect issuer that signs staff in to Financiero and t
 | Variable | Notes |
 |---|---|
 | `IDENTITY_ISSUER_ENABLED` | `true` serves the issuer. Default `false` |
-| `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/accounts` also works). Add the host to `APP_CENTRAL_DOMAINS` |
+| `IDENTITY_ISSUER_URL` | Issuer identifier and where it is served, e.g. `https://accounts.ideal-10.com` (a path such as `https://ideal-10.com/accounts` also works). Add the host to `APP_DOMAIN` |
 | `IDENTITY_ISSUER_PRIVATE_KEY` | RSA private key (PEM, `\n` for line breaks) that signs ID tokens. Without it the key is read from `IDENTITY_ISSUER_PRIVATE_KEY_PATH` (default `storage/app/private/identity/issuer-private.pem`, written by `php artisan identity:keys`) |
 | `IDENTITY_CODE_TTL`, `IDENTITY_TOKEN_TTL` | Seconds an authorization code (default 60) and an access/ID token (default 3600) live |
+| `IDENTITY_NUMBERS_PER_IP_PER_DAY` | ID numbers that may be registered in a day from one IP (default 300). Raise it for a day if a big entity registers from one address |
 
 Clients: `php artisan identity:client {entity}` registers the entity's Financiero and prints its `IDENTITY_*` settings; `php artisan identity:link-office-users {entity}` gives the entity's Office users central accounts.
 
 Office: `php artisan identity:client {entity} --product=office` switches the entity's Office to IDEAL.10 sign-in. Its login page then goes straight to the issuer (whoever already has a session there enters without a click; only a failed sign-in shows a page), password logins are refused, and there is no fallback form; `--revoke` switches it back. Link the Office users first (`identity:link-office-users`), or nobody can sign in. Office redeems its codes in process, so it needs no settings. The redirect URI is `{office URL}/sso/callback`; pass `--redirect-uri` when the entity is reached on another host.
 
-Passwords: people create or change their central password at `{IDENTITY_ISSUER_URL}/password/forgot`. An account without a password gets the mail after its email; one with a password confirms it first. The mail needs a working `MAIL_*` setup.
+Passwords: people create or change their central password from a link mailed by `{IDENTITY_ISSUER_URL}/password/forgot`. Every active account gets it after writing its email; the page answers the same for an unknown one. It needs a working `MAIL_*` setup.
+
+Registration: staff create their own account at `{IDENTITY_ISSUER_URL}/register` with a verified email and their ID number. "Sus entidades" then lists where that number is an active Financiero user, and each entity is verified once with its old Financiero username and password. AMS checks them live with that Financiero, over `https` only, and never keeps them. Until a person is linked to a user, that Financiero does not let them in.
+
+Before an entity switches:
+
+1. `php artisan identity:client {entity}` and `identity-configure` on its Financiero, with the line it prints. AMS and that Financiero use the same secret for the import and the live check, so a client registered before this version needs `--rotate-secret`.
+2. `php artisan identity:import-financiero-users {entity} --dry-run`, then without it: reads the entity's users, which opens the entity for registration. The scheduler refreshes every open entity each hour (`--refresh`).
+3. The entity's administrator registers and verifies first.
+
+Approvals: whoever cannot verify asks for approval, and an operator decides in Admin → Financiero → Acceso a Financiero. The permission `identity-access.update` can give access to any entity's Financiero, so give it to few people. Undoing a link does not end a Financiero session already open: the entity deactivates the user for that.
+
+Support: `php artisan identity:support {email} --grant` makes the one shared account that enters every Financiero as user 1, `--send-link` mails the link to choose its password (16 characters or more) and `--revoke` takes it away. Use `--send-link` again whenever someone leaves the team: it also closes its sessions. Every entry is in Admin → Auditoría.
 
 ---
 

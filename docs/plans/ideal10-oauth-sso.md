@@ -112,7 +112,7 @@ Decisions on the open questions:
 - Library: neither Passport nor `league/oauth2-server`; Laravel primitives plus ext-openssl.
 - Central accounts: provisioned up front per entity with `identity:link-office-users` (matched by email; a new account copies the Office password hash; role names refreshed on every run; removed users' memberships deactivated). One person in two entities is one account with two memberships.
 - Issuer host: configurable; `https://accounts.ideal-10.com` is the documented example, a path on `ideal-10.com` also works.
-- Financiero users with no AMS account: not auto-provisioned. The first sign-in links the AMS subject to the one active local user with the same email; no match refuses the sign-in.
+- Financiero users with no AMS account: not auto-provisioned. Since 2027-01-01 an equal email links nothing: see "Registration by ID number" below.
 - Office embed iframe and Admin users: unchanged, out of scope for now.
 
 Not done yet: Admin screens for clients and accounts (console only), back-channel logout, refresh tokens, key rotation with more than one published key, the per-entity rollout (phase 4).
@@ -120,7 +120,7 @@ Not done yet: Admin screens for clients and accounts (console only), back-channe
 ## Office sign-in, password recovery and the IDEAL.10-only Financiero login (2026-12-22)
 
 - **Phase 2 for Office only.** An entity's Office signs in through IDEAL.10 when the issuer is on and the entity has an `office` client (`identity:client {entity} --product=office`). Its login page then only shows "Ingresar con IDEAL.10", password posts are refused, and there is no fallback. Admin and Counter keep their own sign-in. Office redeems its code in process (`AuthorizationCodeGrant`, the token endpoint's own checks) and verifies the ID token with the issuer's key, so it stores no client secret. The membership for the entity names the Office user.
-- **Central passwords by mail** on the issuer (`password/forgot`): accounts without a password get the link after their email; accounts with one confirm it first; unknown emails get the same answer and no mail. Own token table `identity_password_reset_tokens`, broker `identity_accounts`, mail "Cree o cambie su contraseña IDEAL.10".
+- **Central passwords by mail** on the issuer (`password/forgot`): every active account gets the link after its email (the step that confirmed the old password was removed on 2027-01-01); unknown emails get the same answer and no mail. Own token table `identity_password_reset_tokens`, broker `identity_accounts`, mail "Cree o cambie su contraseña IDEAL.10".
 - **Issuer pages** take the Site design system through `resources/css/identity.css`.
 - **Financiero** in `IDENTITY_MODE=idp` shows only the IDEAL.10 screen (with "¿Olvidó su contraseña?" to the issuer) and refuses password logins.
 
@@ -130,3 +130,12 @@ Details and how to enable: `docs/plans/ideal10-oauth-sso-handoff.md`.
 
 The screens with only "Ingresar con IDEAL.10" are gone (user decision). In both products the login page redirects to the authorization endpoint at once: the issuer detects its own session cookie, which the products cannot read from their hosts, and answers with a code, or shows the one login page. A failed sign-in returns to the product's login with `?sso=failed`, which shows the reason and starts nothing by itself, so it cannot loop; "Usar otra cuenta" sends `prompt=login`.
 
+## Registration by ID number (2027-01-01)
+
+Financiero no longer finds the local user by email: the token names it. How to run it is in `docs/deployment.md`, "Identity Issuer".
+
+- **Accounts.** People register with a verified email, and write their name and ID number once (`App\Services\Identity\DocumentNumber`). Only an operator changes the number.
+- **Users.** `identity_financiero_users` has the users of each entity's Financiero, read by `identity:import-financiero-users` and every hour. An entity is open to registration when its client works and its users were read.
+- **Link.** One user has one account, and one account has one user in each entity. It is made by the user's old password, checked live by that Financiero and only when the number is the same, or by an operator who approves the request (`identity_access_requests`). An equal number or email alone gives no access, and shows nothing once someone else has proved the number.
+- **Who may enter** (`IdentityAccount::mayEnter()`): a Financiero takes linked accounts and the support account; Office keeps its memberships.
+- **Claims.** A Financiero's token carries `financiero_user` (`id` and `document_hash`, SHA-256 of `{sub}:{document as Financiero sent it}`) with any scope, or `support: true`. Financiero refuses a user whose document is no longer that one.

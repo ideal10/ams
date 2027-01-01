@@ -18,8 +18,8 @@ return [
         /*
          * The issuer identifier (`iss`), also where its routes are served:
          * the URL's host is the route domain and its path, if any, the
-         * prefix. Add the host to APP_CENTRAL_DOMAINS so tenancy leaves it
-         * alone. Without a value the issuer stays off even when enabled.
+         * prefix. Add the host to APP_DOMAIN so tenancy leaves it alone.
+         * Without a value the issuer stays off even when enabled.
          */
         'url' => env('IDENTITY_ISSUER_URL'),
 
