@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Office\Services\Financiero\Bridge\Messages;
+
+use App\Office\Services\Financiero\Bridge\BridgeMessage;
+
+/**
+ * TODO: what it tells Financiero.
+ */
+final readonly class {{ class }} extends BridgeMessage
+{
+    public const string TYPE = '{{ type }}';
+
+    public const string ENDPOINT = '/{{ endpoint }}';
+
+    public const array OUTCOMES = ['recorded'];
+
+    /** What an old Financiero lacks: it waits until health reports it. */
+    public const ?string CAPABILITY = '{{ type }}';
+
+    public function __construct(
+        public string $documentId,
+    ) {}
+}

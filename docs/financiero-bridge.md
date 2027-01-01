@@ -1,30 +1,32 @@
 # Financiero Bridge
 
 This is the feature guide for the AMS↔financiero HTTP bridge: what it is, how
-each side is built, and how to extend it. For point-in-time status (what's
-done, what's missing) see `current-state.md` ("Financiero Bridge"
-section) and `gaps.md` §6/§7 — this file documents the pattern, those files
-track progress against it.
+each side is built, what to do when something fails, and how to extend it. Status
+(done, missing) is in `current-state.md` and `gaps.md` §6.
+
+| You want to | Read |
+|---|---|
+| Know why a document is not in Financiero | "Runbook" |
+| Know what a code means, or the fields of a message | "Contract reference" |
+| Send Financiero something new | "Adding a message" |
+| Let Financiero read something new from AMS | "Adding a route for Financiero" |
+| Check an entity before or after a release | "Commands" and `deployment.md` |
+| Try both applications together | "Tests" |
 
 ## What It Replaces
 
-financiero is this app's legacy predecessor (PHP, no framework, lives in its
-own `ams/financiero` repo). Under v0.1, financiero and AMS shared data by
-reaching directly into each other's MySQL databases
-(`Tenant::legacyDatabase()` on the AMS side). That coupling is being replaced,
-domain by domain, with authenticated HTTP APIs — each side owns its own
-database and the other calls it over the network. See
-`docs/superpowers/plans/2026-07-14-financiero-ams-bridge-refactor.md` for the
-original design rationale.
+financiero is this app's legacy predecessor (PHP, no framework, the `financiero`
+submodule). Under v0.1, financiero and AMS reached directly into each other's MySQL
+databases (`Tenant::legacyDatabase()` on the AMS side). Now each side owns its
+database and the other calls it over HTTP.
 
 Two independent directions exist, each with its own auth:
 
-1. **financiero → AMS** (the main direction so far): financiero calls AMS's
-   `/office/api/financiero/*` JSON API for property-tax and payroll data
-   that now lives in AMS.
-2. **AMS → financiero**: AMS calls a small set of endpoints financiero still
-   exposes, for data that hasn't migrated yet (`FinancieroCashReceipt`, `FinancieroBankAccounts`) and to push accounting vouchers into it
-   (`FinancieroForgivenessVoucher`, `FinancieroElectronicPaymentVoucher`).
+1. **financiero → AMS**: financiero calls `/office/api/financiero/*` to read property
+   tax and payroll data, and to tell AMS of its cash receipts and abonos.
+2. **AMS → financiero**: AMS sends **messages** (invoices, vouchers, their reversals,
+   audit lines), each a row in the posting log, and **reads** what still lives there
+   (bank accounts, ICA, open years).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
 iframe so staff don't need two separate UIs during the migration.
@@ -62,7 +64,7 @@ iframe so staff don't need two separate UIs during the migration.
      introducing `JsonResource` classes for this surface unless asked).
 - Rate limiting: `throttle:financiero-api` on the whole route group.
 
-### Adding a new financiero-facing endpoint
+### Adding a route for Financiero
 
 1. Add the route under the existing `financiero.` group in
    `routes/office/api.php`, inside the right `property-tax`/`payroll`
@@ -85,18 +87,41 @@ iframe so staff don't need two separate UIs during the migration.
 
 ### AMS → financiero direction
 
-- `FinancieroApiClient` (HTTP client, not raw DB) is the AMS-side equivalent
-  for calls going the other way. It currently backs the payroll sheets' audit lines (`/payroll-sheet-audit`),
-  `FinancieroForgivenessVoucher` (`/forgiveness-vouchers`) and
-  `FinancieroElectronicPaymentVoucher` (`/electronic-payment-voucher`) and
-  `FinancieroPropertyTaxLiquidation` (`/property-tax-liquidations`, and
-  `/property-tax-liquidation-state` on an old Financiero; a **transitional
-  mirror**, see below) and
-  `FinancieroIcaLiquidation` (`/ica-pending-liquidations`,
-  `/ica-electronic-payment-voucher`; see below). Follow the same client-wrapper pattern used
-  there for any new AMS → financiero call — do not add a new
-  `Tenant::legacyDatabase()` call site; that mechanism is being phased out
-  (see `gaps.md` §6 for the remaining call sites still on it).
+Everything that talks to Financiero is in `app/Office/Services/Financiero`, over
+`FinancieroApiClient`. `BridgeBoundaryTest` fails when an HTTP call, the client or
+`Tenant::legacyDatabase()` is used anywhere else, and lists the exceptions.
+
+- **Messages** change something there. Each is a class in `Bridge/Messages` and a row
+  in the posting log, sent by `FinancieroApiClient::send()`, which never throws for what
+  Financiero answers.
+- **Reads** use `get()`. They fail fast (5 s to connect, 10 s in all) and throw for
+  anything that is not a 2xx with JSON. Each says what happens without an answer:
+  `FinancieroBankAccounts` offers the entity's own account; `FinancieroPayroll` lets a
+  payroll sheet neither be created nor voided, because nobody can tell whether the year
+  is open or the payroll approved.
+
+`FinancieroPayroll` asks `/open-years` and `/payroll-approvals`. An entity whose
+Financiero does not report `open_years` still reads `admbloqueoanio` from its database
+(`PayrollSheetController::openYearsOfOldFinanciero()`); that goes once every entity does.
+
+### Adding a message
+
+1. `vendor/bin/sail artisan make:bridge-message PropertyAppraisal` writes the message,
+   its handler, its example file and its test, and prints the steps below.
+2. Write its fields, in the order they travel. Amounts are whole pesos as strings,
+   days are `Y-m-d` in Bogotá; a float is refused. Complete the example with its own
+   refusals: staff read `message`, so it names what is wrong.
+3. Add the class to `Contract::MESSAGES` and its handler to `FinancieroPostingHandlers`.
+   `ContractTest` and `FinancieroMessagesTest` then cover it: its shape, each listed
+   answer, and each way an answer can be lost.
+4. Queue it with a method of `FinancieroPostingRecorder`, in the transaction of what
+   it tells. Its key must be the same however often it is queued.
+5. `vendor/bin/sail artisan financiero:refresh-contract` works out the hashes, the
+   digest and the reference below. A new code also needs its advice in `BridgeCode`.
+6. In Financiero: copy the example files and the digest, write `api/<endpoint>.php` with
+   `AmsEndpoint::post()` and its logic in `modules/`, and report the capability in its
+   health. Until an entity's Financiero reports it, the message waits by itself.
+7. Add the flow to `tests/Bridge`.
 
 ### Features per tenant
 
@@ -143,8 +168,8 @@ The contract is a set of example files, the same in both repositories
 (`tests/Fixtures/FinancieroBridge/v1` here, `tests/Fixtures/AmsBridge/v1` there).
 Each message has a class in `app/Office/Services/Financiero/Bridge/Messages`; the
 classes in `Services/Financiero/Treasury` build them and
-`FinancieroApiClient::send()` sends them all. Changing an example means changing
-both copies and the digest in both `Contract` classes.
+`FinancieroApiClient::send()` sends them all. Changing an example means running
+`financiero:refresh-contract` and copying the files and the digest to Financiero.
 
 ### Posting log
 
@@ -297,6 +322,152 @@ committed, then applied in a transaction that locks that row.
 Every error of these routes has the contract's envelope (`InboundErrors`), and an entity
 may make 600 requests a minute.
 
+### Daily comparison
+
+Every night at 02:30 (`financiero:compare --queue`), for each entity whose Financiero
+reports `bridge_records`, `CompareWithFinanciero` reads what Financiero holds of the
+invoices, the bookings and the cash receipts, and compares it with AMS in both
+directions. What it finds is a row in `financiero_differences`.
+
+| Difference | What it takes |
+|---|---|
+| `invoice_missing`, `invoice_state`, `invoice_amount` | AMS sends the copy again by itself, once. The copy of an invoice AMS never sent waits for approval |
+| `booking_missing` | approval: it is booked again in the same cycle |
+| `booking_reversed_only_there` | approval: it is booked again in the next cycle |
+| `booking_active_after_reversal` | approval: its reversal is sent again |
+| `booking_amount`, `debit_not_receipt`, `receipt_unknown_to_ams`, `payment_without_receipt`, `double_receipt`, `double_payment`, `invoice_only_in_financiero`, `agreement_bridge_not_zero` | somebody corrects it, on the side that is wrong |
+
+- What changed in the last 15 minutes, or has a message on its way, is left for the next
+  day. What AMS already shows as failed is not repeated.
+- A difference is `repaired` when its message ends booked, and `gone` when it is not
+  found again. One that was `dismissed` comes back only if it changes.
+- Nothing is approved in a closed period: a booking is first asked for with
+  `X-Bridge-Dry-Run`, which books nothing. A reversal has no dry run, so one in a closed
+  period fails when it is sent.
+- Approving and dismissing are in `FinancieroDifferences`; they have no screen yet.
+
+### Commands
+
+| Command | For |
+|---|---|
+| `financiero:doctor [--tenant=]` | One line for each thing the bridge needs (domain, both tokens, contract, capabilities, database, accounts, period, worker, pause, bank account), with what to do. Ends with an error when something is broken |
+| `financiero:replay <posting>` or `--tenant= --code= [--since=]` | Sends again what failed, as the screen's retry does. `--dry-run` shows the lines Financiero would book, and sends nothing |
+| `financiero:compare [--tenant=] [--from=]` | Prints the differences now. `--repair` also writes them down and sends the wrong copies again |
+| `financiero:past-data-report [--tenant=] [--from=] [--out=]` | Groups, for staff, what went wrong before the log. Numbers and ids only. Needs the backfill first, and the user's yes on production |
+| `financiero:maintain` | The scheduler's, every minute |
+| `treasury:list-unposted-vouchers` | What needs attention, in the terminal |
+| `make:bridge-message`, `financiero:refresh-contract` | For developers: see "Adding a message" |
+
+### Runbook
+
+Start with `financiero:doctor --tenant=<id>`. Then, by what somebody reports:
+
+| Symptom | Look at | Do |
+|---|---|---|
+| Nothing of an entity reaches Financiero | `financiero:doctor`: "Envíos" and "Proceso de envíos" | Paused: set up what it names; within five minutes it goes on by itself. No worker: start the `bridge` worker and the scheduler |
+| One invoice is not at the cash desk | Its `sync` posting, by number, in Contabilización en Financiero | `data.payer_missing`: give the property a main owner with an identification; it goes out by itself. No posting at all: it is from before the log, and the nightly comparison lists it for approval |
+| A payment is not in the books | Its `voucher` posting: the code says what to do (reference below) | Correct the cause and retry. Booked by hand in Financiero: mark it as registered, never retry it |
+| Many failed for the same reason | The code, for example `data.period_closed` | Correct it, try one with `financiero:replay <id> --dry-run`, then `financiero:replay --tenant=<id> --code=data.period_closed` |
+| "Espera actualización de Financiero" | `capability` of the posting | Update that entity's Financiero and sign in to it once; it goes out by itself |
+| A receipt of the desk does not show in AMS | `financiero:doctor`: "Avisos de Financiero a AMS"; in Financiero, `ams_salidas` | `revisar`: AMS refused it, and its code says why. `pendiente`: it is sent every minute, so check the worker |
+| A document was paid twice | `double_receipt`, `double_payment` or `data.document_paid` | Decide which one stays, and annul the other where it was made. The document stays paid until both are undone |
+| The voucher was annulled by hand in Financiero | `booking_reversed_only_there` of the night after | Approve it to book it again, or withdraw the document in AMS |
+| A reversal is refused | `data.period_closed`, or a closed bank reconciliation | Open the period or the reconciliation in Financiero, then retry as somebody who may write in it |
+| AMS or Financiero was restored from a backup | `financiero:compare` | Run it **before** issuing or collecting anything, then again with `--repair` |
+| Financiero went back to an older release | `financiero:doctor`: "Contrato" and "Capacidades" | Nothing: what it cannot take waits, and the rest goes on |
+| Support asks what was sent | The attempts of the posting: content, answer and `correlation_id` | The same `correlation_id` is in Financiero's log |
+
+### Contract reference
+
+<!-- contract:start -->
+Written by `financiero:refresh-contract`: change the message classes or the example files, not this part.
+
+#### What AMS sends
+
+| Message | Endpoint | Done when | Needs | Dry run |
+| --- | --- | --- | --- | --- |
+| `invoice_sync` | `/property-tax-liquidations` | `synced`, `superseded` | — | no |
+| `invoice_sync_deleted` | `/property-tax-liquidations` | `synced`, `superseded` | — | no |
+| `electronic_payment_voucher` | `/electronic-payment-voucher` | `booked` | `booking_cycles` from the second cycle on | yes |
+| `electronic_payment_voucher_reversal` | `/electronic-payment-voucher-reversal` | `reversed`, `nothing_to_reverse` | `electronic_reversal` | no |
+| `ica_electronic_payment_voucher` | `/ica-electronic-payment-voucher` | `booked` | `booking_cycles` from the second cycle on | no |
+| `agreement_payment_voucher` | `/agreement-payment-voucher` | `booked` | `booking_cycles` from the second cycle on | yes |
+| `agreement_payment_voucher_reversal` | `/agreement-payment-voucher-reversal` | `reversed`, `nothing_to_reverse` | — | no |
+| `forgiveness_voucher` | `/forgiveness-vouchers` | `booked` | `booking_cycles` from the second cycle on | yes |
+| `forgiveness_voucher_reversal` | `/forgiveness-voucher-reversal` | `reversed`, `nothing_to_reverse` | — | no |
+| `exemption_voucher` | `/exemption-vouchers` | `booked` | `booking_cycles` from the second cycle on | yes |
+| `exemption_voucher_reversal` | `/exemption-voucher-reversal` | `reversed`, `nothing_to_reverse` | — | no |
+| `payroll_sheet_audit` | `/payroll-sheet-audit` | `recorded` | — | no |
+
+Their fields, in order (`?` may be empty):
+
+- `invoice_sync`: `document_type` string, `document_id` ?string, `consecutive` int, `revision` int, `state` string, `cadastral_code` ?string, `payer_identification` ?string, `owner_order` ?int, `owner_total` ?int, `issued_at` string, `due_date` ?string, `concept` string, `property_tax_rate` string, `total` string, `user` string, `years` array.
+- `invoice_sync_deleted`: `document_type` string, `document_id` ?string, `consecutive` int, `revision` int, `state` string, `deleted` bool.
+- `electronic_payment_voucher`: `electronic_payment_id` string, `booking_cycle` int, `payable_type` string, `payable_consecutive` int, `cadastral_code` ?string, `payer_identification` ?string, `payment_provider` ?string, `amount` string, `paid_on` string, `debit_account` ?string, `administrative_charge` string, `assessments` array, `user_document` ?string.
+- `electronic_payment_voucher_reversal`: `electronic_payment_id` string, `booking_cycle` int, `user_document` ?string.
+- `ica_electronic_payment_voucher`: `electronic_payment_id` string, `booking_cycle` int, `payment_provider` ?string, `id_industria` int, `installment` int, `amount` string, `paid_on` string, `debit_account` ?string, `user_document` ?string.
+- `agreement_payment_voucher`: `payment_consecutive` int, `booking_cycle` int, `agreement_consecutive` int, `cadastral_code` ?string, `payer_identification` ?string, `amount` string, `paid_on` string, `concept` string, `payment_method` string, `debit_account` ?string, `settled_assessments` array, `agreement` array, `user_document` ?string.
+- `agreement_payment_voucher_reversal`: `payment_consecutive` int, `booking_cycle` int, `user_document` ?string.
+- `forgiveness_voucher`: `forgiveness_consecutive` int, `booking_cycle` int, `cadastral_code` ?string, `owner_identification` ?string, `date` string, `amount` string, `assessments` array, `user_document` ?string.
+- `forgiveness_voucher_reversal`: `forgiveness_consecutive` int, `booking_cycle` int, `user_document` ?string.
+- `exemption_voucher`: `kind` string, `voucher_type` int, `exemption_consecutive` int, `booking_cycle` int, `cadastral_code` ?string, `owner_identification` ?string, `date` string, `amount` string, `assessments` array, `user_document` ?string.
+- `exemption_voucher_reversal`: `kind` string, `exemption_consecutive` int, `booking_cycle` int, `user_document` ?string.
+- `payroll_sheet_audit`: `accion` string, `payroll_sheet_id` int, `username` string, `ip` string, `occurred_at` string.
+
+#### What AMS reads, and what Financiero sends or reads
+
+| Example file | Who calls | Call |
+| --- | --- | --- |
+| `agreement_payment` | Financiero | `POST /office/api/financiero/property-tax/agreement-payments` |
+| `agreement_payment_reversal` | Financiero | `POST /office/api/financiero/property-tax/agreement-payment-reversals` |
+| `authorized_invoice` | Financiero | `POST /office/api/financiero/property-tax/authorized-invoices` |
+| `bridge_records` | AMS | `GET /api/bridge-records` |
+| `document` | Financiero | `GET /office/api/financiero/property-tax/documents/1201` |
+| `health_ams` | Financiero | `GET /office/api/financiero/health` |
+| `health_financiero` | AMS | `GET /api/health` |
+| `ica_tax_posting` | AMS | `POST /api/ica-tax-posting` |
+| `ica_tax_posting_favor` | AMS | `POST /api/ica-tax-posting` |
+| `ica_tax_posting_receipt` | AMS | `POST /api/ica-tax-posting` |
+| `invoice_annulment` | Financiero | `POST /office/api/financiero/property-tax/invoice-annulments` |
+| `open_years` | AMS | `GET /api/open-years` |
+| `outbox_flush` | AMS | `POST /api/ams-outbox-flush` |
+| `payment_receipt` | Financiero | `POST /office/api/financiero/property-tax/payment-receipts` |
+| `payment_receipt_reversal` | Financiero | `POST /office/api/financiero/property-tax/payment-receipt-reversals` |
+| `payment_receipt_short` | Financiero | `POST /office/api/financiero/property-tax/payment-receipts` |
+| `payroll_approvals` | AMS | `GET /api/payroll-approvals` |
+
+#### Codes, and what staff are told to do
+
+| Code | Advice |
+| --- | --- |
+| `temporary.unreachable` | AMS lo intenta de nuevo por sí solo. Si dura más de una hora, revise que Financiero esté encendido y que su dirección sea la correcta. |
+| `temporary.unreadable` | AMS lo intenta de nuevo por sí solo. Si sigue, algo entre las dos aplicaciones responde en lugar de Financiero: avise a soporte. |
+| `temporary.rate_limited` | AMS lo intenta de nuevo por sí solo, cuando Financiero lo permita. |
+| `temporary.database_unavailable` | AMS lo intenta de nuevo por sí solo. Si dura más de una hora, revise la base de datos de Financiero. |
+| `temporary.internal` | AMS lo intenta de nuevo por sí solo. Si sigue, avise a soporte con el número de correlación. |
+| `config.token_missing` | Guarde en AMS y en Financiero el mismo token de la entidad. Los envíos siguen solos al corregirlo. |
+| `config.token_invalid` | Guarde en AMS y en Financiero el mismo token de la entidad. Los envíos siguen solos al corregirlo. |
+| `config.tenant_unknown` | Revise el dominio de la entidad en AMS y su registro en Financiero. Los envíos siguen solos al corregirlo. |
+| `config.endpoint_missing` | Actualice el Financiero de la entidad. El mensaje sale solo cuando pueda recibirlo. |
+| `config.accounts_missing` | Configure en Financiero las cuentas que nombra el mensaje. Los envíos siguen solos al corregirlo. |
+| `data.payload_invalid` | Revise los datos del documento que nombra el mensaje, corríjalos y reintente. |
+| `data.amount_mismatch` | Las vigencias del documento no suman su total. Si no está pagado, anúlelo y expídalo de nuevo; si ya se pagó, regístrelo a mano en Financiero. |
+| `data.payer_missing` | Asigne el propietario principal del predio, con su identificación. Las facturas salen solas al guardarlo; lo demás se reintenta. |
+| `data.user_missing` | Su usuario no tiene el mismo número de identificación en las dos aplicaciones. Corríjalo, o pida a otra persona que reintente. |
+| `data.period_closed` | Abra el periodo en Financiero, o pida a alguien que pueda escribir en él que reintente. |
+| `data.years_not_open` | Alguna vigencia del documento ya no está abierta. Revise qué la pagó o la cerró antes de reintentar. |
+| `data.document_missing` | El documento ya no existe donde se buscó. Compruebe su número; si se eliminó, no hay nada que enviar. |
+| `data.idempotency_conflict` | Ya se contabilizó con otros valores. Compare los dos antes de hacer nada, y avise a soporte. |
+| `data.booking_reversed` | Financiero ya lo tiene reversado en este ciclo. Espere la comparación de la noche y apruebe allí que se contabilice de nuevo. |
+| `data.document_number_taken` | Ese número es de otro documento en Financiero. Avise a soporte. |
+| `data.document_paid` | El documento ya tiene otro pago: se cobró dos veces. Decida cuál queda, y anule o devuelva el otro. |
+| `data.document_annulled` | El documento está anulado, así que no se puede pagar. Revise el recibo que lo cobró. |
+| `data.installment_not_open` | Esa cuota ya está pagada o no es del acuerdo. Revise los abonos del acuerdo. |
+| `data.receipt_ambiguous` | Hay más de un recibo que podría ser. Anule desde AMS el que corresponda. |
+| `data.conflict` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
+| `data.unclassified` | Lea el mensaje, compruebe en Financiero si ya está contabilizado y reintente, o márquelo como registrado. |
+<!-- contract:end -->
+
 ### Who Financiero is told about (`user_document`)
 
 Financiero writes an abono, forgiveness or exemption voucher, or reverses it, only
@@ -422,18 +593,12 @@ Deploy order: Financiero first (the endpoints), then AMS.
 
 **While agreements are kept in Financiero** (until the agreement endpoints above
 reach production), Financiero's abono screen records abonos against its own
-`tesoacuerdopredial` and settles the fiscal years an abono brings to fully paid
-through endpoints AMS already has: `POST authorized-invoices` from the account
-statement the agreement was made from (its consecutive is
-`tesoacuerdopredial.recibo`) with only those years' assessments, then
-`POST payment-receipts` with the local cash receipt number. Its consecutive is
-the abono's `cierre` and the receipt's `id_recaudo`, and the mirror gives
-Financiero the `tesoliquidapredial*` rows. A reversal checks the document
-(`GET documents/{consecutive}`), then calls
-`DELETE invoices/{consecutive}/payment-receipt` and `DELETE invoices/{consecutive}`.
-That last call annuls the invoice. It answers 409 with the reason while the
-invoice is paid or has an electronic payment in progress, so the receipt goes first.
-See Financiero's `SettledYearsInvoice`.
+`tesoacuerdopredial`, and settles the years an abono brings to fully paid with an
+authorized invoice of AMS: it asks for one of only those years
+(`authorized_invoice`, `purpose: agreement_payment`) and then tells AMS of its cash
+receipt (`payment_receipt`). Before asking it queues the annulment of that invoice,
+which leaves by itself if the abono is never saved. Undoing the abono sends the
+receipt's reversal and then the annulment. See Financiero's `FacturaVigenciasSaldadas`.
 
 ### Agreement installments paid through eCollect
 
@@ -556,8 +721,9 @@ partial payments are not supported. See "Messages from Financiero".
 
 Each direction has a cheap authenticated `/health` endpoint:
 `GET /office/api/financiero/health` on AMS (financiero service token,
-tenant-bound, no DB access) and `api/health.php` on financiero
-(`ams_require_inbound_token()`, no DB access). AMS Admin → *Financiero Bridge*
+tenant-bound, no DB access) and `api/health.php` on financiero, which also says
+whether its database answers, what accounts are missing and what it still owes AMS
+(`Modules\Tesoreria\PuenteAms\Salud`). AMS Admin → *Financiero Bridge*
 (`/admin/financiero-bridge`) shows per-tenant config presence (never the
 secret values), runs the AMS → financiero check, and can mint a new service
 token (`MintFinancieroServiceToken`, shared with
@@ -614,7 +780,8 @@ All bridge code on this side lives under the `\AMS` PHP namespace in `ams/`:
 
 | File | Purpose |
 |---|---|
-| `ams/Client.php` | Low-level HTTP wrapper (Guzzle). Adds the bearer token, JSON-decodes responses, normalizes any failure into `ApiException`. |
+| `ams/Client.php` | Reads AMS. Adds the bearer token, JSON-decodes responses, normalizes any failure into `ApiException`. |
+| `ams/BridgeClient.php`, `ams/BridgeAnswer.php` | Sends the messages of the outbox (`ams_salidas`) with the contract's headers, and judges their answers. |
 | `ams/ApiException.php` | Thrown by `Client` on transport failure, non-2xx, or non-JSON body. Carries `statusCode` and decoded error body when available. |
 | `ams/PropertyTax.php` | One method per property-tax endpoint (`searchProperties()`, `getAccountStatement()`, `createAgreement()`, etc.) — thin wrappers over `Client::get/post/put/delete()`. |
 | `ams/Payroll.php` | Same pattern for payroll endpoints. |
@@ -662,7 +829,7 @@ call site.
 
 ### Adding a new financiero-side bridge call
 
-1. Add the AMS endpoint first (see "Adding a new financiero-facing endpoint"
+1. Add the AMS endpoint first (see "Adding a route for Financiero"
    above) and confirm it with a request against a running AMS instance.
 2. Add a method to `ams/PropertyTax.php` or `ams/Payroll.php` that calls
    `$this->client->get/post/put/delete()` with the right path — keep it a
@@ -672,15 +839,20 @@ call site.
    degradation style already used in `teso-buscapredial.php` or
    `Validar.php`'s `validData()` (fall back to an empty/default value and log,
    rather than letting the exception propagate).
-4. There is no PHPUnit setup in the financiero repo yet, so this can't be
-   covered by an automated test today — that's a known gap (`gaps.md` §6).
-   Manually exercise the page/flow before considering the change done.
+4. Cover it with a test (`FakesAmsAnswers` plays AMS). To **tell** AMS something, use
+   the outbox instead (`SalidasRepository`): see Financiero's `docs/architecture.md`.
 
-### Exposing a new financiero endpoint to AMS (the other direction)
+## Tests
 
-1. Add a plain PHP script under `api/` (see `api/payroll-sheet-audit.php` for
-   the current pattern) that calls `ams_require_inbound_token()` first, before
-   touching any request data.
-2. Have `FinancieroApiClient` (AMS side) call it, following the existing
-   message classes and posting log rather than adding
-   a new raw `Tenant::legacyDatabase()` read.
+- **AMS alone** plays Financiero with the example files: `ContractTest` (the files, byte
+  for byte those of the submodule), `FinancieroMessagesTest` (each message with each
+  answer), `SendingTest`, `ComparisonTest`, `ToolsTest` and the `Inbound*Test` ones, in
+  `tests/Office/Feature/FinancieroBridge`. A new case usually needs only
+  `$this->financieroSpeaks(capabilities: [...])` and an example.
+- **Financiero alone** plays AMS the same way, in `tests/Unit/Http/Ams*Test.php`.
+- **Both, for real:** `just test-bridge` runs `tests/Bridge`, outside the default suites.
+  It serves the submodule and AMS on throwaway databases, with a cable between them that
+  a test cuts before the message arrives or before its answer comes back
+  (`loseNextCallTo()`, `loseNextAnswerFrom()`). `assertEverythingIsTold()` ends each flow:
+  nothing is left to send on either side, and the comparison of the next night finds
+  nothing. Run it after any change to the contract or to what is booked, on either side.

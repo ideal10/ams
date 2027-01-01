@@ -1,0 +1,28 @@
+<?php
+
+namespace Tests\Office\Feature\FinancieroBridge;
+
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Services\Financiero\Bridge\Messages\{{ class }};
+use App\Office\Services\Treasury\Financiero\Handlers\{{ class }}Handler;
+use Tests\Office\Feature\Concerns\ReadsBridgeExamples;
+use Tests\TenantTestCase;
+
+/**
+ * What builds the message. Its example and each answer are covered with those
+ * of the others, in `ContractTest` and `FinancieroMessagesTest`.
+ */
+class {{ class }}Test extends TenantTestCase
+{
+    use ReadsBridgeExamples;
+
+    public function test_what_is_built_from_the_document_has_the_shape_of_its_example(): void
+    {
+        // TODO: from a real document.
+        $posting = (new FinancieroPosting)->forceFill(['type' => {{ class }}::TYPE, 'postable_id' => '01JGF0000000000000000000ID']);
+        $handler = app({{ class }}Handler::class);
+
+        $this->assertTrue($handler->supports($posting));
+        $this->assertSame(self::shape(self::example({{ class }}::TYPE)['request']), self::shape($handler->message($posting)?->body()));
+    }
+}

@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Office\Services\Treasury\Financiero\Handlers;
+
+use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroPosting;
+use App\Office\Services\Financiero\Bridge\BridgeAnswer;
+use App\Office\Services\Financiero\Bridge\BridgeMessage;
+use App\Office\Services\Financiero\Bridge\Messages\{{ class }};
+
+/**
+ * TODO: when it is sent.
+ */
+class {{ class }}Handler implements FinancieroPostingHandler
+{
+    public function supports(FinancieroPosting $posting): bool
+    {
+        return $posting->type === {{ class }}::TYPE;
+    }
+
+    public function message(FinancieroPosting $posting, ?OfficeUser $triggeredBy = null): ?BridgeMessage
+    {
+        return new {{ class }}(documentId: $posting->postable_id);
+    }
+
+    public function recordOutcome(FinancieroPosting $posting, BridgeAnswer $answer): void {}
+}
