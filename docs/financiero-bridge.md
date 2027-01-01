@@ -338,9 +338,14 @@ directions. What it finds is a row in `financiero_differences`.
 | `booking_amount`, `debit_not_receipt`, `receipt_unknown_to_ams`, `payment_without_receipt`, `double_receipt`, `double_payment`, `invoice_only_in_financiero`, `agreement_bridge_not_zero` | somebody corrects it, on the side that is wrong |
 
 - What changed in the last 15 minutes, or has a message on its way, is left for the next
-  day. What AMS already shows as failed is not repeated.
+  day. What AMS already shows as failed is not repeated, except a voucher refused with
+  `data.booking_reversed`: no retry books it, so it is approved here.
 - A difference is `repaired` when its message ends booked, and `gone` when it is not
-  found again. One that was `dismissed` comes back only if it changes.
+  found again. One that was `dismissed` comes back only if it changes, and one whose
+  repair ended and changed nothing is open again, for staff.
+- A document annulled or restored after the comparison is not repaired from it: the next
+  one judges it again.
+- Only one entity is compared at a time, so the other `bridge` worker keeps sending.
 - Nothing is approved in a closed period: a booking is first asked for with
   `X-Bridge-Dry-Run`, which books nothing. A reversal has no dry run, so one in a closed
   period fails when it is sent.

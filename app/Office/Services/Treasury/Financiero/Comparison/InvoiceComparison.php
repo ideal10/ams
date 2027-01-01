@@ -141,7 +141,7 @@ class InvoiceComparison extends Comparison
             ->where('operation', FinancieroPostingOperation::SYNC)
             ->whereIn('document_number', array_map(strval(...), $numbers))
             ->orderBy('booking_cycle')
-            ->get(['id', 'document_number', 'status', 'booking_cycle']))
+            ->get(['id', 'document_number', 'status', 'booking_cycle', 'posted_at']))
             ->keyBy('document_number');
     }
 

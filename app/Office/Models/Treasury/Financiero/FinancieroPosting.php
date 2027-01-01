@@ -6,6 +6,7 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Ledger\Transaction;
+use App\Office\Services\Financiero\Bridge\BridgeCode;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -237,6 +238,17 @@ class FinancieroPosting extends Model
     {
         return $this->may_be_booked
             || in_array($this->status, [FinancieroPostingStatus::POSTED, FinancieroPostingStatus::FAILED, FinancieroPostingStatus::PROCESSING], true);
+    }
+
+    /**
+     * Whether it is a booking that can be found missing in Financiero, and
+     * then made again: one that went through, or that Financiero refused
+     * because it holds it as reversed, which no retry changes.
+     */
+    public function isRebookable(): bool
+    {
+        return $this->status === FinancieroPostingStatus::POSTED
+            || ($this->status === FinancieroPostingStatus::FAILED && $this->error_code === BridgeCode::BOOKING_REVERSED->value);
     }
 
     /**

@@ -34,7 +34,8 @@ class FinancieroDifferences
 
     /**
      * Writes a difference, or that it is still there. One that was dismissed
-     * is open again only if it changed.
+     * is open again only if it changed, and one whose repair ended and changed
+     * nothing is left to staff.
      */
     public function record(FoundDifference $found, CarbonInterface $seenAt): FinancieroDifference
     {
@@ -53,9 +54,15 @@ class FinancieroDifferences
             $difference->fill(['status' => FinancieroDifferenceStatus::OPEN, 'resolved_by' => null]);
         }
 
+        $wasRepairedInVain = $difference->status === FinancieroDifferenceStatus::APPROVED && $difference->posting?->status->isDone() !== false;
+
+        if ($wasRepairedInVain) {
+            $difference->fill(['status' => FinancieroDifferenceStatus::OPEN, 'resolved_by' => null]);
+        }
+
         $difference->fill(['ams' => $found->ams, 'financiero' => $found->financiero, 'last_seen_at' => $seenAt])->save();
 
-        if ($found->repairsItself && $difference->status === FinancieroDifferenceStatus::OPEN && ! $this->wasJustRepaired($found)) {
+        if ($found->repairsItself && ! $wasRepairedInVain && $difference->status === FinancieroDifferenceStatus::OPEN && ! $this->wasJustRepaired($found)) {
             $this->repairCopy($difference);
         }
 
@@ -105,19 +112,24 @@ class FinancieroDifferences
         }
 
         $document = $this->documentOf($difference) ?? throw new DomainException('AMS no tiene este documento: anule el comprobante en Financiero.');
-        $isReversedThere = $difference->kind === FinancieroDifferenceKind::BOOKING_REVERSED_ONLY_THERE;
+        $isStillBooked = $difference->kind === FinancieroDifferenceKind::BOOKING_ACTIVE_AFTER_REVERSAL;
+        $cycle = (int) ($difference->financiero['booking_cycle'] ?? 0);
+        $reversedCycle = $difference->kind === FinancieroDifferenceKind::BOOKING_REVERSED_ONLY_THERE ? $cycle : null;
         $reason = "Corrección aprobada: {$difference->kind->label()}.";
 
-        if ($difference->kind !== FinancieroDifferenceKind::BOOKING_ACTIVE_AFTER_REVERSAL) {
-            $this->assertWouldBeBooked($document, $isReversedThere, $user);
+        if (! $isStillBooked) {
+            $this->assertWouldBeBooked($document, $reversedCycle, $user);
         }
 
-        return DB::transaction(function () use ($difference, $user, $document, $isReversedThere, $reason): FinancieroDifference {
+        return DB::transaction(function () use ($difference, $user, $document, $isStillBooked, $cycle, $reversedCycle, $reason): FinancieroDifference {
             $difference = $this->lockOpen($difference);
+            // Annulled or restored since it was compared, its booking is another matter. The lock keeps it so until this ends.
+            $document = $document->newQuery()->whereKey($document->getKey())->lockForUpdate()->firstOrFail();
 
-            $posting = match ($difference->kind) {
-                FinancieroDifferenceKind::BOOKING_ACTIVE_AFTER_REVERSAL => $this->postings->reverseAgain($document, (int) ($difference->financiero['booking_cycle'] ?? 0), $reason, $user),
-                default => $this->postings->rebook($document, $isReversedThere, $reason, $user),
+            $posting = match (true) {
+                BookingComparison::stands($document) === $isStillBooked => null,
+                $isStillBooked => $this->postings->reverseAgain($document, $cycle, $reason, $user),
+                default => $this->postings->rebook($document, $reversedCycle, $reason, $user),
             } ?? throw new DomainException('El registro cambió desde la última comparación: espere a la siguiente.');
 
             return $this->approved($difference, $posting, $user);
@@ -170,7 +182,7 @@ class FinancieroDifferences
     /**
      * @throws DomainException
      */
-    private function assertWouldBeBooked(Model $document, bool $isReversedThere, OfficeUser $user): void
+    private function assertWouldBeBooked(Model $document, ?int $reversedCycle, OfficeUser $user): void
     {
         $voucher = $this->postings->latest($document, FinancieroPostingOperation::VOUCHER);
 
@@ -179,7 +191,7 @@ class FinancieroDifferences
         }
 
         $next = $voucher->replicate(['payload', 'content_hash', 'idempotency_key'])->fill([
-            'booking_cycle' => $voucher->booking_cycle + (int) $isReversedThere,
+            'booking_cycle' => $reversedCycle === null ? $voucher->booking_cycle : max($voucher->booking_cycle, $reversedCycle) + 1,
             'may_be_booked' => false,
         ]);
         $refusal = $this->dryRun->refusal($next, $user);

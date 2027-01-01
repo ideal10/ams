@@ -22,7 +22,13 @@ abstract class Comparison
     /** @var list<array{string, string}> The documents that were not judged, by type and number. */
     public array $left = [];
 
-    public function __construct(protected BridgeRecords $records) {}
+    /** When it began: a list may be read long before its last record is judged. */
+    private readonly CarbonInterface $startedAt;
+
+    public function __construct(protected BridgeRecords $records)
+    {
+        $this->startedAt = now();
+    }
 
     /**
      * @param  string|null  $from  leaves out the documents from before this day, `Y-m-d`
@@ -47,7 +53,9 @@ abstract class Comparison
         $isBusy = $changedAt !== null && $changedAt->gt($this->settledBefore());
 
         foreach ($postings as $posting) {
-            $isBusy = $isBusy || in_array($posting->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::PROCESSING, FinancieroPostingStatus::WAITING], true);
+            $isBusy = $isBusy
+                || $posting->posted_at?->gt($this->settledBefore()) === true
+                || in_array($posting->status, [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::PROCESSING, FinancieroPostingStatus::WAITING], true);
         }
 
         if ($isBusy) {
@@ -59,7 +67,7 @@ abstract class Comparison
 
     protected function settledBefore(): CarbonInterface
     {
-        return now()->subMinutes(self::SETTLES_IN_MINUTES);
+        return $this->startedAt->copy()->subMinutes(self::SETTLES_IN_MINUTES);
     }
 
     /**

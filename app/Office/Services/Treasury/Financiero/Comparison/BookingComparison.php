@@ -22,7 +22,8 @@ use Illuminate\Support\Str;
  * books behind it: staff there may have annulled or changed a voucher.
  *
  * What is booked by hand, or was refused, is not compared: staff already have
- * it in front of them.
+ * it in front of them. But one refused as already reversed is, since only
+ * approving it here books it again.
  */
 class BookingComparison extends Comparison
 {
@@ -61,8 +62,9 @@ class BookingComparison extends Comparison
                     $booking = $active[$key] ?? null;
                     unset($active[$key]);
 
-                    if ($postings->has($document->getKey()) && ! self::isBefore($from, $document->getAttribute('created_at'))) {
-                        yield from $this->compare($document, $postings->get($document->getKey()), $booking, $latest[$key] ?? null);
+                    // One with no posting was never sent, unless AMS comes from a backup of before it was.
+                    if (($postings->has($document->getKey()) || $booking !== null) && ! self::isBefore($from, $document->getAttribute('created_at'))) {
+                        yield from $this->compare($document, $postings->get($document->getKey(), collect()), $booking, $latest[$key] ?? null);
                     }
                 }
             }
@@ -101,8 +103,8 @@ class BookingComparison extends Comparison
         $amount = $document->getAttribute('amount');
         $ams = [
             'amount' => $amount === null ? null : MoneyFactory::toWholeUnitDecimalString($amount),
-            'booking_cycle' => $voucher->booking_cycle ?? $reversal->booking_cycle,
-            'standing' => $this->stands($document),
+            'booking_cycle' => $voucher->booking_cycle ?? $reversal->booking_cycle ?? null,
+            'standing' => self::stands($document),
         ];
 
         if (! $ams['standing']) {
@@ -115,7 +117,7 @@ class BookingComparison extends Comparison
             return;
         }
 
-        if ($voucher?->status !== FinancieroPostingStatus::POSTED || $reversal !== null) {
+        if ($voucher?->isRebookable() !== true || $reversal !== null) {
             return;
         }
 
@@ -208,12 +210,15 @@ class BookingComparison extends Comparison
             ->whereIn('operation', [FinancieroPostingOperation::VOUCHER, FinancieroPostingOperation::VOUCHER_REVERSAL])
             ->orderBy('booking_cycle')
             ->orderBy('id')
-            ->get(['id', 'postable_id', 'operation', 'status', 'booking_cycle'])
+            ->get(['id', 'postable_id', 'operation', 'status', 'error_code', 'booking_cycle', 'posted_at'])
             ->toBase()
             ->groupBy('postable_id');
     }
 
-    private function stands(Model $document): bool
+    /**
+     * Whether the document counts in AMS, so that it must be booked.
+     */
+    public static function stands(Model $document): bool
     {
         return match (true) {
             $document instanceof ElectronicPayment => $document->status === TransactionStatus::SUCCEEDED,

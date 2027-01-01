@@ -21,11 +21,14 @@ use App\Office\Services\Treasury\Financiero\Comparison\FinancieroDifferences;
 use App\Office\Services\Treasury\Financiero\Comparison\InvoiceComparison;
 use App\Office\Services\Treasury\Financiero\Comparison\PastDataReport;
 use App\Office\Services\Treasury\Financiero\Comparison\ReceiptComparison;
+use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\IcaPaymentFactory;
 use DomainException;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\Client\Request;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -117,9 +120,12 @@ class ComparisonTest extends TenantTestCase
         $changed = $this->invoice(1);
         $changed->forceFill(['updated_at' => now()->subMinutes(14)])->saveQuietly();
         $this->invoice(2);
-        FinancieroPosting::query()->where('document_number', '2')->update(['status' => FinancieroPostingStatus::WAITING]);
-        $this->compare(InvoiceComparison::class);
-        $this->assertSame([], $this->differences());
+
+        foreach ([FinancieroPostingStatus::PENDING, FinancieroPostingStatus::PROCESSING, FinancieroPostingStatus::WAITING] as $status) {
+            FinancieroPosting::query()->where('document_number', '2')->update(['status' => $status]);
+            $this->compare(InvoiceComparison::class);
+            $this->assertSame([], $this->differences(), $status->value);
+        }
 
         $this->travel(2)->minutes();
         FinancieroPosting::query()->update(['status' => FinancieroPostingStatus::POSTED]);
@@ -340,6 +346,183 @@ class ComparisonTest extends TenantTestCase
                 $this->assertSame($posting->id, $booking->refresh()->posting_id);
             }
         }
+    }
+
+    /**
+     * The document was restored after the comparison saw it annulled: what
+     * counts in Financiero is its booking now, and must stay.
+     */
+    public function test_what_stands_again_is_not_undone_by_an_old_difference(): void
+    {
+        $payment = $this->payment();
+        $payment->forceFill(['status' => TransactionStatus::CANCELLED, 'updated_at' => now()->subDays(2)])->saveQuietly();
+        $this->held['bookings'] = [$this->booking('electronic_payment', $payment->id)];
+        $this->compare(BookingComparison::class);
+        $this->assertSame([['booking_active_after_reversal', $payment->id, 'open']], $this->differences());
+        $payment->forceFill(['status' => TransactionStatus::SUCCEEDED])->saveQuietly();
+
+        try {
+            app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff);
+            $this->fail('It was approved.');
+        } catch (DomainException $e) {
+            $this->assertSame('El registro cambió desde la última comparación: espere a la siguiente.', $e->getMessage());
+        }
+
+        $this->assertSame([FinancieroPostingOperation::VOUCHER], FinancieroPosting::query()->pluck('operation')->all());
+        Queue::assertNothingPushed();
+    }
+
+    /** As `BridgeCode::BOOKING_REVERSED` tells staff: nothing else books it again. */
+    public function test_a_voucher_refused_as_reversed_is_booked_in_the_next_cycle_once_approved(): void
+    {
+        $payment = $this->payment();
+        $voucher = FinancieroPosting::query()->sole();
+        $voucher->update(['status' => FinancieroPostingStatus::FAILED, 'error_code' => 'data.booking_reversed']);
+        // AMS comes from a backup: Financiero knows of later cycles.
+        $this->held['bookings'] = [
+            $this->booking('electronic_payment', $payment->id, ['active' => false]),
+            $this->booking('electronic_payment', $payment->id, ['active' => false, 'booking_cycle' => 2]),
+        ];
+
+        $this->compare(BookingComparison::class);
+        $this->assertSame([['booking_reversed_only_there', $payment->id, 'open']], $this->differences());
+
+        $difference = app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff);
+        $this->assertSame([3, FinancieroPostingStatus::PENDING, $this->staff->id], [$difference->posting->booking_cycle, $difference->posting->status, $difference->posting->requested_by]);
+        $this->assertSame(FinancieroPostingStatus::SKIPPED, $voucher->refresh()->status);
+    }
+
+    /** Of its second booking Financiero has nothing: only the first was reversed. */
+    public function test_a_lost_booking_of_a_later_cycle_is_missing_and_not_reversed(): void
+    {
+        $payment = $this->payment();
+        FinancieroPosting::query()->sole()->update(['booking_cycle' => 1]);
+        $this->held['bookings'] = [$this->booking('electronic_payment', $payment->id, ['active' => false])];
+
+        $this->compare(BookingComparison::class);
+        $this->assertSame([['booking_missing', $payment->id, 'open']], $this->differences());
+
+        $posting = app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff)->posting;
+        $this->assertSame([1, FinancieroPostingStatus::PENDING], [$posting->booking_cycle, $posting->status]);
+    }
+
+    /** As after restoring AMS from a backup of before the payment went through. */
+    public function test_a_booking_of_a_payment_ams_never_sent_is_told(): void
+    {
+        $owed = $this->payment();
+        $owed->forceFill(['status' => TransactionStatus::CREATED, 'updated_at' => now()->subDays(2)])->saveQuietly();
+        $standing = $this->payment();
+        FinancieroPosting::query()->delete();
+        $this->held['bookings'] = [$this->booking('electronic_payment', $owed->id), $this->booking('electronic_payment', $standing->id)];
+
+        $this->compare(BookingComparison::class);
+        $this->assertSame([['booking_active_after_reversal', $owed->id, 'open']], $this->differences());
+
+        $posting = app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff)->posting;
+        $this->assertSame([FinancieroPostingOperation::VOUCHER_REVERSAL, 0, FinancieroPostingStatus::PENDING], [$posting->operation, $posting->booking_cycle, $posting->status]);
+    }
+
+    /** Its message went through, or another took its place, and it is still wrong. */
+    public function test_a_difference_whose_repair_changed_nothing_is_left_to_staff(): void
+    {
+        $this->invoice(1);
+        $this->compare(InvoiceComparison::class);
+        $this->assertSame([['invoice_missing', '1', 'approved']], $this->differences());
+
+        $this->travel(1)->days();
+        FinancieroPosting::query()->update(['status' => FinancieroPostingStatus::POSTED]);
+        $this->compare(InvoiceComparison::class);
+
+        $this->assertSame([['invoice_missing', '1', 'open']], $this->differences());
+        Queue::assertPushed(ProcessFinancieroPosting::class, 1);
+    }
+
+    /** The list may have been read before it arrived. */
+    public function test_what_went_through_a_moment_ago_is_left_for_the_next_day(): void
+    {
+        $this->invoice(1);
+        $this->payment();
+        FinancieroPosting::query()->update(['posted_at' => now()->subMinutes(14)]);
+        $this->compare(InvoiceComparison::class);
+        $this->compare(BookingComparison::class);
+        $this->assertSame([], $this->differences());
+
+        $this->travel(2)->minutes();
+        $this->compare(InvoiceComparison::class);
+        $this->compare(BookingComparison::class);
+        $this->assertSame(['invoice_missing', 'booking_missing'], array_column($this->differences(), 0));
+    }
+
+    /** Each payment is known to both sides, so no receipt tells of it. */
+    public function test_an_invoice_with_two_payments_in_ams_is_told_once(): void
+    {
+        $invoice = $this->invoice(1);
+        $this->receipt($invoice, 101);
+        $payment = $this->payment($invoice);
+        $invoice->forceFill(['updated_at' => now()->subHours(20)])->saveQuietly();
+        $this->held['receipts'] = [$this->cashReceipt(101, 1)];
+
+        $this->compare(ReceiptComparison::class);
+
+        $this->assertSame([['double_payment', '1', 'open']], $this->differences());
+        $this->assertContains("electronic_payment {$payment->id}", FinancieroDifference::query()->sole()->ams['payments']);
+    }
+
+    /** What was refused is told by its message until staff settle it. */
+    public function test_a_repair_that_was_refused_is_followed_until_it_ends(): void
+    {
+        $this->payment();
+        $this->compare(BookingComparison::class);
+        $difference = app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff);
+        $difference->posting->update(['status' => FinancieroPostingStatus::FAILED]);
+
+        $this->travel(1)->days();
+        $this->compare(BookingComparison::class);
+        $this->assertSame(FinancieroDifferenceStatus::APPROVED, $difference->refresh()->status);
+
+        $difference->posting->update(['status' => FinancieroPostingStatus::RESOLVED]);
+        $this->travel(1)->days();
+        $this->compare(BookingComparison::class);
+        $this->assertSame(FinancieroDifferenceStatus::GONE, $difference->refresh()->status);
+    }
+
+    /** Its reversal is on its way: booking it again in the same cycle would be undone. */
+    public function test_a_booking_being_undone_is_not_made_again(): void
+    {
+        $payment = $this->payment();
+        $this->compare(BookingComparison::class);
+        app(FinancieroPostingRecorder::class)->withdraw($payment);
+
+        try {
+            app(FinancieroDifferences::class)->approve(FinancieroDifference::query()->sole(), $this->staff);
+            $this->fail('It was approved.');
+        } catch (DomainException) {
+            $this->assertSame([FinancieroPostingStatus::POSTED, FinancieroPostingStatus::PENDING], FinancieroPosting::query()->orderBy('id')->pluck('status')->all());
+        }
+    }
+
+    /** With a worker for each comparison, no payment would leave until they end. */
+    public function test_one_entity_is_compared_at_a_time(): void
+    {
+        $runs = 0;
+        $run = function (string $tenantId) use (&$runs): CompareWithFinanciero {
+            $job = (new CompareWithFinanciero($tenantId))->withFakeQueueInteractions();
+            app(Pipeline::class)->send($job)->through($job->middleware())->then(function () use (&$runs): void {
+                $runs++;
+            });
+
+            return $job;
+        };
+        $other = new CompareWithFinanciero('another');
+        $lock = app(CacheRepository::class)->lock($other->middleware()[0]->getLockKey($other), 60);
+
+        $this->assertTrue($lock->get());
+        $run($this->tenant->id)->assertReleased(60);
+        $this->assertSame(0, $runs);
+
+        $lock->release();
+        $run($this->tenant->id)->assertNotReleased();
+        $this->assertSame(1, $runs);
     }
 
     public function test_every_night_one_part_follows_the_other_on_the_worker_of_the_bridge(): void

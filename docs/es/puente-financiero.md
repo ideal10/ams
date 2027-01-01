@@ -325,9 +325,15 @@ sentidos. Lo que encuentra es una fila de `financiero_differences`.
 | `booking_amount`, `debit_not_receipt`, `receipt_unknown_to_ams`, `payment_without_receipt`, `double_receipt`, `double_payment`, `invoice_only_in_financiero`, `agreement_bridge_not_zero` | alguien la corrige, del lado que está mal |
 
 - Lo que cambió en los últimos 15 minutos, o tiene un mensaje en camino, queda para el día
-  siguiente. Lo que AMS ya muestra como fallido no se repite.
+  siguiente. Lo que AMS ya muestra como fallido no se repite, salvo un comprobante
+  rechazado con `data.booking_reversed`: ningún reintento lo contabiliza, así que se
+  aprueba aquí.
 - Una diferencia queda `repaired` cuando su mensaje termina contabilizado, y `gone` cuando
-  no se vuelve a encontrar. Una `dismissed` solo vuelve si cambia.
+  no se vuelve a encontrar. Una `dismissed` solo vuelve si cambia, y una cuya corrección
+  terminó sin cambiar nada vuelve a quedar abierta, para el personal.
+- Un documento anulado o restaurado después de la comparación no se corrige con ella: la
+  siguiente lo juzga de nuevo.
+- Se compara una sola entidad a la vez, para que el otro proceso `bridge` siga enviando.
 - No se aprueba nada en un periodo cerrado: primero se consulta con `X-Bridge-Dry-Run`,
   que no contabiliza. Una reversa no admite simulación, así que en un periodo cerrado falla
   al enviarse.

@@ -115,27 +115,32 @@ class FinancieroPostingRecorder
      * Books again what AMS has for booked and Financiero has not, as staff
      * approve: `queue()` would return the posting there is, untouched.
      *
-     * @param  bool  $isReversedThere  whether Financiero reversed it, or staff there annulled its voucher: that ends its cycle, so it takes the next one
+     * @param  int|null  $reversedCycle  the cycle Financiero has it reversed in, or staff there annulled its voucher: that ends the cycle, so it takes the next one. Null when Financiero has nothing of it
      * @param  string  $reason  why, kept on the posting
      * @param  OfficeUser  $user  who approved it
      * @return FinancieroPosting|null null when it is not for booked any more
      */
-    public function rebook(Model $postable, bool $isReversedThere, string $reason, OfficeUser $user): ?FinancieroPosting
+    public function rebook(Model $postable, ?int $reversedCycle, string $reason, OfficeUser $user): ?FinancieroPosting
     {
-        return DB::transaction(function () use ($postable, $isReversedThere, $reason, $user): ?FinancieroPosting {
+        return DB::transaction(function () use ($postable, $reversedCycle, $reason, $user): ?FinancieroPosting {
             $voucher = $this->latest($postable, FinancieroPostingOperation::VOUCHER);
             $voucher = $voucher === null ? null : FinancieroPosting::query()->whereKey($voucher->id)->lockForUpdate()->firstOrFail();
             $isWithdrawn = $voucher !== null && $this->latest($postable, FinancieroPostingOperation::VOUCHER_REVERSAL)?->booking_cycle === $voucher->booking_cycle;
 
-            if ($voucher?->status !== FinancieroPostingStatus::POSTED || $isWithdrawn) {
+            if ($voucher?->isRebookable() !== true || $isWithdrawn) {
                 return null;
             }
 
-            if (! $isReversedThere) {
+            if ($reversedCycle === null) {
                 return $this->sendAgain($voucher, $reason, $user);
             }
 
-            $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER_REVERSAL, $voucher->booking_cycle, [
+            if ($voucher->status === FinancieroPostingStatus::FAILED) {
+                $voucher->update(['status' => FinancieroPostingStatus::SKIPPED]);
+            }
+
+            // Later than the voucher's when AMS comes from a backup.
+            $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER_REVERSAL, max($voucher->booking_cycle, $reversedCycle), [
                 'status' => FinancieroPostingStatus::EXTERNAL,
                 'posted_at' => now(),
                 'financiero_reference' => ['source' => 'financiero'],
