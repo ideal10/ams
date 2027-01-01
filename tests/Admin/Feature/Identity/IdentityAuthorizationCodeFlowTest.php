@@ -12,6 +12,7 @@ use App\Services\Identity\IdentityClaims;
 use App\Services\Identity\Jwt;
 use App\Services\Identity\SigningKey;
 use Database\Factories\OAuthClientFactory;
+use Illuminate\Support\Facades\RateLimiter;
 
 class IdentityAuthorizationCodeFlowTest extends IdentityIssuerTestCase
 {
@@ -309,5 +310,22 @@ class IdentityAuthorizationCodeFlowTest extends IdentityIssuerTestCase
         $this->link->update(['identity_account_id' => $this->account->getKey()]);
         $this->travel(3601)->seconds();
         $this->withToken($tokens['access_token'])->get($this->issuer('oauth/userinfo'))->assertUnauthorized();
+    }
+
+    public function test_one_server_exchanges_hundreds_of_codes_a_minute(): void
+    {
+        foreach (range(1, 100) as $signIn) {
+            $this->exchange($this->codeForSignedInAccount())->assertOk();
+        }
+
+        // The rest of the minute's allowance, without the work of a sign-in.
+        foreach (range(101, 600) as $attempt) {
+            RateLimiter::hit(md5('identity-tokenidentity-token:127.0.0.1'), 60);
+        }
+
+        $this->exchange('any')->assertTooManyRequests();
+        // The password form keeps its own count.
+        $this->assertNotContains('Hizo demasiados intentos. Espere unos minutos e inténtelo de nuevo.', $this->post($this->issuer('password/reset'), [])
+            ->assertRedirect()->baseResponse->getSession()->get('errors')->all());
     }
 }

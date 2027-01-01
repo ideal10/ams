@@ -12,5 +12,5 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('.well-known/openid-configuration', [DiscoveryController::class, 'configuration'])->name('discovery');
 Route::get('oauth/jwks', [DiscoveryController::class, 'jwks'])->name('jwks');
-Route::post('oauth/token', TokenController::class)->middleware('throttle:60,1')->name('token');
+Route::post('oauth/token', TokenController::class)->middleware('throttle:identity-token')->name('token');
 Route::match(['get', 'post'], 'oauth/userinfo', UserinfoController::class)->name('userinfo');

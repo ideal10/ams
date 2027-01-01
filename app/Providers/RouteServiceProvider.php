@@ -57,7 +57,7 @@ class RouteServiceProvider extends ServiceProvider
     }
 
     /**
-     * The issuer's mails and the forms they lead to. High per IP: a whole town
+     * The issuer's mails, the forms they lead to and its token endpoint. High per IP: a whole town
      * hall goes out through one address. Past a limit the form says to wait.
      */
     private function limitIdentityRecovery(): void
@@ -74,6 +74,10 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('identity-password', fn (Request $request): Limit => Limit::perMinutes(10, 120)
             ->by('identity-password:'.$request->ip())
             ->response($tooMany('password')));
+
+        // Each sign-in is one request from Financiero's server, and several
+        // Financieros go out through one address.
+        RateLimiter::for('identity-token', fn (Request $request): Limit => Limit::perMinute(600)->by('identity-token:'.$request->ip()));
     }
 
     /**
