@@ -12,8 +12,9 @@ use Illuminate\Support\Facades\Password;
 use function Illuminate\Support\defer;
 
 /**
- * "¿Olvidó su contraseña?" on the issuer: the mail with a link to create or
- * change the central password (the `identity_accounts` broker).
+ * "¿Olvidó su contraseña?" and "Cree su cuenta" on the issuer: the mail with
+ * a link to create or change the central password (the `identity_accounts`
+ * broker). Registering is the same step for an email without an account.
  *
  * Any email gets the same "revise su correo" page in the same time, so
  * nobody can tell which ones have an account: everything that depends on the
@@ -33,6 +34,24 @@ class PasswordRecoveryController extends Controller
         $email = $this->email($request);
 
         defer(fn () => $this->sendLink($this->account($email)));
+
+        return to_route('identity.password.sent');
+    }
+
+    public function createAccount(): View
+    {
+        return view('identity.register');
+    }
+
+    /**
+     * The account has no name, number or password until its link is used, and
+     * can do nothing before that.
+     */
+    public function storeAccount(Request $request): RedirectResponse
+    {
+        $email = $this->email($request);
+
+        defer(fn () => $this->sendLink(IdentityAccount::query()->createOrFirst(['email' => $email], ['name' => ''])));
 
         return to_route('identity.password.sent');
     }

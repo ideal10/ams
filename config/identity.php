@@ -42,4 +42,11 @@ return [
         'scopes' => ['openid', 'profile', 'email', 'entity'],
     ],
 
+    /*
+     * ID numbers that may be registered in a day from one IP. Each number
+     * shows where its owner works, so this slows down looking up many; a
+     * whole town hall registers through one address, so it stays high.
+     */
+    'numbers_per_ip_per_day' => (int) env('IDENTITY_NUMBERS_PER_IP_PER_DAY', 300),
+
 ];

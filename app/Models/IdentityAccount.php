@@ -73,6 +73,14 @@ class IdentityAccount extends Authenticatable
     }
 
     /**
+     * Longer for the account several people share, which opens every entity.
+     */
+    public function minimumPasswordLength(): int
+    {
+        return $this->is_support ? 16 : 8;
+    }
+
+    /**
      * "¿Olvidó su contraseña?" on the issuer: the branded mail with a link to
      * create or change the central password.
      *

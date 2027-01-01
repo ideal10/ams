@@ -210,6 +210,7 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
             'name' => 'Nueva Persona',
             'email' => 'new@acme.test',
             'password' => null,
+            'document_number' => '52123456',
         ]);
     }
 }

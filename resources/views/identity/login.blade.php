@@ -32,6 +32,6 @@
 
         <button type="submit" class="btn-primary w-full">{{ __('Ingresar') }}</button>
 
-        <p class="text-center text-sm text-slate-500">{{ __('¿Primera vez? Use «¿Olvidó su contraseña?» para crear la suya.') }}</p>
+        <a href="{{ route('identity.register') }}" class="btn-secondary w-full">{{ __('¿Primera vez? Cree su cuenta') }}</a>
     </form>
 @endsection

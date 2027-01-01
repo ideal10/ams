@@ -18,6 +18,10 @@ Route::get('login', [SessionController::class, 'create'])->name('login');
 Route::post('login', [SessionController::class, 'store'])->name('login.store');
 Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
 
+// "¿Primera vez? Cree su cuenta": the same mailed link, also for an email without an account.
+Route::get('register', [PasswordRecoveryController::class, 'createAccount'])->name('register');
+Route::post('register', [PasswordRecoveryController::class, 'storeAccount'])->middleware('throttle:identity-mail')->name('register.store');
+
 // "¿Olvidó su contraseña?": create or change the central password by mail.
 Route::get('password/forgot', [PasswordRecoveryController::class, 'create'])->name('password.request');
 Route::post('password/forgot', [PasswordRecoveryController::class, 'store'])->middleware('throttle:identity-mail')->name('password.email');

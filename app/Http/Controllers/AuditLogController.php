@@ -6,6 +6,7 @@ use App\AdminActivity;
 use App\FinancieroModules;
 use App\Models\AdminUser;
 use App\Models\Entity;
+use App\Models\IdentityAccount;
 use App\Site\Models\Client;
 use App\Site\Models\HelpModule;
 use App\Site\Models\PrivacyPolicyVersion;
@@ -298,7 +299,11 @@ class AuditLogController extends Controller
     {
         $labels = static::fieldLabels();
         $time = static::localTime($log);
-        $userName = $log->causer instanceof AdminUser ? $log->causer->name : null;
+        $userName = match (true) {
+            $log->causer instanceof AdminUser => $log->causer->name,
+            $log->causer instanceof IdentityAccount => $log->causer->name ?: $log->causer->email,
+            default => null,
+        };
         $label = static::label($log);
         $changes = collect(static::publishedText($log))->concat(static::changes($log, $lookups))->values();
         $changedFields = $log->event === 'updated' ? array_keys($log->attribute_changes?->get('attributes') ?? []) : [];

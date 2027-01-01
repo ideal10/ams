@@ -28,6 +28,7 @@ class AdminActivity
         'login' => 'Inició sesión',
         'logout' => 'Cerró sesión',
         'login_failed' => 'Intento de acceso fallido',
+        'number_registered' => 'Registró su número de identificación',
     ];
 
     /** Section shown for each audited model, by morph alias. */
@@ -48,6 +49,7 @@ class AdminActivity
         // Only deletions: messages come from visitors.
         'contact_message' => 'Mensajes de contacto',
         'admin_user' => 'Usuarios',
+        'identity_account' => 'Cuentas IDEAL.10',
         'role' => 'Roles',
     ];
 
