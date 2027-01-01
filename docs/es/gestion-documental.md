@@ -10,10 +10,9 @@ en `financiero/docs/es/mipg/`. La guía técnica completa es
 
 Llega apagado. Para una entidad:
 
-1. Desplegar un Financiero que tenga `api/organization.php` (su línea `main`).
+1. Desplegar un Financiero que tenga `api/organization.php`.
 2. Migrar el tenant y correr `php artisan office:sync-permissions`.
-3. `php artisan tenants:feature document-management --tenant=<id> --on` (pide
-   `financiero-main-line`).
+3. `php artisan tenants:feature document-management --tenant=<id> --on`.
 4. Dar el permiso `mipg.archive.keep` al encargado del archivo y
    escribir el número de documento de cada usuario: con él se sabe su cargo.
 

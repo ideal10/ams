@@ -12,9 +12,10 @@ use Illuminate\Http\Client\RequestException;
 /**
  * Financiero's third parties (`terceros`), through the endpoints it has for
  * `parties` (`api/terceros-save.php`, `api/terceros-records.php`,
- * `api/terceros-fingerprints.php`). Callers check `isAvailable()` first: an
- * old Financiero has none of them. A read that fails is thrown, never turned
- * into an empty answer, so an outage is not read as "no such third party".
+ * `api/terceros-fingerprints.php`) and its search (`api/terceros-search.php`).
+ * Callers of the first three check `isAvailable()` first: an old Financiero
+ * has none of them. A read that fails is thrown, never turned into an empty
+ * answer, so an outage is not read as "no such third party".
  *
  * A third party comes back with `financiero_id`, its shared fields (see
  * `TerceroMapper`), `name` and `fingerprint`.
@@ -39,6 +40,18 @@ class FinancieroTerceros
     public function save(TercerosSave $tercero): BridgeAnswer
     {
         return $this->client->send($tercero);
+    }
+
+    /**
+     * The ones whose document or name has the text, as its screens find them.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws BridgeException|RequestException|ConnectionException
+     */
+    public function search(string $text): array
+    {
+        return array_values($this->client->get('/terceros-search', ['q' => $text]));
     }
 
     /**

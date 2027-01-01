@@ -2,14 +2,14 @@
 
 namespace App\Office\Services\Financiero;
 
-use App\Enums\TenantFeature;
 use App\Office\Exceptions\Mipg\QualityDocuments\QualityDocumentException;
 use Illuminate\Http\Client\RequestException;
 use Throwable;
 
 /**
  * Reads the quality documents of Financiero (`api/quality-documents.php` and
- * `api/quality-document-file.php`, in its `main` line) to copy them.
+ * `api/quality-document-file.php`) to copy them. A Financiero without the
+ * endpoints is as one that does not answer.
  *
  * @phpstan-type Document array{code: string, sequence: int, process: int, type: int, policy: int|null, alternate_code: string, title: string, is_repealed: bool, is_in_improvement: bool, improvement_on: string|null, version: string, approved_on: string|null, responsible_identification: string, responsible_name: string, is_change: bool, changes: string, file: string|null}
  */
@@ -46,8 +46,8 @@ class FinancieroQualityDocuments
             try {
                 return $this->client->download('/quality-document-file', ['name' => $name]);
             } catch (RequestException $e) {
-                // Also what an older Financiero answers, but then `all()` has failed before.
-                return $e->response->status() === 404 ? null : throw $e;
+                // A 404 that gives no reason is a Financiero without the endpoint, not a file that is gone.
+                return $e->response->status() === 404 && $e->response->json('error') !== null ? null : throw $e;
             }
         });
     }
@@ -62,10 +62,6 @@ class FinancieroQualityDocuments
      */
     private function ask(callable $question): mixed
     {
-        if (! TenantFeature::FinancieroMainLine->active()) {
-            throw new QualityDocumentException('unavailable');
-        }
-
         try {
             return $question();
         } catch (Throwable $e) {

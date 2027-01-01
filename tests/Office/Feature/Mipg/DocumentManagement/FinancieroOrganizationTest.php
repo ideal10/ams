@@ -2,9 +2,9 @@
 
 namespace Tests\Office\Feature\Mipg\DocumentManagement;
 
-use App\Enums\TenantFeature;
 use App\Office\Exceptions\Mipg\DocumentManagement\OrganizationUnavailable;
 use App\Office\Services\Financiero\FinancieroOrganization;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\Office\Feature\Mipg\DocumentManagement\Concerns\FakesOrganization;
 use Tests\TenantTestCase;
@@ -45,11 +45,15 @@ class FinancieroOrganizationTest extends TenantTestCase
         $organization->dependenciesOf('200');
     }
 
-    public function test_a_financiero_without_the_endpoint_is_not_asked(): void
+    /**
+     * An old one redirects what it does not have to its home page.
+     */
+    public function test_a_financiero_without_the_endpoint_is_an_outage_too(): void
     {
-        TenantFeature::FinancieroMainLine->deactivate($this->tenant);
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(status: 302, headers: ['Location' => '/'])]);
 
         $this->assertFalse(app(FinancieroOrganization::class)->isAvailable());
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
     }
 }

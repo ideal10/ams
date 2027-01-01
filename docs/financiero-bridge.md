@@ -26,7 +26,8 @@ Two independent directions exist, each with its own auth:
    tax and payroll data, and to tell AMS of its cash receipts and abonos.
 2. **AMS → financiero**: AMS sends **messages** (invoices, vouchers, their reversals,
    audit lines), each a row in the posting log, and **reads** what still lives there
-   (bank accounts, ICA, open years, the dependencies and who works in them).
+   (bank accounts, ICA, open years, the dependencies and who works in them, the
+   processes and the quality documents).
 
 There is also an **embed flow**: financiero renders AMS pages inside an
 iframe so staff don't need two separate UIs during the migration.
@@ -97,8 +98,10 @@ Everything that talks to Financiero is in `app/Office/Services/Financiero`, over
 
 - **Messages** change something there. Each is a class in `Bridge/Messages` and a row
   in the posting log, sent by `FinancieroApiClient::send()`, which never throws for what
-  Financiero answers. `TercerosSave` is the exception: staff wait for its answer and are
-  told when a third party was not saved, so it leaves no row to be sent again later.
+  Financiero answers. `TercerosSave` and `QualityProcessesSave` are the exceptions: staff
+  wait for the answer and are told when nothing was saved, so they leave no row to be sent
+  again later. `QualityProcessesSave` has no example file in the contract yet:
+  `QualityProcessesSaveTest` holds its shape.
 - **Reads** use `get()`. They fail fast (5 s to connect, 10 s in all) and throw for
   anything that is not a 2xx with JSON. Each says what happens without an answer:
   `FinancieroBankAccounts` offers the entity's own account; `FinancieroPayroll` lets a
@@ -108,6 +111,10 @@ Everything that talks to Financiero is in `app/Office/Services/Financiero`, over
 `FinancieroPayroll` asks `/open-years` and `/payroll-approvals`. An entity whose
 Financiero does not report `open_years` still reads `admbloqueoanio` from its database
 (`PayrollSheetController::openYearsOfOldFinanciero()`); that goes once every entity does.
+
+The dependencies and employees (`/organization`), the processes (`/quality-processes`)
+and the quality documents are read from any Financiero that has the endpoint, whatever
+contract it speaks. One without it redirects, which is an outage as any other.
 
 ### Adding a message
 
@@ -168,6 +175,10 @@ keeps the last known value and records why (`check_error`).
   (`electronic_reversal`) and any voucher booked again after a reversal
   (`booking_cycles`). So does a payroll audit line it may already have, since it adds
   one on every call, and a message whose endpoint it does not have.
+
+The processes are written only to a Financiero that reports `quality`
+(`QualityProcessesSave`). With any other, AMS reads them but refuses to save them or
+take them over, and saves nothing of its own.
 
 The contract is a set of example files, the same in both repositories
 (`tests/Fixtures/FinancieroBridge/v1` here, `tests/Fixtures/AmsBridge/v1` there).

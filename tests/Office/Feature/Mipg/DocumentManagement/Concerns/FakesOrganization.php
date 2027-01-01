@@ -22,7 +22,7 @@ trait FakesOrganization
 
     protected function enableDocumentManagement(): void
     {
-        $this->enableTenantFeatures(TenantFeature::DocumentManagement, TenantFeature::FinancieroMainLine);
+        $this->enableTenantFeatures(TenantFeature::DocumentManagement);
         $this->tenant->update(['financiero_api_token' => 'token']);
         Cache::flush();
         Http::preventStrayRequests();

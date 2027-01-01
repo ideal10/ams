@@ -5,10 +5,12 @@ namespace Tests\Office\Feature\Mipg\QualityDocuments;
 use App\Console\Commands\MigrateDfuQuality;
 use App\Enums\TenantFeature;
 use App\Office\Enums\Authorization\RoleName;
+use App\Office\Exceptions\Mipg\QualityDocuments\QualityDocumentException;
 use App\Office\Models\Mipg\Processes\QualityProcess;
 use App\Office\Models\Mipg\QualityDocuments\QualityDocument;
 use App\Office\Models\Mipg\QualityDocuments\QualityDocumentVersion;
 use App\Office\Services\Mipg\QualityDocuments\QualityDocumentImporter;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -124,6 +126,21 @@ class QualityDocumentTest extends TenantTestCase
 
         $this->bringFromFinanciero()->assertFailed()->run();
         $this->assertSame([0, 0], [QualityProcess::count(), QualityDocument::count()]);
+    }
+
+    public function test_a_financiero_without_the_endpoint_of_the_files_loses_none(): void
+    {
+        $importer = app(QualityDocumentImporter::class);
+        $importer->bring();
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response('Not Found', 404)]);
+
+        try {
+            $importer->files();
+            $this->fail('The files were taken for gone.');
+        } catch (QualityDocumentException) {
+            $this->assertSame(2, $importer->pendingFiles());
+        }
     }
 
     public function test_a_dry_run_writes_nothing_on_either_side(): void

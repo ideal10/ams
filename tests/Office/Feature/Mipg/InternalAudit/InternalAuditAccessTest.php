@@ -45,7 +45,7 @@ class InternalAuditAccessTest extends TenantTestCase
 
     public function test_it_works_without_document_management(): void
     {
-        $this->enableTenantFeatures(TenantFeature::InternalAudit, TenantFeature::FinancieroMainLine);
+        $this->enableTenantFeatures(TenantFeature::InternalAudit);
         $user = OfficeUserFactory::new()->create();
         $this->actingAs($user, 'office');
 
@@ -55,7 +55,7 @@ class InternalAuditAccessTest extends TenantTestCase
 
     public function test_each_role_opens_only_its_pages(): void
     {
-        $this->enableTenantFeatures(TenantFeature::InternalAudit, TenantFeature::FinancieroMainLine);
+        $this->enableTenantFeatures(TenantFeature::InternalAudit);
 
         foreach (self::ROLES as $role) {
             $this->actingAs(OfficeUserFactory::new()->withRole($role)->create(), 'office');

@@ -12,12 +12,12 @@ always `InternalAudit`.
 
 ## Turning it on
 
-It lands dark behind `TenantFeature::InternalAudit`, which requires
-`financiero-main-line` and does not need document management. Off: its routes
-answer 404 and nothing is asked to Financiero.
+It lands dark behind `TenantFeature::InternalAudit`, which does not need document
+management. Off: its routes answer 404 and nothing is asked to Financiero.
 
 1. Deploy a Financiero with `api/quality-processes.php` and
-   `api/quality-processes-save.php`. Its migration adds `calprocesos.ams_id`.
+   `api/quality-processes-save.php`, whose health reports `quality`. Its migration
+   adds `calprocesos.ams_id`.
 2. Migrate the tenant and run `php artisan office:sync-permissions`.
 3. **Set a narrow `OFFICE_EMBED_DEFAULT_ROLE`** and review the users already
    mirrored. It is super admin by default: whoever is audited would see the
@@ -34,7 +34,7 @@ answer 404 and nothing is asked to Financiero.
 process of Financiero with its number and hands them over: from then on its old
 screens are closed, and each save here also writes `calprocesos`, which the
 quality documents and the process map of Financiero still read. If Financiero
-does not answer, AMS does not save. The copy goes when those screens are
+does not answer, or does not report `quality`, AMS does not save. The copy goes when those screens are
 migrated. See `financiero/docs/es/mipg/procesos.md`.
 
 ## Where things are

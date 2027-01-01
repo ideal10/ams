@@ -20,6 +20,7 @@ use Modules\Tesoreria\ReciboCaja\ReciboCaja;
 use Modules\Tesoreria\ReciboCaja\ReciboCajaAnnulment;
 use Modules\Tesoreria\ReciboCaja\ReciboCajaCatalog;
 use Modules\Tesoreria\ReciboCaja\ReciboCajaRecorder;
+use Tests\Unit\Modules\Mipg\Procesos\ProcesoTables;
 use Tests\Unit\Modules\Tesoreria\ReciboCaja\PredialChart;
 use Tests\Unit\Modules\Tesoreria\Tercero\TerceroDatabase;
 
@@ -230,7 +231,34 @@ final class FinancieroThirdParties
     }
 }
 
+final class FinancieroProcessBooks
+{
+    use ProcesoTables;
+
+    /**
+     * A throwaway database with the processes, from Financiero's own tests.
+     *
+     * @return array{database: string}
+     */
+    public function createProcesses(): array
+    {
+        try {
+            $this->processDatabase();
+        } catch (Throwable $e) {
+            $this->tearDown();
+
+            throw $e;
+        }
+
+        return ['database' => (string) $this->database];
+    }
+}
+
 [, $action, $arguments] = $argv;
-$desk = $action === 'createThirdParties' ? new FinancieroThirdParties : new FinancieroDesk;
+$desk = match ($action) {
+    'createThirdParties' => new FinancieroThirdParties,
+    'createProcesses' => new FinancieroProcessBooks,
+    default => new FinancieroDesk,
+};
 
 echo json_encode($desk->{$action}(...json_decode($arguments, true, flags: JSON_THROW_ON_ERROR)), JSON_THROW_ON_ERROR), "\n";

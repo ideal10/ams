@@ -8,11 +8,10 @@ summary is `docs/es/gestion-documental.md`.
 
 ## Turning it on
 
-It lands dark behind `TenantFeature::DocumentManagement`, which requires
-`financiero-main-line`. Off: its routes answer 404, there is no menu entry and
-nothing is asked to Financiero.
+It lands dark behind `TenantFeature::DocumentManagement`. Off: its routes answer
+404, there is no menu entry and nothing is asked to Financiero.
 
-1. Deploy a Financiero with `api/organization.php` (its `main` line).
+1. Deploy a Financiero with `api/organization.php`.
 2. Migrate the tenant and run `php artisan office:sync-permissions`: existing
    tenants do not have the module's permissions yet.
 3. `php artisan tenants:feature document-management --tenant=<id> --on`.

@@ -8,6 +8,7 @@ use App\Office\Models\Mipg\InternalAudit\AuditPlan;
 use App\Office\Models\Mipg\InternalAudit\AuditUnit;
 use App\Office\Models\Mipg\InternalAudit\InternalAudit;
 use App\Office\Models\OfficeUser;
+use App\Office\Services\Financiero\Bridge\Messages\QualityProcessesSave;
 use App\Office\Services\Mipg\InternalAudit\AuditPlanWriter;
 use App\Office\Services\Mipg\InternalAudit\AuditTestWriter;
 use App\Office\Services\Mipg\InternalAudit\AuditUnitWriter;
@@ -45,8 +46,9 @@ trait BuildsInternalAudit
 
     protected function startOfInternalAudit(): void
     {
-        $this->enableTenantFeatures(TenantFeature::InternalAudit, TenantFeature::FinancieroMainLine);
+        $this->enableTenantFeatures(TenantFeature::InternalAudit);
         $this->tenant->update(['financiero_api_token' => 'token']);
+        $this->financieroSpeaks(capabilities: [QualityProcessesSave::CAPABILITY]);
         $this->travelTo('2026-02-10 15:00:00');
         Cache::flush();
         Http::preventStrayRequests();
@@ -234,7 +236,7 @@ trait BuildsInternalAudit
         if (isset($body['processes'])) {
             $this->financieroProcesses = array_values($body['processes']);
 
-            return $this->financieroAnswer(['handed_over' => count($body['processes'])]);
+            return $this->financieroRecorded(['handed_over' => count($body['processes'])]);
         }
 
         $sent = $body['process'];
@@ -242,8 +244,23 @@ trait BuildsInternalAudit
         $repeated = array_filter($this->financieroProcesses, fn (array $row): bool => $row['prefix'] === $sent['prefix'] && $row['ams_id'] !== $sent['ams_id']);
 
         return $repeated === []
-            ? $this->financieroAnswer(['id' => $ids[$sent['ams_id']] ?? 19, 'created' => ! isset($ids[$sent['ams_id']])])
-            : $this->financieroAnswer(['error' => "El prefijo {$sent['prefix']} ya es de otro proceso."], 409);
+            ? $this->financieroRecorded(['id' => $ids[$sent['ams_id']] ?? 19, 'created' => ! isset($ids[$sent['ams_id']])])
+            : $this->financieroRefuses('data.conflict', "El prefijo {$sent['prefix']} ya es de otro proceso.", 409);
+    }
+
+    /**
+     * The envelope of the bridge contract.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function financieroRecorded(array $data): mixed
+    {
+        return $this->financieroAnswer(['ok' => true, 'outcome' => 'recorded', 'code' => null, 'retryable' => false, 'message' => 'Guardado.', ...$data]);
+    }
+
+    protected function financieroRefuses(string $code, string $message, int $status): mixed
+    {
+        return $this->financieroAnswer(['ok' => false, 'outcome' => null, 'code' => $code, 'retryable' => false, 'message' => $message, 'error' => $message], $status);
     }
 
     /**

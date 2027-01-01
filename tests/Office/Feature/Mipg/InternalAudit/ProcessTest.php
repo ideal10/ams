@@ -55,7 +55,7 @@ class ProcessTest extends TenantTestCase
         Http::swap(new Factory);
         Http::fake([
             '*/quality-processes' => Http::response(['processes' => $this->financieroProcesses, 'orphan_documents' => []]),
-            '*/quality-processes-save' => Http::response(['error' => 'Los procesos cambiaron en Ideal 10 mientras se traían.'], 409),
+            '*/quality-processes-save' => fn () => $this->financieroRefuses('data.conflict', 'Los procesos cambiaron en Ideal 10 mientras se traían.', 409),
         ]);
 
         $this->bringFromFinanciero()->expectsOutputToContain('Los procesos cambiaron en Ideal 10 mientras se traían.')->assertFailed()->run();
@@ -101,6 +101,18 @@ class ProcessTest extends TenantTestCase
         $this->postJson(route('office.mipg.processes.store'), [...self::NEW_PROCESS, 'prefix' => 'T-H'])->assertJsonValidationErrorFor('prefix');
         $this->postJson(route('office.mipg.processes.store'), [...self::NEW_PROCESS, 'prefix' => 'TALE'])->assertJsonValidationErrorFor('prefix');
         $this->putJson(route('office.mipg.processes.update', $long), [...self::NEW_PROCESS, 'prefix' => 'CONTR'])->assertOk();
+    }
+
+    public function test_a_financiero_that_does_not_take_them_is_only_read(): void
+    {
+        $this->financieroSpeaks(contract: 0);
+
+        $this->bringFromFinanciero(['--dry-run' => true])->expectsOutputToContain('found: 4')->assertExitCode(MigrateDfuQuality::EXIT_WARNINGS)->run();
+        $this->bringFromFinanciero()->expectsOutputToContain('todavía no recibe los procesos')->assertFailed()->run();
+        $this->postJson(route('office.mipg.processes.store'), self::NEW_PROCESS)->assertUnprocessable()->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'todavía no recibe los procesos'));
+
+        $this->assertSame(0, QualityProcess::count());
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST');
     }
 
     public function test_the_person_in_charge_must_work_in_the_entity(): void

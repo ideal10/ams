@@ -14,7 +14,7 @@ module itself is described in `docs/document-management.md`; its status, in
 | Data | AMS starts empty, without importer |
 | Financiero's screens | They stay. Showing AMS's inside Financiero would be an iframe, as property tax; not done |
 | Look | The same as Financiero: still page, one scrolling block, its greens |
-| Landing | Dark, behind `document-management`, which requires `financiero-main-line` |
+| Landing | Dark, behind `document-management` |
 
 ## Phases, one commit each
 

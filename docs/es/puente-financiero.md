@@ -26,7 +26,8 @@ Existen dos direcciones independientes, cada una con su propia autenticación:
    de predial y nómina, y para avisarle a AMS de sus recibos de caja y abonos.
 2. **AMS → financiero**: AMS envía **mensajes** (facturas, comprobantes, sus reversas,
    auditorías), cada uno una fila del registro de contabilizaciones, y **consulta** lo que
-   todavía vive allá (cuentas bancarias, ICA, vigencias abiertas).
+   todavía vive allá (cuentas bancarias, ICA, vigencias abiertas, las dependencias y
+   quién trabaja en ellas, los procesos y los documentos de calidad).
 
 También existe un **flujo de embed**: financiero renderiza páginas de AMS
 dentro de un iframe para que el personal no necesite dos UIs separadas
@@ -106,9 +107,11 @@ HTTP, ese cliente o `Tenant::legacyDatabase()`, y lista las excepciones.
 
 - **Los mensajes** cambian algo allá. Cada uno es una clase de `Bridge/Messages` y una fila
   del registro de contabilizaciones, y lo envía `FinancieroApiClient::send()`, que nunca
-  lanza una excepción por lo que Financiero responda. `TercerosSave` es la excepción: el
-  funcionario espera la respuesta y se le dice si el tercero no se guardó, así que no deja
-  una fila que se envíe otra vez después.
+  lanza una excepción por lo que Financiero responda. `TercerosSave` y
+  `QualityProcessesSave` son las excepciones: el funcionario espera la respuesta y se le
+  dice si no se guardó nada, así que no dejan una fila que se envíe otra vez después.
+  `QualityProcessesSave` todavía no tiene archivo de ejemplo en el contrato: su forma la
+  fija `QualityProcessesSaveTest`.
 - **Las consultas** usan `get()`. Fallan rápido (5 s para conectar, 10 s en total) y lanzan
   una excepción con todo lo que no sea un 2xx con JSON. Cada una dice qué pasa sin
   respuesta: `FinancieroBankAccounts` ofrece la cuenta de la entidad; `FinancieroPayroll`
@@ -119,6 +122,10 @@ HTTP, ese cliente o `Tenant::legacyDatabase()`, y lista las excepciones.
 Financiero no informa `open_years` todavía se lee `admbloqueoanio` de su base de datos
 (`PayrollSheetController::openYearsOfOldFinanciero()`); eso se elimina cuando todas lo
 informen.
+
+Las dependencias y empleados (`/organization`), los procesos (`/quality-processes`) y los
+documentos de calidad se consultan en cualquier Financiero que tenga el endpoint, hable o
+no el contrato. Uno que no lo tiene redirige, y eso es una caída como cualquier otra.
 
 ### Agregar un mensaje
 
@@ -181,6 +188,10 @@ conserva lo último conocido y anota el motivo (`check_error`).
   (`electronic_reversal`) y todo comprobante que se registra otra vez después de una
   reversa (`booking_cycles`). También una línea de auditoría de planilla que quizás ya
   tenga, porque agrega una en cada llamada, y un mensaje cuyo endpoint no tiene.
+
+Los procesos solo se escriben en un Financiero que informe `quality`
+(`QualityProcessesSave`). Con cualquier otro, AMS los lee pero no deja guardarlos ni
+traerlos, y no guarda nada propio.
 
 El contrato son archivos de ejemplo, iguales en ambos repositorios
 (`tests/Fixtures/FinancieroBridge/v1` aquí, `tests/Fixtures/AmsBridge/v1` allá). Cada

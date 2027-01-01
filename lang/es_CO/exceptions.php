@@ -249,6 +249,7 @@ return [
         'processes' => [
             'unavailable' => 'Ideal 10 no responde y también guarda los procesos, así que no se guardó nada. Intente más tarde.',
             'refused' => 'No se guardó. :reason',
+            'financiero_without_processes' => 'Ideal 10 todavía no recibe los procesos desde aquí, así que no se guardó nada. Pida que lo actualicen.',
             'unknown_classification' => 'El proceso «:process» no tiene una clase válida en Ideal 10. Corríjalo allí y vuelva a traerlos.',
         ],
         'quality_documents' => [

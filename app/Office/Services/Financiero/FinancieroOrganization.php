@@ -2,7 +2,6 @@
 
 namespace App\Office\Services\Financiero;
 
-use App\Enums\TenantFeature;
 use App\Office\Exceptions\Mipg\DocumentManagement\OrganizationUnavailable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -11,7 +10,7 @@ use UnexpectedValueException;
 
 /**
  * The entity's dependencies and who works in them, read live from Financiero
- * (`api/organization.php`, in its `main` line) and kept for a few minutes.
+ * (`api/organization.php`) and kept for a few minutes.
  * AMS stores no catalogue of its own.
  *
  * An outage throws `OrganizationUnavailable`; it is never an empty
@@ -120,11 +119,6 @@ class FinancieroOrganization
      */
     private function read(): array
     {
-        // A Financiero on its `master` line does not have the endpoint.
-        if (! TenantFeature::FinancieroMainLine->active()) {
-            throw new OrganizationUnavailable;
-        }
-
         $cached = Cache::get(self::CACHE_KEY);
 
         if ($cached === false) {

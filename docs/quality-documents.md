@@ -5,13 +5,14 @@ every version they had, and the map of the processes. Ported from the `meci-*`
 screens of Financiero. The guide for its users is
 [Documentos de Calidad](./es/documentos-calidad.md).
 
-It lands dark behind `TenantFeature::QualityDocuments`, which requires
-`FinancieroMainLine`. The processes open with this feature or with `InternalAudit`.
+It lands dark behind `TenantFeature::QualityDocuments`. The processes open with
+this feature or with `InternalAudit`.
 
 ## Turning it on
 
 1. Deploy a Financiero with `api/quality-documents.php` and
-   `api/quality-document-file.php`, then AMS.
+   `api/quality-document-file.php`, whose health reports `quality` (it takes the
+   processes), then AMS.
 2. `tenants:migrate`, then `office:sync-permissions` for the role `quality_manager`.
 3. `php artisan tenants:feature quality-documents --tenant=<id> --on`.
 4. Bring the data. It has no button on purpose: who installs the module runs it.
