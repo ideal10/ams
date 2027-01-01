@@ -38,6 +38,9 @@ class FinancieroApiClient
     /** Messages leave from the queue, and giving up on one leaves its booking in doubt. */
     private const MESSAGE_TIMEOUT_SECONDS = 30;
 
+    /** What Financiero reports when it can say what it would book without booking it. */
+    public const string DRY_RUN = 'dry_run';
+
     protected function http(): PendingRequest
     {
         $config = config('services.financiero');
@@ -76,25 +79,58 @@ class FinancieroApiClient
         $state = FinancieroBridgeState::current();
         $contract = $state->contract ?? 0;
         $body = $posting->payload ?? $message->body();
+        $headers = Contract::headers($posting?->idempotency_key, $posting?->correlation_id);
 
-        $call = function (string $endpoint, array $body) use ($message, $posting, $contract): BridgeAnswer {
-            try {
-                $response = $this->http()
-                    ->timeout(self::MESSAGE_TIMEOUT_SECONDS)
-                    ->withHeaders(Contract::headers($posting?->idempotency_key, $posting?->correlation_id))
-                    ->post($endpoint, $body);
-            } catch (ConnectionException) {
-                return BridgeAnswer::unreachable();
-            } catch (BridgeException $e) {
-                return $e->answer;
-            }
-
-            return BridgeAnswer::read($response, $message::OUTCOMES, $contract);
-        };
+        $call = fn (string $endpoint, array $body): BridgeAnswer => $this->deliver($endpoint, $body, $headers, $message::OUTCOMES, $contract);
 
         return ($message instanceof InvoiceSync || $message instanceof InvoiceSyncDeleted) && ! $state->supports(OldInvoiceSync::CAPABILITY)
             ? OldInvoiceSync::send($call, $body)
             : $call($message::ENDPOINT, $body);
+    }
+
+    /**
+     * Asks what the message would book, without booking it. Its outcome is
+     * `would_book`, with the lines in `entries`, or the one of a message that
+     * was already booked.
+     *
+     * @param  string|null  $key  the message's idempotency key, when it has one
+     *
+     * @throws BridgeException when this Financiero, or this message, does not take it: an old one would book
+     */
+    public function simulate(BridgeMessage $message, ?string $key = null): BridgeAnswer
+    {
+        if (! FinancieroBridgeState::current()->supports(self::DRY_RUN)) {
+            throw BridgeException::refused('config.endpoint_missing', 'Financiero todavía no lo permite.');
+        }
+
+        if (! $message::CAN_BE_SIMULATED) {
+            throw BridgeException::refused('data.payload_invalid', 'Este mensaje no admite simulación.');
+        }
+
+        return $this->deliver($message::ENDPOINT, $message->body(), [...Contract::headers($key), 'X-Bridge-Dry-Run' => '1'], ['would_book', ...$message::OUTCOMES], Contract::VERSION);
+    }
+
+    public function canSimulate(BridgeMessage $message): bool
+    {
+        return $message::CAN_BE_SIMULATED && FinancieroBridgeState::current()->supports(self::DRY_RUN);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @param  array<string, string>  $headers
+     * @param  list<string>  $outcomes  the ones that mean it is done
+     */
+    private function deliver(string $endpoint, array $body, array $headers, array $outcomes, int $contract): BridgeAnswer
+    {
+        try {
+            $response = $this->http()->timeout(self::MESSAGE_TIMEOUT_SECONDS)->withHeaders($headers)->post($endpoint, $body);
+        } catch (ConnectionException) {
+            return BridgeAnswer::unreachable();
+        } catch (BridgeException $e) {
+            return $e->answer;
+        }
+
+        return BridgeAnswer::read($response, $outcomes, $contract);
     }
 
     /**

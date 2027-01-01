@@ -2,9 +2,13 @@
 
 namespace Tests\Bridge;
 
+use App\Office\Enums\Treasury\FinancieroDifferenceStatus;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Jobs\Treasury\BridgeMaintenance;
+use App\Office\Jobs\Treasury\CompareWithFinanciero;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
+use App\Office\Models\Treasury\Financiero\FinancieroDifference;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Financiero\Bridge\BridgeHealth;
 use App\Office\Services\Financiero\MintFinancieroServiceToken;
@@ -101,7 +105,11 @@ abstract class BridgeTestCase extends TenantTestCase
      */
     protected function maintain(int $afterMinutes = 0): void
     {
-        $this->travel($afterMinutes)->minutes();
+        // Travelling stops the clock here, and what the AMS server queues a second later would not be due yet.
+        if ($afterMinutes > 0) {
+            $this->travel($afterMinutes)->minutes();
+        }
+
         BridgeMaintenance::dispatch($this->tenant->id);
         $this->work();
     }
@@ -173,7 +181,27 @@ abstract class BridgeTestCase extends TenantTestCase
     }
 
     /**
-     * That nothing AMS had to tell or was told is left undone.
+     * What the comparison of the next night leaves open, its repairs sent.
+     *
+     * @return list<array{string, string}> each by its kind and document
+     */
+    protected function compareTomorrow(): array
+    {
+        $this->travel(1)->days();
+        CompareWithFinanciero::dispatch($this->tenant->id);
+        $this->work();
+        $this->assertTrue(FinancieroBridgeState::current()->compared_at?->isSameMinute(now()), 'The comparison did not reach its end.');
+
+        return FinancieroDifference::query()
+            ->whereIn('status', [FinancieroDifferenceStatus::OPEN, FinancieroDifferenceStatus::APPROVED])
+            ->orderBy('id')->get()
+            ->map(fn (FinancieroDifference $difference): array => [$difference->kind->value, "{$difference->document_type} {$difference->document_number}"])
+            ->all();
+    }
+
+    /**
+     * That nothing AMS had to tell or was told is left undone, and that both
+     * sides then say the same.
      */
     protected function assertEverythingIsTold(): void
     {
@@ -182,5 +210,6 @@ abstract class BridgeTestCase extends TenantTestCase
             ->get(['idempotency_key', 'status', 'error_code', 'last_error'])->toArray());
         $this->assertSame([], $this->financiero->rows("SELECT llave, estado, codigo FROM ams_salidas WHERE estado NOT IN ('enviado', 'resuelto')"));
         $this->assertTrue($this->toFinanciero->isIntact() && $this->toAms->isIntact(), 'A cut the test asked for was not made.');
+        $this->assertSame([], $this->compareTomorrow());
     }
 }

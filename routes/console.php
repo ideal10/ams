@@ -5,3 +5,4 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('treasury:annul-expired-invoices')->dailyAt('00:30')->onOneServer();
 Schedule::command('financiero:maintain')->everyMinute()->onOneServer()->withoutOverlapping(5);
 Schedule::command('treasury:repair-ledger')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();
+Schedule::command('financiero:compare --queue')->dailyAt('02:30')->timezone(config('app.user_timezone'))->onOneServer();

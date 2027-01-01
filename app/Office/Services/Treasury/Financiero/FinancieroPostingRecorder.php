@@ -6,6 +6,7 @@ use App\Office\Enums\Treasury\FinancieroPostingOperation;
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\HumanResources\PayrollSheet;
+use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\IcaPayment;
@@ -107,6 +108,63 @@ class FinancieroPostingRecorder
             }
 
             return $needsReversal ? $this->queue($postable, FinancieroPostingOperation::VOUCHER_REVERSAL) : null;
+        });
+    }
+
+    /**
+     * Books again what AMS has for booked and Financiero has not, as staff
+     * approve: `queue()` would return the posting there is, untouched.
+     *
+     * @param  bool  $isReversedThere  whether Financiero reversed it, or staff there annulled its voucher: that ends its cycle, so it takes the next one
+     * @param  string  $reason  why, kept on the posting
+     * @param  OfficeUser  $user  who approved it
+     * @return FinancieroPosting|null null when it is not for booked any more
+     */
+    public function rebook(Model $postable, bool $isReversedThere, string $reason, OfficeUser $user): ?FinancieroPosting
+    {
+        return DB::transaction(function () use ($postable, $isReversedThere, $reason, $user): ?FinancieroPosting {
+            $voucher = $this->latest($postable, FinancieroPostingOperation::VOUCHER);
+            $voucher = $voucher === null ? null : FinancieroPosting::query()->whereKey($voucher->id)->lockForUpdate()->firstOrFail();
+            $isWithdrawn = $voucher !== null && $this->latest($postable, FinancieroPostingOperation::VOUCHER_REVERSAL)?->booking_cycle === $voucher->booking_cycle;
+
+            if ($voucher?->status !== FinancieroPostingStatus::POSTED || $isWithdrawn) {
+                return null;
+            }
+
+            if (! $isReversedThere) {
+                return $this->sendAgain($voucher, $reason, $user);
+            }
+
+            $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER_REVERSAL, $voucher->booking_cycle, [
+                'status' => FinancieroPostingStatus::EXTERNAL,
+                'posted_at' => now(),
+                'financiero_reference' => ['source' => 'financiero'],
+                'last_error' => $reason,
+            ]);
+
+            $next = $this->queue($postable, FinancieroPostingOperation::VOUCHER, $voucher->transaction);
+            $next->update(['requested_by' => $user->id]);
+
+            return $next;
+        });
+    }
+
+    /**
+     * Undoes again what AMS has for undone and still counts in Financiero.
+     *
+     * @param  int  $cycle  the booking cycle Financiero has it in
+     * @param  string  $reason  why, kept on the posting
+     * @param  OfficeUser  $user  who approved it
+     */
+    public function reverseAgain(Model $postable, int $cycle, string $reason, OfficeUser $user): FinancieroPosting
+    {
+        return DB::transaction(function () use ($postable, $cycle, $reason, $user): FinancieroPosting {
+            $cycle = max($cycle, $this->nextCycle($postable, FinancieroPostingOperation::VOUCHER_REVERSAL));
+            // A new one is as the ones AMS has for done: sent again.
+            $reversal = $this->firstOrCreate($postable, FinancieroPostingOperation::VOUCHER_REVERSAL, $cycle, ['status' => FinancieroPostingStatus::POSTED]);
+            $reversal = FinancieroPosting::query()->whereKey($reversal->id)->lockForUpdate()->firstOrFail();
+
+            return $reversal->status->isDone() ? $this->sendAgain($reversal, $reason, $user) : $reversal;
         });
     }
 
@@ -345,6 +403,28 @@ class FinancieroPostingRecorder
             ->where('booking_cycle', '<', $revision)
             ->whereIn('status', [FinancieroPostingStatus::PENDING, FinancieroPostingStatus::WAITING, FinancieroPostingStatus::FAILED])
             ->update(['status' => FinancieroPostingStatus::SKIPPED]);
+
+        ProcessFinancieroPosting::dispatch($posting)->afterCommit();
+
+        return $posting;
+    }
+
+    /**
+     * What Financiero is known not to have goes out as new, built again.
+     */
+    private function sendAgain(FinancieroPosting $posting, string $reason, OfficeUser $user): FinancieroPosting
+    {
+        $posting->update([
+            'status' => FinancieroPostingStatus::PENDING,
+            'may_be_booked' => false,
+            'payload' => null,
+            'content_hash' => null,
+            'next_attempt_at' => null,
+            'first_failed_at' => null,
+            'error_code' => null,
+            'last_error' => $reason,
+            'requested_by' => $user->id,
+        ]);
 
         ProcessFinancieroPosting::dispatch($posting)->afterCommit();
 

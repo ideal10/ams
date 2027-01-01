@@ -4,6 +4,7 @@ namespace App\Office\Jobs\Treasury;
 
 use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
+use App\Office\Models\Treasury\Financiero\FinancieroDifference;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Services\Financiero\Bridge\BridgeAnswer;
@@ -273,6 +274,7 @@ class ProcessFinancieroPosting implements ShouldQueue
                     'last_error' => null,
                 ]);
                 FinancieroBridgeState::current()->update(['last_success_at' => now()]);
+                FinancieroDifference::repairedBy($posting);
 
                 return true;
             }

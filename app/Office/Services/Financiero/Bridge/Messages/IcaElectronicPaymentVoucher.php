@@ -13,6 +13,9 @@ final readonly class IcaElectronicPaymentVoucher extends VoucherMessage
 
     public const string ENDPOINT = '/ica-electronic-payment-voucher';
 
+    /** Financiero works out and writes its receipt in one step. */
+    public const bool CAN_BE_SIMULATED = false;
+
     public function __construct(
         public string $electronicPaymentId,
         public int $bookingCycle,

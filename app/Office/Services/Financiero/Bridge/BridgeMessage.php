@@ -22,6 +22,9 @@ abstract readonly class BridgeMessage
     /** What Financiero must report in its health for it to be sent at all. */
     public const ?string CAPABILITY = null;
 
+    /** Whether Financiero can say what it would book without booking it (`FinancieroDryRun`). */
+    public const bool CAN_BE_SIMULATED = false;
+
     /**
      * The capability a message of a booking cycle needs.
      *

@@ -22,6 +22,7 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\EntityElectronicPaymentSetting;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
+use App\Office\Models\Treasury\Financiero\FinancieroDifference;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\Financiero\FinancieroPostingAttempt;
 use App\Office\Models\Treasury\FiscalUnit;
@@ -160,6 +161,7 @@ class AppServiceProvider extends ServiceProvider
             'entity_setting' => EntitySetting::class,
             'exemption' => Exemption::class,
             'financiero_bridge_state' => FinancieroBridgeState::class,
+            'financiero_difference' => FinancieroDifference::class,
             'financiero_posting' => FinancieroPosting::class,
             'financiero_posting_attempt' => FinancieroPostingAttempt::class,
             'financiero_service_principal' => FinancieroServicePrincipal::class,

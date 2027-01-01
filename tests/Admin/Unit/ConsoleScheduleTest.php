@@ -27,4 +27,13 @@ class ConsoleScheduleTest extends TestCase
         $this->assertNotNull($event);
         $this->assertSame('30 0 * * *', $event->expression);
     }
+
+    public function test_both_applications_are_compared_at_night_on_the_entitys_clock(): void
+    {
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn (Event $event): bool => str_contains($event->command, 'financiero:compare --queue'));
+
+        $this->assertNotNull($event);
+        $this->assertSame(['30 2 * * *', 'America/Bogota'], [$event->expression, $event->timezone]);
+    }
 }
