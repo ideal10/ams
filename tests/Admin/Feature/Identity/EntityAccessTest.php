@@ -11,6 +11,7 @@ use App\Services\Identity\FinancieroUserLinks;
 use App\Services\Identity\LinkOutcome;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
@@ -201,6 +202,24 @@ class EntityAccessTest extends EntityAccessTestCase
         Http::assertSent(fn (Request $request): bool => $request['username'] === "ap'erez");
         $this->signInAs($this->person())->verify()->assertSessionHasErrors(['password' => 'Demasiados intentos. Espere 60 minutos e inténtelo de nuevo.']);
         $this->signInAs($this->person())->verify(username: 'pruiz')->assertSessionHasErrors(['password' => 'El usuario o la contraseña no coinciden.']);
+    }
+
+    public function test_an_account_that_changed_while_financiero_answered_is_not_linked(): void
+    {
+        foreach ([['document_number' => '80999888'], ['is_active' => false], ['is_support' => true]] as $change) {
+            $account = $this->person();
+            $this->signInAs($account);
+            Http::swap(new HttpFactory);
+            Http::fake(function () use ($account, $change) {
+                IdentityAccount::query()->whereKey($account->getKey())->update($change);
+
+                return Http::response(['ok' => true, 'outcome' => 'verified', 'code' => null, 'retryable' => false, 'message' => '', 'user' => self::ANA]);
+            });
+
+            $this->verify()->assertSessionHasErrors('password');
+
+            $this->assertSame(0, IdentityFinancieroUser::query()->whereNotNull('identity_account_id')->count());
+        }
     }
 
     public function test_a_financiero_that_does_not_answer_is_not_a_failed_try(): void

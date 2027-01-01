@@ -7,10 +7,13 @@ use App\Mail\FinancieroAccessMail;
 use App\Models\AdminUser;
 use App\Models\Entity;
 use App\Models\IdentityAccessRequest;
+use App\Models\IdentityAccount;
 use App\Models\IdentityFinancieroUser;
 use App\Models\OAuthAccessToken;
 use App\Services\Identity\AccessRefused;
 use App\Services\Identity\FinancieroUserLinks;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -134,6 +137,7 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
 
     public function test_another_number_needs_the_operators_confirmation(): void
     {
+        $this->financieroUser(['document' => '0', 'name' => self::ANA['name']]);
         $this->financieroHas([...self::ANA, 'document' => '0']);
 
         $this->approve()->assertSessionHas('admin.error', 'Ese usuario tiene otro número. Confirma con la entidad que es la misma persona.');
@@ -142,6 +146,36 @@ class IdentityAccessAdminTest extends EntityAccessTestCase
         $response = $this->approve(['confirmed' => true]);
         $this->assertStringContainsString('Pide a la entidad que corrija el número', $response->baseResponse->getSession()->get('admin.status'));
         $this->assertSame('approved', $this->accessRequest->refresh()->status);
+    }
+
+    public function test_a_user_that_is_no_longer_the_one_shown_is_not_approved(): void
+    {
+        $shown = $this->financieroUser(['document' => '0', 'name' => 'Ana pérez']);
+
+        foreach ([['document' => '80999888'], ['document' => '0', 'name' => 'Pedro Ruiz']] as $now) {
+            $this->financieroHas([...self::ANA, ...$now]);
+            $this->approve(['confirmed' => true])->assertSessionHas('admin.error', 'Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
+            $this->assertNothingDecided();
+        }
+
+        // Nor one the operator never saw.
+        $shown->delete();
+        $this->approve(['confirmed' => true])->assertSessionHas('admin.error', 'Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
+        $this->assertNothingDecided();
+    }
+
+    public function test_an_account_whose_number_changed_while_financiero_answered_is_not_approved(): void
+    {
+        $this->financieroUser();
+        Http::swap(new HttpFactory);
+        Http::fake(function () {
+            IdentityAccount::query()->whereKey($this->account->getKey())->update(['document_number' => '80999888']);
+
+            return Http::response($this->listed([self::ANA]));
+        });
+
+        $this->approve()->assertSessionHas('admin.error');
+        $this->assertNothingDecided();
     }
 
     public function test_a_user_that_is_gone_inactive_or_unreachable_is_not_approved(): void

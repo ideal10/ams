@@ -1075,6 +1075,8 @@
     "La cuenta ya tiene un usuario en esta entidad. Deshaz primero ese vínculo.": "The account already has a user in this entity. Undo that link first.",
     "Financiero no responde. Inténtalo en unos minutos.": "Financiero is not responding. Try again in a few minutes.",
     "Ese usuario ya no existe o está inactivo en Financiero.": "That user no longer exists or is inactive in Financiero.",
+    "Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.": "That user changed in Financiero. Update the users and review it again.",
+    "La cuenta cambió mientras la aprobabas. Revísala de nuevo.": "The account changed while you were approving it. Review it again.",
     "Ese usuario tiene otro número. Confirma con la entidad que es la misma persona.": "That user has a different number. Confirm with the entity that it is the same person.",
     "Ese usuario está vinculado a :email. Deshaz primero ese vínculo.": "That user is linked to :email. Undo that link first.",
     "Ese vínculo ya se deshizo.": "That link was already undone.",

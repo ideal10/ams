@@ -14,4 +14,7 @@ enum LinkOutcome
 
     /** The account already has another user in that entity. */
     case AlreadyHasOne;
+
+    /** Its number or its state is not the one the proof was checked against. */
+    case AccountChanged;
 }

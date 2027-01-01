@@ -29,7 +29,7 @@ class FinancieroUserLinks
     /**
      * Gives the user to the account. The caller has just read the user from
      * Financiero and has the proof it is theirs: its password, or an
-     * operator's approval.
+     * operator's approval. The account is as it was when that was checked.
      *
      * @param  FinancieroUser  $user
      */
@@ -37,6 +37,10 @@ class FinancieroUserLinks
     {
         try {
             return $account->getConnection()->transaction(function () use ($account, $entity, $user, $by, $operator): LinkOutcome {
+                if (! $this->lockUnchanged($account)) {
+                    return LinkOutcome::AccountChanged;
+                }
+
                 $outcome = $this->attach($account, $entity, $user, $by, $operator);
 
                 // Proved by themselves: nobody has to decide it any more.
@@ -126,11 +130,18 @@ class FinancieroUserLinks
 
         $sameNumber = $account->document_number !== null && DocumentNumber::normalize($user['document']) === $account->document_number;
 
+        // Another number: what the operator confirmed is the user the page showed.
+        if (! $sameNumber && ! IdentityFinancieroUser::query()->whereBelongsTo($entity)->where('financiero_user_id', $user['id'])->first()?->isStillShownAs($user)) {
+            throw new AccessRefused('Ese usuario cambió en Financiero. Actualiza los usuarios y revísalo de nuevo.');
+        }
+
         if (! $sameNumber && ! $confirmed) {
             throw new AccessRefused('Ese usuario tiene otro número. Confirma con la entidad que es la misma persona.');
         }
 
         $account->getConnection()->transaction(function () use ($request, $account, $entity, $user, $operator): void {
+            // The account before the request, the same order as when the person verifies meanwhile.
+            $this->lockUnchanged($account);
             $this->decide($request, $operator, ['status' => IdentityAccessRequest::APPROVED, 'financiero_user_id' => $user['id']]);
 
             match ($this->link($account, $entity, $user, IdentityFinancieroUser::LINKED_BY_APPROVAL, $operator)) {
@@ -139,6 +150,7 @@ class FinancieroUserLinks
                     'email' => IdentityFinancieroUser::query()->whereBelongsTo($entity)->where('financiero_user_id', $user['id'])->first()?->account?->email,
                 ]),
                 LinkOutcome::AlreadyHasOne => throw new AccessRefused('La cuenta ya tiene un usuario en esta entidad. Deshaz primero ese vínculo.'),
+                LinkOutcome::AccountChanged => throw new AccessRefused('La cuenta cambió mientras la aprobabas. Revísala de nuevo.'),
             };
         });
 
@@ -202,6 +214,18 @@ class FinancieroUserLinks
             $account->update(['document_number' => $number]);
             IdentityAudit::record('number_changed', $account, $account->email.' · '.DocumentNumber::lastDigits($before).' → '.DocumentNumber::lastDigits($number), causer: $operator);
         });
+    }
+
+    /**
+     * Locks the account until the transaction ends, and says whether it may
+     * still be linked with the number the caller compared: Financiero took a
+     * while to answer.
+     */
+    private function lockUnchanged(IdentityAccount $account): bool
+    {
+        $now = IdentityAccount::query()->whereKey($account->getKey())->lockForUpdate()->first();
+
+        return $now !== null && $now->is_active && ! $now->is_support && $now->document_number === $account->document_number;
     }
 
     /**

@@ -124,6 +124,7 @@ class EntityAccessController extends Controller
             LinkOutcome::Linked => to_route('identity.home')->with('identity.status', __('Verificó :entity. Ya puede abrir su Financiero con esta cuenta.', ['entity' => $entity->name])),
             LinkOutcome::TakenByAnother => throw $this->refused(__('Ese usuario ya está vinculado a otra cuenta. Si es suyo, pida la aprobación.')),
             LinkOutcome::AlreadyHasOne => throw $this->refused(__('Ya tiene un usuario en esta entidad.')),
+            LinkOutcome::AccountChanged => throw $this->refused(__('Su cuenta cambió mientras se verificaba. Inténtelo de nuevo.')),
         };
     }
 

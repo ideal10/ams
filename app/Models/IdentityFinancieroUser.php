@@ -81,6 +81,17 @@ class IdentityFinancieroUser extends Model
     }
 
     /**
+     * Whether Financiero still has the user as it was copied, which is what an
+     * operator saw.
+     *
+     * @param  array{document: string, username: string, name: string}  $user
+     */
+    public function isStillShownAs(array $user): bool
+    {
+        return [$this->document, $this->username, $this->name] === [$user['document'], $user['username'], $user['name']];
+    }
+
+    /**
      * Whether a document Financiero now gives for this user is still the same
      * person's: the one stored, or the number of the account it belongs to
      * (an entity that corrected a wrong number after an approval).
