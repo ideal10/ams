@@ -188,7 +188,7 @@ function dismiss(tenant: BridgeTenant): void {
 
                 <div v-if="mints[tenant.id]!.open" class="mt-4 border-t border-slate-100 pt-4">
                     <div v-if="mints[tenant.id]!.command">
-                        <p class="mb-2 text-sm text-slate-700">{{ __('Ejecuta esto en Financiero. El token se muestra solo esta vez:') }}</p>
+                        <p class="mb-2 text-sm text-slate-700">{{ __('Ejecuta esto en Financiero antes de 24 horas; hasta entonces sirve el token anterior. El token se muestra solo esta vez:') }}</p>
                         <pre class="mb-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100"><code>{{ mints[tenant.id]!.command }}</code></pre>
                         <button type="button" class="btn-secondary !px-4 !py-2" @click="dismiss(tenant)">{{ __('Cerrar') }}</button>
                     </div>

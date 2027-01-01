@@ -794,7 +794,7 @@
     "Dominio": "Domain",
     "Dominios": "Domains",
     "Editar configuración de pagos": "Edit payment setting",
-    "Ejecuta esto en Financiero. El token se muestra solo esta vez:": "Run this in Financiero. The token is shown only once:",
+    "Ejecuta esto en Financiero antes de 24 horas; hasta entonces sirve el token anterior. El token se muestra solo esta vez:": "Run this in Financiero within 24 hours; the previous token works until then. The token is shown only once:",
     "El enlace no es válido. Escribe una dirección como cubarral.gov.co": "The link is not valid. Type an address like cubarral.gov.co",
     "El tenant es la instalación de AMS de la entidad: su base de datos, sus dominios y sus portales.": "The tenant is the entity's AMS installation: its database, domains and portals.",
     "Enlaces": "Links",
