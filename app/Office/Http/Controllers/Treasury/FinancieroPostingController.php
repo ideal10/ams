@@ -219,7 +219,7 @@ class FinancieroPostingController extends Controller
             // Deleted since, or never found: its number is all that is left.
             $postable === null => $posting->document_number === null ? '—' : "Nro. {$posting->document_number}",
             $postable instanceof AgreementPayment => "Abono Nro. {$postable->consecutive} del acuerdo Nro. ".($postable->agreement?->consecutive ?? '—'),
-            $postable instanceof ElectronicPayment => trim(($postable->provider ?? '').' '.($postable->service_transaction_id ?? $postable->external_reference ?? $postable->id)).' — '.MoneyFactory::toDecimalString($postable->amount),
+            $postable instanceof ElectronicPayment => trim(($postable->provider ?? '').' '.($postable->service_transaction_id ?? $postable->external_reference ?? $postable->id)).' — '.MoneyFactory::toPesosLabel($postable->amount),
             $postable instanceof Forgiveness, $postable instanceof Exemption, $postable instanceof PaymentReceipt, $postable instanceof Invoice, $postable instanceof AuthorizedInvoice => "Nro. {$postable->consecutive}",
             $postable instanceof PayrollSheet => "{$postable->filename} ({$postable->month}/{$postable->fiscal_year})",
             default => (string) $postable->getKey(),

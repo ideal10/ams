@@ -11,6 +11,7 @@ import { usePermissions } from '@/office/composables/usePermissions';
 import { index, resolve, retry } from '@/actions/App/Office/Http/Controllers/Treasury/FinancieroPostingController';
 import { show as showAccount } from '@/actions/App/Office/Http/Controllers/Treasury/TaxpayerAccountController';
 import { formatDatetime } from '@/office/formatting';
+import { attemptOutcome, describeAnswer } from '@/office/formatting/financieroPostings';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { FinancieroPostingDetail } from '@/office/types/treasury/FinancieroPosting';
 
@@ -45,7 +46,7 @@ const details = [
     { label: 'Registrada', value: formatDatetime(posting.created_at) },
     { label: 'Contabilizada', value: posting.posted_at ? formatDatetime(posting.posted_at) : '—' },
     { label: 'Intentos', value: posting.attempts },
-    { label: 'Referencia en Financiero', key: 'reference' },
+    { label: 'Referencia en Financiero', value: describeAnswer(posting.financiero_reference) },
     ...(posting.resolved_by
         ? [{ label: 'Registrada a mano por', value: posting.resolved_by + (posting.resolution_note ? ` — ${posting.resolution_note}` : '') }]
         : []),
@@ -61,7 +62,7 @@ const lineColumns: UiColumn[] = [
 const attemptColumns: UiColumn[] = [
     { key: 'started_at', label: 'Inicio', format: (value: string) => formatDatetime(value) },
     { key: 'finished_at', label: 'Fin', format: (value: string | null) => (value ? formatDatetime(value) : '—') },
-    { key: 'outcome', label: 'Resultado', format: (value: string | null) => value ?? 'En curso' },
+    { key: 'outcome', label: 'Resultado', format: attemptOutcome },
     { key: 'triggered_by', label: 'Solicitado por', format: (value: string | null) => value ?? 'Automático' },
     { key: 'detail', label: 'Detalle' },
 ];
@@ -94,10 +95,6 @@ const attemptColumns: UiColumn[] = [
                 <div class="flex flex-col gap-2">
                     <UiDetails :items="details">
                         <template #status><StatusBadge :label="posting.status_label" :variant="posting.status_variant"></StatusBadge></template>
-                        <template #reference>
-                            <code v-if="posting.financiero_reference">{{ JSON.stringify(posting.financiero_reference) }}</code>
-                            <template v-else>—</template>
-                        </template>
                     </UiDetails>
                     <UiAlert v-if="posting.last_error" tone="danger" :message="posting.last_error"></UiAlert>
                 </div>
@@ -119,9 +116,7 @@ const attemptColumns: UiColumn[] = [
         <UiPanel title="Intentos" flush>
             <UiTable v-if="posting.attempt_log.length" bare :columns="attemptColumns" :rows="posting.attempt_log">
                 <template #cell-detail="{ row }">
-                    <template v-if="row.error">{{ row.error }}</template>
-                    <code v-else-if="row.response" class="break-all">{{ JSON.stringify(row.response) }}</code>
-                    <template v-else>—</template>
+                    {{ row.error ?? describeAnswer(row.response) }}
                 </template>
             </UiTable>
             <UiEmpty v-else title="Sin intentos."></UiEmpty>

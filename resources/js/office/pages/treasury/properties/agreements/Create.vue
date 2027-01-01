@@ -141,6 +141,7 @@ const totalsMatch = computed(() => installmentsMatchTotal(form.installments, req
                     <UiMoneyInput
                         v-model="installment.amount"
                         label="Valor"
+                        :decimals="0"
                         :error="(form.errors as Record<string, string>)[`installments.${index}.amount`]"
                     ></UiMoneyInput>
                     <UiButton

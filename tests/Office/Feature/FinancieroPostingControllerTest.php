@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\FinancieroPostingStatus;
 use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\OfficeUser;
+use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\Financiero\FinancieroBridgeState;
 use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
@@ -126,6 +127,19 @@ class FinancieroPostingControllerTest extends TenantTestCase
                 ->where('posting.attempt_log.0.outcome', 'failed')
                 ->where('posting.transaction.kind', 'Pago')
                 ->has('posting.transaction.lines'));
+    }
+
+    public function test_the_document_of_an_online_payment_has_its_amount_in_pesos(): void
+    {
+        $payment = ElectronicPayment::create([
+            'status' => 'created', 'provider' => 'ecollect', 'external_reference' => '77', 'amount' => 17538998, 'currency' => 'COP',
+            'payable_id' => $this->payment->id, 'payable_type' => $this->payment->getMorphClass(),
+        ]);
+        $posting = app(FinancieroPostingRecorder::class)->manual($payment, 'booking');
+
+        $this->actingAs($this->user, 'office')
+            ->get(route('office.treasury.financiero_postings.show', $posting))
+            ->assertInertia(fn ($page) => $page->where('posting.document', 'ecollect 77 — $ 17.538.998'));
     }
 
     public function test_retry_sends_a_failed_posting_again_on_behalf_of_the_user(): void

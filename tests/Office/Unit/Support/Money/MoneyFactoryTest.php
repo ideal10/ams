@@ -15,6 +15,13 @@ class MoneyFactoryTest extends TestCase
         $this->assertSame('1234.56', MoneyFactory::toDecimalString($money));
     }
 
+    public function test_to_pesos_label_is_what_a_person_reads(): void
+    {
+        $label = fn (string $amount): string => MoneyFactory::toPesosLabel(MoneyFactory::fromDecimalString($amount));
+
+        $this->assertSame(['$ 17.538.998', '$ 0', '$ -1.000'], array_map($label, ['17538998.00', '0', '-1000']));
+    }
+
     public function test_from_decimal_string_defaults_missing_fraction_to_zero_cents(): void
     {
         $money = MoneyFactory::fromDecimalString('1234');

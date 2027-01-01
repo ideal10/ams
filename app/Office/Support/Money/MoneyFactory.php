@@ -31,6 +31,12 @@ class MoneyFactory
         return (new DecimalMoneyFormatter(self::currencies()))->format($money);
     }
 
+    /** As a person reads it on a screen, in whole pesos: "$ 1.250.000". */
+    public static function toPesosLabel(Money $money): string
+    {
+        return '$ '.number_format((float) self::toDecimalString($money), 0, ',', '.');
+    }
+
     public static function zero(?string $currencyCode = null): Money
     {
         return new Money(0, self::currency($currencyCode));

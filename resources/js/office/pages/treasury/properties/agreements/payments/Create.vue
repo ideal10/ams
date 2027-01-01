@@ -80,6 +80,7 @@ function submit() {
                 <UiMoneyInput
                     v-model="selected[installment.id as string].amount"
                     :disabled="!selected[installment.id as string].checked"
+                    :decimals="0"
                     :error="(form.errors as Record<string, string>)[`installments.${index}.amount`]"
                 ></UiMoneyInput>
             </div>
