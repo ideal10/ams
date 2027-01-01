@@ -102,6 +102,8 @@ class AuthorizeController extends Controller
             'expires_at' => now()->addSeconds((int) config('identity.issuer.code_ttl', 60)),
         ]);
 
+        $request->session()->forget(EntityAccessController::SESSION_CAME_FROM);
+
         return $this->redirectTo($redirectUri, array_filter([
             'code' => $code,
             'state' => $state,

@@ -8,9 +8,6 @@
         <p class="mt-1.5 text-sm text-slate-500">{{ __('Continúa a') }} <strong class="text-slate-900">{{ $continuingTo }}</strong></p>
     @endif
 
-    @if ($status)
-        <p class="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ $status }}</p>
-    @endif
 
     <form method="POST" action="{{ route('identity.login.store') }}" class="mt-6 flex flex-col gap-5">
         @csrf

@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\Identity\AuthorizeController;
 use App\Http\Controllers\Identity\EndSessionController;
+use App\Http\Controllers\Identity\EntityAccessController;
 use App\Http\Controllers\Identity\NewPasswordController;
 use App\Http\Controllers\Identity\PasswordRecoveryController;
 use App\Http\Controllers\Identity\SessionController;
+use App\Http\Middleware\RequireConfirmedIdentityAccount;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -12,7 +14,12 @@ use Illuminate\Support\Facades\Route;
  * only while the issuer is enabled (App\Services\Identity\IssuerSettings).
  */
 
-Route::get('/', [SessionController::class, 'home'])->name('home');
+// "Sus entidades", and proving which Financiero user is theirs in each one.
+Route::middleware(RequireConfirmedIdentityAccount::class)->group(function () {
+    Route::get('/', [EntityAccessController::class, 'index'])->name('home');
+    Route::get('entities/{entity}', [EntityAccessController::class, 'show'])->name('entities.show');
+    Route::post('entities/{entity}/verify', [EntityAccessController::class, 'verify'])->name('entities.verify');
+});
 
 Route::get('login', [SessionController::class, 'create'])->name('login');
 Route::post('login', [SessionController::class, 'store'])->name('login.store');

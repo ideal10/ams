@@ -28,6 +28,7 @@ class AdminActivity
         'login' => 'Inició sesión',
         'logout' => 'Cerró sesión',
         'login_failed' => 'Intento de acceso fallido',
+        'access_linked' => 'Vinculó un usuario de Financiero',
         'number_registered' => 'Registró su número de identificación',
     ];
 

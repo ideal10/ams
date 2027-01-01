@@ -91,7 +91,8 @@ class NewPasswordController extends Controller
         }
 
         // Not to the request that sent them to sign in: the application forgets
-        // it after some minutes, and a mail can take longer.
+        // it after some minutes, and a mail can take longer. "Sus entidades" offers it.
+        $request->session()->put(EntityAccessController::SESSION_CAME_FROM, SessionController::intendedClient($request)?->getKey());
         $request->session()->forget('url.intended');
         Auth::guard('identity')->login($account);
         SessionController::signIn($request, $account);

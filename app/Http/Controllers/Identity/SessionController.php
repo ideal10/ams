@@ -21,33 +21,19 @@ use Illuminate\View\View;
  */
 class SessionController extends Controller
 {
-    /**
-     * The issuer's root: who is signed in, or the sign-in page.
-     */
-    public function home(Request $request): View|RedirectResponse
-    {
-        $account = self::account($request);
-
-        return $account === null
-            ? redirect()->route('identity.login')
-            : view('identity.home', ['account' => $account]);
-    }
-
     public function create(Request $request): View|RedirectResponse
     {
         return self::account($request) !== null
             ? redirect()->intended(IssuerSettings::url())
             : view('identity.login', [
-                'continuingTo' => $this->continuingTo($request),
-                'status' => $request->session()->get('identity.status'),
+                'continuingTo' => ($client = self::intendedClient($request)) === null ? null : $client->productLabel().' · '.$client->entity->name,
             ]);
     }
 
     /**
-     * Where the person goes after signing in, when an authorization request
-     * sent them here: "AMS · Alcaldía de Acme", "Financiero · …".
+     * The application that sent the person here to sign in, if any.
      */
-    private function continuingTo(Request $request): ?string
+    public static function intendedClient(Request $request): ?OAuthClient
     {
         $intended = (string) $request->session()->get('url.intended', '');
         parse_str((string) parse_url($intended, PHP_URL_QUERY), $query);
@@ -59,11 +45,7 @@ class SessionController extends Controller
 
         $client = OAuthClient::query()->with('entity')->find($clientId);
 
-        if ($client === null || ! $client->isUsable()) {
-            return null;
-        }
-
-        return $client->productLabel().' · '.$client->entity->name;
+        return $client?->isUsable() ? $client : null;
     }
 
     public function store(Request $request): RedirectResponse
@@ -147,7 +129,7 @@ class SessionController extends Controller
     public static function signOut(Request $request): void
     {
         Auth::guard('identity')->logout();
-        $request->session()->forget([AuthorizeController::SESSION_AUTH_TIME, AuthorizeController::SESSION_JUST_SIGNED_IN]);
+        $request->session()->forget([AuthorizeController::SESSION_AUTH_TIME, AuthorizeController::SESSION_JUST_SIGNED_IN, EntityAccessController::SESSION_CAME_FROM]);
         $request->session()->regenerateToken();
     }
 }
