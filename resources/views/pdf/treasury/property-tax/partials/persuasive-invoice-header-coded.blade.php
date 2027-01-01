@@ -35,6 +35,6 @@
 </table>
 <table class="title-table">
     <tr>
-        <td>FACTURA DE LIQUIDACIÓN OFICIAL No. {{ $invoice->consecutive }} - {{ $invoice->created_at->year }}</td>
+        <td>FACTURA DE LIQUIDACIÓN OFICIAL No. {{ $invoice->consecutive }} - {{ \App\Office\Support\LocalDate::at($invoice->created_at)->year }}</td>
     </tr>
 </table>

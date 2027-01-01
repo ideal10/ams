@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -42,8 +43,7 @@ class SettlementReadController extends Controller
             : Exemption::where('kind', $validated['kind']);
 
         $settlements = $query->with($relations)
-            ->whereDate('created_at', '>=', $validated['from'])
-            ->whereDate('created_at', '<=', $validated['to'])
+            ->whereBetween('created_at', LocalDate::range($validated['from'], $validated['to']))
             ->orderBy('consecutive')
             ->get();
 

@@ -22,7 +22,7 @@ class CalculationDebugTest extends TenantTestCase
     {
         parent::setUp();
 
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         $this->user = OfficeUserFactory::new()->create();
     }
 

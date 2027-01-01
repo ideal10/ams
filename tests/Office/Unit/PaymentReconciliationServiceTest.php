@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PaymentReconciliationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Support\Facades\Queue;
 use Tests\TenantTestCase;
@@ -21,8 +22,8 @@ class PaymentReconciliationServiceTest extends TenantTestCase
     protected function generateInvoice(): Invoice
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => LocalDate::at()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => LocalDate::at()->year, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([

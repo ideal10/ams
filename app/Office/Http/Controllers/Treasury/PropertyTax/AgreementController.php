@@ -15,6 +15,7 @@ use App\Office\Models\Treasury\PropertyTax\AgreementInstallment;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Services\Treasury\Ledger\AgreementLedger;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -78,7 +79,7 @@ class AgreementController extends Controller
 
         return response()->streamDownload(
             fn () => (new AgreementReportExport)->write($agreements, 'php://output'),
-            'acuerdos-de-pago-'.now()->format('Ymd').'.xlsx',
+            'acuerdos-de-pago-'.LocalDate::at()->format('Ymd').'.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }
@@ -91,8 +92,8 @@ class AgreementController extends Controller
         return Agreement::query()
             ->search($request->string('search')->toString())
             ->withStatus($request->query('status'))
-            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('agreed_at', '>=', $from->startOfDay()))
-            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('agreed_at', '<=', $to->endOfDay()))
+            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('agreed_at', '>=', LocalDate::startOfDay($from->toDateString())))
+            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('agreed_at', '<=', LocalDate::endOfDay($to->toDateString())))
             ->withPaymentProgress();
     }
 
@@ -196,7 +197,7 @@ class AgreementController extends Controller
     {
         $agreement->load('installments');
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : now()->year)->first();
+        $mainOwner = $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : LocalDate::at()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.Agreement', [
             'property' => $property,
@@ -220,7 +221,7 @@ class AgreementController extends Controller
             'agreement' => $agreement,
             'installment' => $installment,
             'latest_record' => $property->latest_record,
-            'main_owner' => $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : now()->year)->first(),
+            'main_owner' => $property->owners()->mainAsOf(! empty($agreement->years) ? max($agreement->years) : LocalDate::at()->year)->first(),
         ])
             ->driver('dompdf')
             ->name("cuota-{$installment->number}-acuerdo-pago-{$agreement->consecutive}.pdf")

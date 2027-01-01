@@ -51,6 +51,13 @@ class LocalDateTest extends TestCase
         $this->assertSame('Europe/Madrid', $instant->timezoneName);
     }
 
+    public function test_what_was_typed_is_read_on_the_entitys_clock(): void
+    {
+        $this->assertSame('2027-01-01 05:00:00', LocalDate::parse('2027-01-01')->toDateTimeString());
+        $this->assertSame('2026-10-01 15:00:00', LocalDate::parse('2026-10-01 10:00:00')->toDateTimeString());
+        $this->assertSame('2026-10-01 10:00:00', LocalDate::parse('2026-10-01T10:00:00Z')->toDateTimeString());
+    }
+
     public function test_a_range_covers_both_days(): void
     {
         [$from, $to] = LocalDate::range('2026-10-01', '2026-10-03');

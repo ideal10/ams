@@ -113,6 +113,17 @@ class OtherCollectionTest extends TenantTestCase
         Http::assertSent(fn ($request) => (string) $request['id_recaudo'] === '17');
     }
 
+    public function test_on_the_last_evening_of_the_year_the_limit_is_still_this_year(): void
+    {
+        // 23:30 in Bogotá on December 31st, already next year in UTC.
+        $this->travelTo('2027-01-01 04:30:00');
+        $this->fakeFinanciero([$this->collection()]);
+
+        $data = $this->queryGateway(['Reference2' => self::BARCODE_FIELD]);
+
+        $this->assertSame(['2026-12-31T23:59:59'], $data['RecordsArray'][0]['MaxDateArray']);
+    }
+
     public function test_a_lookup_by_taxpayer_returns_each_pending_collection_with_its_number_as_reference2(): void
     {
         $this->fakeFinanciero([$this->collection(), $this->collection(['id_recaudo' => 18])]);

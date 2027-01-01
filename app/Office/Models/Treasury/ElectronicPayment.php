@@ -15,6 +15,7 @@ use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -123,7 +124,7 @@ class ElectronicPayment extends Model
                     : null;
 
                 if (DocumentLedger::supports($payable)) {
-                    $ledger->record(LedgerEventKind::PAYMENT, $this, $this->processed_at, posting: $posting);
+                    $ledger->record(LedgerEventKind::PAYMENT, $this, LocalDate::at($this->processed_at), posting: $posting);
                 }
             } elseif ($wasSucceeded && $status !== TransactionStatus::SUCCEEDED) {
                 $service->markUnpaid($payable);

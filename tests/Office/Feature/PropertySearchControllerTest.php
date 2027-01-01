@@ -5,6 +5,7 @@ namespace Tests\Office\Feature;
 use App\Models\FinancieroServicePrincipal;
 use App\Office\Models\Treasury\PropertyTax\EconomicDestination;
 use App\Office\Models\Treasury\PropertyType;
+use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
 
@@ -24,7 +25,7 @@ class PropertySearchControllerTest extends TenantTestCase
 
         $property = PropertyFactory::new()
             ->hasRecords(1, [
-                'fiscal_year' => now()->year,
+                'fiscal_year' => LocalDate::at()->year,
                 'property_type_id' => $propertyType->id,
                 'economic_destination_id' => $economicDestination->id,
             ])

@@ -6,6 +6,7 @@ use App\Office\Models\OfficeUser;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\ClearanceCertificate;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\OfficeUserFactory;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
@@ -29,7 +30,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
         $this->user = OfficeUserFactory::new()->create();
         $this->property = PropertyFactory::new()->create();
-        PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => now()->year, 'paid_at' => now()]);
+        PropertyRecordFactory::new()->for($this->property)->create(['fiscal_year' => LocalDate::at()->year, 'paid_at' => now()]);
     }
 
     public function test_index_renders_with_clearance_certificates(): void
@@ -92,7 +93,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_create_flags_outstanding_debt_on_entry(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         $property = $this->makeBillableProperty2026();
 
         $this->actingAs($this->user, 'office')
@@ -115,7 +116,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     public function test_create_flags_a_property_without_a_record_for_the_current_vigencia(): void
     {
         $property = PropertyFactory::new()->create();
-        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
+        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => LocalDate::at()->year - 1, 'paid_at' => now()]);
 
         $this->actingAs($this->user, 'office')
             ->get(route('office.treasury.properties.clearance_certificates.create', $property))
@@ -132,7 +133,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
     public function test_store_is_rejected_without_a_record_for_the_current_vigencia(): void
     {
         $property = PropertyFactory::new()->create();
-        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => now()->year - 1, 'paid_at' => now()]);
+        PropertyRecordFactory::new()->for($property)->create(['fiscal_year' => LocalDate::at()->year - 1, 'paid_at' => now()]);
 
         $this->actingAs($this->user, 'office')
             ->post(route('office.treasury.properties.clearance_certificates.store', $property), ['purpose' => 'Venta'])
@@ -166,7 +167,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_store_is_rejected_when_the_property_has_outstanding_debt(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         $property = $this->makeBillableProperty2026();
 
         $this->actingAs($this->user, 'office')
@@ -178,7 +179,7 @@ class ClearanceCertificateControllerTest extends TenantTestCase
 
     public function test_store_succeeds_once_the_debt_is_paid(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         $property = $this->makeBillableProperty2026();
         $property->records()->update(['paid_at' => now()]);
 

@@ -510,6 +510,20 @@ class PersuasiveInvoiceTemplateRenderingTest extends TenantTestCase
         ]);
     }
 
+    public function test_an_invoice_issued_late_at_night_carries_the_day_and_year_in_bogota(): void
+    {
+        [$invoice] = $this->makeInvoice();
+        // 23:30 in Bogotá on December 31st, already next year in UTC.
+        $invoice->forceFill(['created_at' => Carbon::parse('2027-01-01 04:30:00')])->save();
+
+        $html = $this->renderInvoice($invoice);
+
+        $this->assertStringContainsString('(31) días de diciembre del (2026)', $html);
+        $this->assertStringNotContainsString('2027', $html);
+
+        tenancy()->initialize($this->tenant);
+    }
+
     private function renderInvoice(PersuasiveInvoice $invoice): string
     {
         return view('pdf.treasury.property-tax.PersuasiveInvoice', [

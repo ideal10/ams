@@ -17,6 +17,16 @@ use DateTimeInterface;
 final class LocalDate
 {
     /**
+     * An instant (now when none is given) on the entity's clock, to read its
+     * year, month or day. A query takes its bounds from startOfDay(),
+     * endOfDay() or range(): it would write this one as if it were in UTC.
+     */
+    public static function at(?DateTimeInterface $instant = null): CarbonImmutable
+    {
+        return CarbonImmutable::instance($instant ?? now())->setTimezone(self::timezone());
+    }
+
+    /**
      * Today, as `Y-m-d`.
      */
     public static function today(): string
@@ -29,7 +39,16 @@ final class LocalDate
      */
     public static function of(DateTimeInterface $instant): string
     {
-        return CarbonImmutable::instance($instant)->setTimezone(self::timezone())->format('Y-m-d');
+        return self::at($instant)->format('Y-m-d');
+    }
+
+    /**
+     * The instant a date or time written on the entity's clock stands for (a
+     * bare day is its first instant), in the application's timezone.
+     */
+    public static function parse(string $value): CarbonInterface
+    {
+        return CarbonImmutable::parse($value, self::timezone())->setTimezone(config('app.timezone'));
     }
 
     /**

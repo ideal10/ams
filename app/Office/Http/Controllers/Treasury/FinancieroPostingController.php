@@ -20,6 +20,7 @@ use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingDispatcher;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -79,8 +80,8 @@ class FinancieroPostingController extends Controller
             ->when($request->boolean('attention'), fn (Builder $query) => $query->needingAttention())
             ->when($filters['identification'] ?? null, fn (Builder $query, string $identification) => $query
                 ->whereHas('transaction.account', fn (Builder $query) => $query->where('taxpayer_identification', 'like', trim($identification).'%')))
-            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('created_at', '>=', $from->startOfDay()))
-            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('created_at', '<=', $to->endOfDay()))
+            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('created_at', '>=', LocalDate::startOfDay($from->toDateString())))
+            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('created_at', '<=', LocalDate::endOfDay($to->toDateString())))
             ->latest()
             ->paginate(20)
             ->withQueryString()

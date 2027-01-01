@@ -13,6 +13,7 @@ use App\Office\Services\Treasury\EcollectAgentInvoiceLookupService;
 use App\Office\Services\Treasury\EcollectAgentOtherCollectionLookupService;
 use App\Office\Services\Treasury\EcollectAgentReference;
 use App\Office\Services\Treasury\ElectronicPaymentService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -136,7 +137,7 @@ class InvoiceQueryController extends Controller
                 'FlagDbCr' => '0',
                 'ItemValue' => MoneyFactory::toWholeUnitDecimalString($invoice->amount),
             ]],
-            'MaxDateArray' => [$invoice->due_date->format('Y-m-d\TH:i:s')],
+            'MaxDateArray' => [$this->endOfDay(LocalDate::of($invoice->due_date))],
             'ValueDateArray' => [MoneyFactory::toWholeUnitDecimalString($invoice->amount)],
             'SrvCurrency' => 'COP',
         ];
@@ -168,7 +169,7 @@ class InvoiceQueryController extends Controller
                 'FlagDbCr' => '0',
                 'ItemValue' => $value,
             ]],
-            'MaxDateArray' => [now()->endOfYear()->format('Y-m-d\TH:i:s')],
+            'MaxDateArray' => [$this->endOfThisYear()],
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];
@@ -200,7 +201,7 @@ class InvoiceQueryController extends Controller
                 'FlagDbCr' => '0',
                 'ItemValue' => $value,
             ]],
-            'MaxDateArray' => [$this->agreementInstallmentMaxDate((string) $installment['due_date'])->format('Y-m-d\TH:i:s')],
+            'MaxDateArray' => [$this->agreementInstallmentMaxDate((string) $installment['due_date'])],
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];
@@ -231,19 +232,33 @@ class InvoiceQueryController extends Controller
                 'FlagDbCr' => '0',
                 'ItemValue' => $value,
             ]],
-            'MaxDateArray' => [now()->endOfYear()->format('Y-m-d\TH:i:s')],
+            'MaxDateArray' => [$this->endOfThisYear()],
             'ValueDateArray' => [$value],
             'SrvCurrency' => 'COP',
         ];
     }
 
-    private function agreementInstallmentMaxDate(string $dueDate): CarbonImmutable
+    private function agreementInstallmentMaxDate(string $dueDate): string
     {
-        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate) === 1
-            ? CarbonImmutable::createFromFormat('!Y-m-d', $dueDate)?->endOfDay()
+        $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate) === 1
+            ? CarbonImmutable::createFromFormat('!Y-m-d', $dueDate)?->format('Y-m-d')
             : null;
 
-        return $date !== null && $date->isFuture() ? $date : now()->toImmutable()->endOfYear();
+        return $day !== null && $day >= LocalDate::today() ? $this->endOfDay($day) : $this->endOfThisYear();
+    }
+
+    private function endOfThisYear(): string
+    {
+        return $this->endOfDay(LocalDate::at()->year.'-12-31');
+    }
+
+    /**
+     * eCollect reads a maximum date on the entity's clock: the last second of
+     * the day (`Y-m-d`).
+     */
+    private function endOfDay(string $day): string
+    {
+        return $day.'T23:59:59';
     }
 
     /**

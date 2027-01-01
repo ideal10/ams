@@ -3,6 +3,7 @@
 namespace Database\Factories\Office\Models\Treasury;
 
 use App\Office\Models\Treasury\IcaPayment;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,7 +23,7 @@ class IcaPaymentFactory extends Factory
         return [
             'financiero_liquidation_id' => $this->faker->unique()->numberBetween(1, 999999),
             'taxpayer_identification' => (string) $this->faker->numerify('9########'),
-            'fiscal_year' => now()->year - 1,
+            'fiscal_year' => LocalDate::at()->year - 1,
             'installment' => 1,
             'installments' => 1,
             'amount' => 1000000,

@@ -7,6 +7,7 @@ use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Models\Treasury\Ledger\TaxpayerAccount;
 use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\Ledger\TransactionLine;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -280,7 +281,7 @@ class TreasuryLedger
                     'source_id' => $sourceId,
                     'idempotency_key' => $key,
                     'amount' => $amount,
-                    'occurred_on' => ($occurredOn ?? now())->toDateString(),
+                    'occurred_on' => ($occurredOn ?? LocalDate::at())->toDateString(),
                     'reverses_transaction_id' => $reverses,
                     'created_by' => $createdBy ?? auth('office')->id(),
                     'notes' => $notes,

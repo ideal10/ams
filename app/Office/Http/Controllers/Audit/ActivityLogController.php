@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Audit;
 use App\Http\Controllers\Controller;
 use App\Office\Models\OfficeUser;
 use App\Office\Support\Audit\ActivitySubjectLabel;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,8 +31,8 @@ class ActivityLogController extends Controller
             ->when($filters['subject_type'] ?? null, fn ($query, $type) => $query->where('subject_type', $type))
             ->when($filters['event'] ?? null, fn ($query, $event) => $query->where('event', $event))
             ->when($filters['causer_id'] ?? null, fn ($query, $causerId) => $query->where('causer_id', $causerId))
-            ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
-            ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('created_at', '>=', LocalDate::startOfDay($from)))
+            ->when($filters['to'] ?? null, fn ($query, $to) => $query->where('created_at', '<=', LocalDate::endOfDay($to)))
             ->when($filters['property_mutation_id'] ?? null, fn ($query, $id) => $query->where('properties->property_mutation_id', $id))
             ->latest('id')
             ->paginate(25)

@@ -4,8 +4,8 @@ namespace Tests\Office\Unit;
 
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Services\Treasury\PropertyTaxBarcodeService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
-use Carbon\Carbon;
 use Database\Factories\Office\Models\Treasury\PropertyTax\DocumentSettingFactory;
 use Tests\TenantTestCase;
 
@@ -22,7 +22,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             '1234567',
             consecutive: 42,
             amount: MoneyFactory::fromDecimalString('1531900.00'),
-            due_date: Carbon::parse('2026-08-15'),
+            due_date: LocalDate::endOfDay('2026-08-15'),
         );
 
         $this->assertSame(
@@ -49,7 +49,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             '1234567',
             consecutive: 1,
             amount: MoneyFactory::fromDecimalString('1234.01'),
-            due_date: Carbon::parse('2026-08-15'),
+            due_date: LocalDate::endOfDay('2026-08-15'),
         );
 
         $this->assertStringContainsString('3900'.'0000001235', $barcode['raw']);
@@ -61,7 +61,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
         $this->updateEntitySettings(['bank_account' => '111005001']);
         DocumentSettingFactory::new()->create(['barcode_prefix' => '415', 'barcode_code' => '1234567']);
 
-        $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), Carbon::parse('2026-08-15'));
+        $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), LocalDate::endOfDay('2026-08-15'));
 
         $this->assertSame('(415)1234567(8020)010000042111005001(3900)0001531900(96)20260815', $barcode['human']);
     }
@@ -70,13 +70,13 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
     {
         DocumentSettingFactory::new()->withoutBarcode()->create();
 
-        $this->assertNull(app(PropertyTaxBarcodeService::class)->generate(1, MoneyFactory::fromDecimalString('1000'), Carbon::parse('2026-08-15')));
+        $this->assertNull(app(PropertyTaxBarcodeService::class)->generate(1, MoneyFactory::fromDecimalString('1000'), LocalDate::endOfDay('2026-08-15')));
     }
 
     public function test_generate_returns_null_when_the_tenant_has_no_document_settings(): void
     {
 
-        $this->assertNull(app(PropertyTaxBarcodeService::class)->generate(1, MoneyFactory::fromDecimalString('1000'), Carbon::parse('2026-08-15')));
+        $this->assertNull(app(PropertyTaxBarcodeService::class)->generate(1, MoneyFactory::fromDecimalString('1000'), LocalDate::endOfDay('2026-08-15')));
     }
 
     public function test_the_8020_segment_carries_the_given_service_code(): void
@@ -86,7 +86,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             '1234567',
             consecutive: 42,
             amount: MoneyFactory::fromDecimalString('1000'),
-            due_date: Carbon::parse('2026-08-15'),
+            due_date: LocalDate::endOfDay('2026-08-15'),
             service_code: '02',
         );
 
@@ -103,7 +103,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             '1234567',
             consecutive: 42,
             amount: MoneyFactory::fromDecimalString('1000'),
-            due_date: Carbon::parse('2026-08-15'),
+            due_date: LocalDate::endOfDay('2026-08-15'),
         );
 
         $this->assertStringContainsString('0000042'.'999000111', $barcode['raw']);
@@ -119,7 +119,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             '1234567',
             consecutive: 42,
             amount: MoneyFactory::fromDecimalString('1000'),
-            due_date: Carbon::parse('2026-08-15'),
+            due_date: LocalDate::endOfDay('2026-08-15'),
         );
 
         $this->assertStringContainsString('0000042'.PropertyTaxBarcodeService::DEFAULT_BANK_ACCOUNT, $barcode['raw']);
@@ -139,7 +139,7 @@ class PropertyTaxBarcodeServiceTest extends TenantTestCase
             'settings' => ['entity_code' => 'E', 'api_key' => 'K', 'service_code' => '1001', 'property_tax_service_code' => '07'],
         ]));
 
-        $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), Carbon::parse('2026-08-15'));
+        $barcode = app(PropertyTaxBarcodeService::class)->generate(42, MoneyFactory::fromDecimalString('1531900.00'), LocalDate::endOfDay('2026-08-15'));
 
         $this->assertSame('(415)1234567(8020)070000042111005001(3900)0001531900(96)20260815', $barcode['human']);
     }

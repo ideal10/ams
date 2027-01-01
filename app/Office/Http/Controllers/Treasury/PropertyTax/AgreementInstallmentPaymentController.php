@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Services\Treasury\EcollectAgentAgreementInstallmentLookupService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -31,8 +32,8 @@ class AgreementInstallmentPaymentController extends Controller
                 'like',
                 EcollectAgentAgreementInstallmentLookupService::EXTERNAL_REFERENCE_PREFIX.(int) $agreement.':%',
             ))
-            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('processed_at', '>=', $from->startOfDay()))
-            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('processed_at', '<=', $to->endOfDay()))
+            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('processed_at', '>=', LocalDate::startOfDay($from->toDateString())))
+            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('processed_at', '<=', LocalDate::endOfDay($to->toDateString())))
             ->orderByDesc('processed_at')
             ->paginate(15)
             ->withQueryString()

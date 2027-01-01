@@ -9,6 +9,7 @@ use App\Office\Http\Controllers\Treasury\PropertyTax\Concerns\FlashesCalculation
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Services\Treasury\PropertyTaxSettlementDocumentService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -100,7 +101,7 @@ class ForgivenessController extends Controller
     public function download(Property $property, Forgiveness $forgiveness, Request $request): HttpResponse
     {
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first();
+        $mainOwner = $property->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : LocalDate::at()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.Forgiveness', [
             'property' => $property,

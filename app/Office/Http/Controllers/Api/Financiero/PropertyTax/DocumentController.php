@@ -8,6 +8,7 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\Bridge\Inbound\InboundAnswer;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -94,8 +95,8 @@ class DocumentController extends Controller
 
         $query = $model::query()
             ->with(BridgePresenter::documentRelations())
-            ->when($validated['issued_from'] ?? null, fn (Builder $query, $from) => $query->whereDate('created_at', '>=', $from))
-            ->when($validated['issued_to'] ?? null, fn (Builder $query, $to) => $query->whereDate('created_at', '<=', $to))
+            ->when($validated['issued_from'] ?? null, fn (Builder $query, $from) => $query->where('created_at', '>=', LocalDate::startOfDay($from)))
+            ->when($validated['issued_to'] ?? null, fn (Builder $query, $to) => $query->where('created_at', '<=', LocalDate::endOfDay($to)))
             ->when($validated['cadastral_code'] ?? null, fn (Builder $query, $code) => $query->whereIn(
                 'property_id',
                 Property::withTrashed()->where('cadastral_code', $code)->select('id'),

@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -57,7 +58,7 @@ class DocumentLedger
         }
 
         $property = $payable->property ?? Property::query()->withTrashed()->find($payable->property_id);
-        $years = array_map('intval', $payable->years ?: [now()->year]);
+        $years = array_map('intval', $payable->years ?: [LocalDate::at()->year]);
         $account = $property === null
             ? $this->accounts->forIdentification(TaxpayerAccountResolver::UNKNOWN_OWNER_PREFIX.class_basename($payable).'-'.$payable->consecutive, TaxType::PROPERTY_TAX)
             : $this->accounts->forProperty($property, max($years));
@@ -112,7 +113,7 @@ class DocumentLedger
     {
         $property = Property::query()->withTrashed()->findOrFail($document->property_id);
         $assessments = $document->assessments()->with(['details', 'record'])->get();
-        $account = $this->accounts->forProperty($property, (int) ($assessments->max('fiscal_year') ?? now()->year));
+        $account = $this->accounts->forProperty($property, (int) ($assessments->max('fiscal_year') ?? LocalDate::at()->year));
         $entries = $this->entries($document->setRelation('assessments', $assessments), $document->amount);
         $label = ($document instanceof Forgiveness ? 'Prescripción' : 'Exoneración/Exento')." Nro. {$document->consecutive}";
 

@@ -7,6 +7,7 @@ use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\ExemptionVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\ExemptionVoucherReversal;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 
 /**
@@ -37,8 +38,8 @@ class FinancieroExemptionVoucher
             exemptionConsecutive: (int) $exemption->consecutive,
             bookingCycle: $bookingCycle,
             cadastralCode: $property?->cadastral_code,
-            ownerIdentification: $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : now()->year)->first()?->identification_number,
-            date: $exemption->created_at->format('Y-m-d'),
+            ownerIdentification: $property?->owners()->mainAsOf(! empty($exemption->years) ? max($exemption->years) : LocalDate::at()->year)->first()?->identification_number,
+            date: LocalDate::of($exemption->created_at),
             amount: $amount,
             assessments: $assessments,
             userDocument: $userDocument,

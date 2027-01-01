@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\Ledger\TransactionLine;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +51,7 @@ class AgreementLedger
             $this->accountFor($agreement),
             $agreement,
             $this->entries($agreement),
-            $agreement->agreed_at,
+            LocalDate::at($agreement->agreed_at),
             notes: "Acuerdo de pago Nro. {$agreement->consecutive}",
         );
     }
@@ -103,7 +104,7 @@ class AgreementLedger
             $payment,
             MoneyFactory::ceilToMajorUnit($payment->amount),
             $this->outstanding($agreement),
-            $payment->paid_on ?? $payment->created_at,
+            $payment->paid_on ?? LocalDate::at($payment->created_at),
             $payment->office_user_id,
             "Abono Nro. {$payment->consecutive} del acuerdo de pago Nro. {$agreement->consecutive}",
         );
@@ -241,7 +242,7 @@ class AgreementLedger
     private function accountFor(Agreement $agreement): TaxpayerAccount
     {
         $property = $agreement->property ?? Property::query()->withTrashed()->find($agreement->property_id);
-        $year = max($agreement->years ?: [now()->year]);
+        $year = max($agreement->years ?: [LocalDate::at()->year]);
 
         return $property === null
             ? $this->accounts->forIdentification(TaxpayerAccountResolver::UNKNOWN_OWNER_PREFIX."agreement-{$agreement->consecutive}", TaxType::PROPERTY_TAX)

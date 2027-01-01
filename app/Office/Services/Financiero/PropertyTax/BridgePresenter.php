@@ -10,7 +10,9 @@ use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Money\Money;
@@ -59,17 +61,17 @@ class BridgePresenter
     {
         $property = $document->property;
         $years = $document->years ?: $document->assessments->pluck('fiscal_year')->all();
-        $latestYear = $years === [] ? (int) now()->year : (int) max($years);
+        $latestYear = $years === [] ? LocalDate::at()->year : (int) max($years);
         $payer = $property ? $this->mainOwnerAsOf($property, $latestYear) : null;
 
         return [
             'document_type' => $document instanceof Invoice ? 'invoice' : 'authorized_invoice',
             'consecutive' => $document->consecutive,
             'state' => $this->state($document),
-            'issued_at' => ($document->created_at ?? now())->toDateString(),
-            'due_date' => $document->due_date?->toDateString(),
-            'paid_at' => $document->paid_at?->toDateTimeString(),
-            'annulled_at' => $document->annulled_at?->toDateTimeString(),
+            'issued_at' => LocalDate::of($document->created_at ?? now()),
+            'due_date' => $document->due_date === null ? null : LocalDate::of($document->due_date),
+            'paid_at' => $this->timestamp($document->paid_at),
+            'annulled_at' => $this->timestamp($document->annulled_at),
             'amount' => MoneyFactory::toWholeUnitDecimalString($document->amount),
             'administrative_charge' => $this->wholeUnits($document->administrative_charge),
             'concept' => 'Años Liquidados: '.implode(' ', $document->assessments->sortBy('fiscal_year')->pluck('fiscal_year')->all()),
@@ -102,7 +104,7 @@ class BridgePresenter
     public function property(Property $property, ?int $fiscalYear = null): array
     {
         $record = $fiscalYear === null ? $this->latestRecord($property) : $this->recordAsOf($property, $fiscalYear);
-        $ownerYear = $fiscalYear ?? $record->fiscal_year ?? (int) now()->year;
+        $ownerYear = $fiscalYear ?? $record->fiscal_year ?? LocalDate::at()->year;
         $owner = $this->mainOwnerAsOf($property, $ownerYear);
 
         return [
@@ -143,8 +145,8 @@ class BridgePresenter
             'property_type' => $record->property_type?->name,
             'economic_destination' => $record->economic_destination?->name,
             'state' => $record->paid_at !== null ? 'paid' : ($record->settled_at !== null ? 'settled' : 'outstanding'),
-            'paid_at' => $record->paid_at?->toDateTimeString(),
-            'settled_at' => $record->settled_at?->toDateTimeString(),
+            'paid_at' => $this->timestamp($record->paid_at),
+            'settled_at' => $this->timestamp($record->settled_at),
             'settled_by' => $record->settled_by_type === null ? null : class_basename(Relation::getMorphedModel($record->settled_by_type) ?? $record->settled_by_type),
         ];
     }
@@ -162,7 +164,7 @@ class BridgePresenter
         $settledYears = $payment->settled_years ?? [];
         $agreementYears = $agreement?->years ?: $settledYears;
         // The agreement's payer is its latest year's main owner, whichever years this payment settled.
-        $payer = $property ? $this->mainOwnerAsOf($property, $agreementYears === [] ? (int) now()->year : (int) max($agreementYears)) : null;
+        $payer = $property ? $this->mainOwnerAsOf($property, $agreementYears === [] ? LocalDate::at()->year : (int) max($agreementYears)) : null;
 
         return [
             'consecutive' => $payment->consecutive,
@@ -176,7 +178,7 @@ class BridgePresenter
             'payment_method' => $payment->payment_method,
             'bank_account' => $payment->bank_account,
             'concept' => $payment->concept,
-            'reversed_at' => $payment->reversed_at?->toDateTimeString(),
+            'reversed_at' => $this->timestamp($payment->reversed_at),
             'financiero_receipt_ids' => $payment->financiero_receipt_ids ?? [],
             'settled_years' => $settledYears === [] || $agreement === null ? [] : YearAmounts::forBridge(array_values(array_filter(
                 $agreement->printedYearAmounts(),
@@ -196,13 +198,33 @@ class BridgePresenter
             'kind' => $settlement instanceof Forgiveness ? 'forgiveness' : $settlement->kind->value,
             'consecutive' => $settlement->consecutive,
             'resolution_number' => $settlement->resolution_number,
-            'created_at' => $settlement->created_at?->toDateTimeString(),
-            'annulled_at' => $settlement->annulled_at?->toDateTimeString(),
+            'created_at' => $this->timestamp($settlement->created_at),
+            'annulled_at' => $this->timestamp($settlement->annulled_at),
             'amount' => $this->wholeUnits($settlement->amount),
             'cadastral_code' => $settlement->property?->cadastral_code,
             'address' => $settlement->property ? $this->latestRecord($settlement->property)?->address : null,
             'years' => YearAmounts::forBridge($settlement->printedYearAmounts()),
         ];
+    }
+
+    /**
+     * A moment as the bridge's read routes send it: date and time on the
+     * entity's clock, with no offset.
+     */
+    public function timestamp(?CarbonInterface $instant): ?string
+    {
+        return $instant === null ? null : LocalDate::at($instant)->toDateTimeString();
+    }
+
+    /**
+     * When a property record was made. An imported one holds a business date,
+     * written as midnight whatever the zone, so it stays as it is.
+     */
+    public function recordedAt(PropertyRecord $record): ?string
+    {
+        $createdAt = $record->created_at;
+
+        return $createdAt?->isStartOfDay() ? $createdAt->toDateTimeString() : $this->timestamp($createdAt);
     }
 
     /**

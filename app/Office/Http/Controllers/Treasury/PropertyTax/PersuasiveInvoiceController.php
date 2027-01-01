@@ -12,11 +12,11 @@ use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
 use App\Office\Services\Treasury\PdfViewToWordExportService;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Treasury\PropertyTax\PreviewedYears;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -91,7 +91,7 @@ class PersuasiveInvoiceController extends Controller
             $persuasiveInvoice = $this->documentService->generatePersuasiveInvoiceForProperty(
                 property: $property,
                 filter_years: array_map('intval', $validated['years']),
-                now: isset($validated['notice_date']) ? Carbon::parse($validated['notice_date']) : null,
+                now: isset($validated['notice_date']) ? LocalDate::parse($validated['notice_date']) : null,
             );
         } catch (PropertyTaxCalculationException $e) {
             return $this->backWithCalculationError($e);

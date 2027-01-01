@@ -9,6 +9,7 @@ import FormField from '@/office/components/forms/FormField.vue';
 import DateInput from '@/office/components/forms/inputs/DateInput.vue';
 import { useAmountsPreview } from '@/shared/composables/useAmountsPreview';
 import { formatCurrency } from '@/office/formatting';
+import { today } from '@/office/formatting/dates';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/PersuasiveInvoiceController';
 import type { AmountsPreview } from '@/shared/types/AmountsPreview';
 import type { Property } from '@/office/types/treasury/Property';
@@ -30,7 +31,7 @@ function invoicedIn(year: number): number | undefined {
 
 const form = useForm({
     years: assessments.map((a) => a.fiscal_year).filter((year) => invoicedIn(year) === undefined),
-    notice_date: new Date().toISOString().substring(0, 10),
+    notice_date: today(),
 });
 
 const { isCurrent } = useAmountsPreview('preview', () => form.years, () => preview.years);

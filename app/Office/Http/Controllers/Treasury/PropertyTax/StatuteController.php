@@ -9,6 +9,7 @@ use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptRateFilter;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,7 +98,7 @@ class StatuteController extends Controller
 
     public function debug(Statute $statute, Request $request): JsonResponse
     {
-        $year = $request->integer('year', (int) now()->format('Y'));
+        $year = $request->integer('year', LocalDate::at()->year);
         $appraisal = (float) $request->input('appraisal', 0);
 
         $mockRecord = (new PropertyRecord)->forceFill([

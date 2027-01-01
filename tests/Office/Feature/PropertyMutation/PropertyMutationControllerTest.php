@@ -176,7 +176,7 @@ class PropertyMutationControllerTest extends TenantTestCase
 
     public function test_validate_apply_and_annul_round_trip(): void
     {
-        $property = $this->makeProperty(['paid_at' => '2026-01-10']);
+        $property = $this->makeProperty(['paid_at' => '2026-01-10 15:00:00']);
         $this->store();
         $mutation = PropertyMutation::sole();
         $as = $this->actingAs($this->user, 'office');

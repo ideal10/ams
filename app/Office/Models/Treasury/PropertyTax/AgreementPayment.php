@@ -11,6 +11,7 @@ use App\Office\Models\Treasury\Financiero\FinancieroPosting;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
@@ -61,7 +62,7 @@ class AgreementPayment extends Model
     {
         return [
             'amount' => MoneyCast::class,
-            'paid_on' => 'date',
+            'paid_on' => 'date:Y-m-d',
             'settled_years' => 'array',
             'financiero_receipt_ids' => 'array',
             'financiero_synced_at' => 'datetime',
@@ -150,7 +151,7 @@ class AgreementPayment extends Model
                 ? $postings->queue($payment, FinancieroPostingOperation::VOUCHER)
                 : $postings->external($payment, ['source' => 'financiero'], message: $message);
 
-            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $payment, $payment->paid_on ?? $payment->created_at, $officeUserId, $posting);
+            app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $payment, $payment->paid_on ?? LocalDate::at($payment->created_at), $officeUserId, $posting);
 
             return $payment;
         });

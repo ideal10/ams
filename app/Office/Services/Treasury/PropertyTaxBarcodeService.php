@@ -5,6 +5,7 @@ namespace App\Office\Services\Treasury;
 use App\Models\ElectronicPaymentSetting;
 use App\Office\Models\EntitySetting;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Money\Money;
@@ -70,16 +71,18 @@ class PropertyTaxBarcodeService
 
         $service_code = \str_pad(\substr($service_code, 0, 2), 2, '0', STR_PAD_LEFT);
         $bank_account = EntitySetting::current()->bank_account ?: self::DEFAULT_BANK_ACCOUNT;
+        // The last day to pay, as the document prints it.
+        $pay_by = LocalDate::at($due_date)->format('Ymd');
 
         $raw = \chr(241).$prefix.$entity_code.'8020'.$service_code.
             \sprintf('%07d', $consecutive).$bank_account.
             \chr(241).'3900'.\sprintf('%010d', $amount).
-            \chr(241).'96'.$due_date->format('Ymd');
+            \chr(241).'96'.$pay_by;
 
         $human = '('.$prefix.')'.$entity_code.'(8020)'.$service_code.
             \sprintf('%07d', $consecutive).$bank_account.
             '(3900)'.\sprintf('%010d', $amount).
-            '(96)'.$due_date->format('Ymd');
+            '(96)'.$pay_by;
 
         return ['raw' => $raw, 'human' => $human];
     }

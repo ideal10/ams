@@ -388,7 +388,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $previous,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $previous,
         );
     }
 
@@ -526,7 +526,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $this->addRecord($property, 2021, 300_000);
 
         $persisted = app(PropertyTaxCalculationService::class)->calculateAndPersist(
-            $property, false, false, false, now: Carbon::parse('2026-06-01'),
+            $property, false, false, false, now: Carbon::parse('2026-06-01 12:00:00'),
         );
 
         $this->assertCount(1, $persisted);
@@ -577,7 +577,7 @@ class TreasuryCalculationTest extends TenantTestCase
     private function totalsByYear(Property $property): array
     {
         $assessments = app(PropertyTaxCalculationService::class)->calculate(
-            $property, false, false, false, now: Carbon::parse('2026-06-01'),
+            $property, false, false, false, now: Carbon::parse('2026-06-01 12:00:00'),
         );
 
         $totals = [];
@@ -649,7 +649,7 @@ class TreasuryCalculationTest extends TenantTestCase
             interestEnabled: true, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null,
             interestCalculator: $interest_calculator,
-            now: Carbon::parse('2026-02-01'), to: null,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null,
             previousAssessment: $prevResult,
         );
 
@@ -700,7 +700,7 @@ class TreasuryCalculationTest extends TenantTestCase
                 statute: new Statute(['name' => 'Test', 'round_to_thousands' => $round]), concepts: [],
                 interestEnabled: false, incentiveDiscountEnabled: true, interestDiscountEnabled: false,
                 incentiveDiscount: new IncentiveDiscount(['value' => 10]), interestDiscount: null, interestCalculator: null,
-                now: Carbon::parse('2026-02-01'), to: null,
+                now: Carbon::parse('2026-02-01 12:00:00'), to: null,
             );
 
             return [$rate, $context];
@@ -763,7 +763,7 @@ class TreasuryCalculationTest extends TenantTestCase
             interestEnabled: true, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null,
             interestCalculator: $interest_calculator,
-            now: Carbon::parse('2026-02-01'), to: null,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null,
             previousAssessment: $prevResult,
         );
 
@@ -936,7 +936,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(1100.0); // under 120% cap of 1200
@@ -984,7 +984,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(1200.0);
@@ -1039,7 +1039,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: $statute, concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $persisted_2025,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $persisted_2025,
         );
 
         $value = $this->money(1200.0);
@@ -1075,7 +1075,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(1500.0);
@@ -1101,7 +1101,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: null,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: null,
         );
 
         $value = $this->money(1500.0);
@@ -1163,7 +1163,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(2000.0);
@@ -1197,7 +1197,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         // Cap = 1000 + 1000 * 80/100 = 1800. Value 2000 should be capped to 1800.
@@ -1233,7 +1233,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test', 'applies_backlog' => $appliesBacklog]), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         return [$rate, $context];
@@ -1370,7 +1370,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(2000.0);
@@ -1409,7 +1409,7 @@ class TreasuryCalculationTest extends TenantTestCase
             statute: new Statute(['name' => 'Test']), concepts: [],
             interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
             incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-            now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $prevResult,
+            now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $prevResult,
         );
 
         $value = $this->money(2000.0);
@@ -1471,7 +1471,7 @@ class TreasuryCalculationTest extends TenantTestCase
                 statute: new Statute(['name' => 'Test']), concepts: [],
                 interestEnabled: false, incentiveDiscountEnabled: false, interestDiscountEnabled: false,
                 incentiveDiscount: null, interestDiscount: null, interestCalculator: null,
-                now: Carbon::parse('2026-02-01'), to: null, previousAssessment: $previous,
+                now: Carbon::parse('2026-02-01 12:00:00'), to: null, previousAssessment: $previous,
             );
         };
 
@@ -1520,7 +1520,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $property = $this->createPropertyWithStatuteAndRate();
 
         $service = app(PropertyTaxCalculationService::class);
-        $assessments = $service->calculate($property, now: Carbon::parse('2026-02-01'));
+        $assessments = $service->calculate($property, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $this->assertCount(1, $assessments);
         $this->assertNull($assessments[0]->id); // not persisted
@@ -1532,7 +1532,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $property = $this->createPropertyWithStatuteAndRate();
 
         $service = app(PropertyTaxCalculationService::class);
-        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01'));
+        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $this->assertCount(1, $assessments);
         $this->assertNotNull($assessments[0]->id);
@@ -1574,7 +1574,7 @@ class TreasuryCalculationTest extends TenantTestCase
         });
 
         $service = app(PropertyTaxCalculationService::class);
-        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01'));
+        $assessments = $service->calculateAndPersist($property, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $this->assertCount(1, $assessments);
         $this->assertCount(3, $assessments[0]->details);
@@ -1618,14 +1618,14 @@ class TreasuryCalculationTest extends TenantTestCase
             ->create();
 
         $service = app(PropertyTaxCalculationService::class);
-        $service->calculate($propertyA, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+        $service->calculate($propertyA, interest_enabled: false, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $queries = [];
         DB::listen(function ($query) use (&$queries) {
             $queries[] = $query->sql;
         });
 
-        $service->calculate($propertyB, interest_enabled: false, now: Carbon::parse('2026-02-01'));
+        $service->calculate($propertyB, interest_enabled: false, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $statuteQueries = collect($queries)->filter(
             fn (string $sql) => str_contains($sql, 'select') && str_contains($sql, 'property_tax_statutes')
@@ -1816,7 +1816,7 @@ class TreasuryCalculationTest extends TenantTestCase
         ]);
 
         $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $context = $resolver->resolve($record, now: Carbon::parse('2026-02-01'));
+        $context = $resolver->resolve($record, now: Carbon::parse('2026-02-01 12:00:00'));
 
         $this->assertSame($statute->id, $context->statute->id);
         $this->assertTrue($context->interestEnabled);
@@ -1869,8 +1869,8 @@ class TreasuryCalculationTest extends TenantTestCase
         $resolver = app(PropertyTaxCalculationContextResolver::class);
         $context = $resolver->resolve(
             $record,
-            to: Carbon::parse('2026-05-04'),
-            now: Carbon::parse('2026-05-04'),
+            to: Carbon::parse('2026-05-04 12:00:00'),
+            now: Carbon::parse('2026-05-04 12:00:00'),
         );
 
         // May 1 -> May 4 is 3 full days of delay.
@@ -1919,7 +1919,7 @@ class TreasuryCalculationTest extends TenantTestCase
         ]);
 
         $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $context = $resolver->resolve($record, now: Carbon::parse('2015-06-01'));
+        $context = $resolver->resolve($record, now: Carbon::parse('2015-06-01 12:00:00'));
 
         $propertyConcept = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property');
         $this->assertNotNull($propertyConcept, 'Expected a fallback rate attached to the real property concept');
@@ -1981,7 +1981,7 @@ class TreasuryCalculationTest extends TenantTestCase
     {
         [$record, $concept] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2025, recordedRate: 7.5);
 
-        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $propertyConcepts = collect($context->concepts)->filter(fn (Concept $c) => $c->type === 'property');
         $this->assertCount(1, $propertyConcepts, 'Expected exactly one property concept, not one per source');
@@ -1996,7 +1996,7 @@ class TreasuryCalculationTest extends TenantTestCase
     {
         [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5);
 
-        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
         $this->assertSame(10.0, (float) $rate->value);
@@ -2007,7 +2007,7 @@ class TreasuryCalculationTest extends TenantTestCase
     {
         [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: null);
 
-        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $this->assertSame(10.0, (float) $record->fresh()->rate_per_mille);
     }
@@ -2016,7 +2016,7 @@ class TreasuryCalculationTest extends TenantTestCase
     {
         [$record] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2026, recordedRate: 7.5, withConfiguredRate: false);
 
-        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
         $this->assertSame(7.5, (float) $rate->value);
@@ -2028,8 +2028,8 @@ class TreasuryCalculationTest extends TenantTestCase
         DB::table('property_tax_incentive_discounts')->insert(['value' => 10, 'applies_to_month' => 6, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         InterestRate::create(['applies_in_year' => 2026, 'applies_in_month' => 7, 'late_rate' => 36.6, 'current_rate' => 0]);
 
-        $duringWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
-        $afterWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-07-01'));
+        $duringWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
+        $afterWindow = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-07-01 12:00:00'));
 
         $this->assertFalse($duringWindow->interestEnabled);
         $this->assertEquals(10, $duringWindow->incentiveDiscount?->value);
@@ -2042,7 +2042,7 @@ class TreasuryCalculationTest extends TenantTestCase
         [$record, $concept] = $this->recordWithRecordedRateAndConfiguredRate(fiscalYear: 2025, recordedRate: 7.5);
         $concept->rates()->create(['value' => 12, 'divisor' => 1000]); // a second card that also matches
 
-        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        $context = app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $rate = collect($context->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
         $this->assertSame(7.5, (float) $rate->value);
@@ -2054,7 +2054,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->expectException(PropertyTaxCalculationException::class);
 
-        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01'));
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
     }
 
     /**
@@ -2107,8 +2107,8 @@ class TreasuryCalculationTest extends TenantTestCase
         ]);
 
         $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $context2023 = $resolver->resolve($record2023, interest_enabled: false, now: Carbon::parse('2023-06-01'));
-        $context2024 = $resolver->resolve($record2024, interest_enabled: false, now: Carbon::parse('2024-06-01'));
+        $context2023 = $resolver->resolve($record2023, interest_enabled: false, now: Carbon::parse('2023-06-01 12:00:00'));
+        $context2024 = $resolver->resolve($record2024, interest_enabled: false, now: Carbon::parse('2024-06-01 12:00:00'));
 
         $rate2023 = collect($context2023->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
         $rate2024 = collect($context2024->concepts)->first(fn (Concept $c) => $c->type === 'property')->requireResolvedRate();
@@ -2154,7 +2154,7 @@ class TreasuryCalculationTest extends TenantTestCase
         ]);
 
         $service = app(PropertyTaxCalculationService::class);
-        $assessments = $service->calculate($property, now: Carbon::parse('2015-06-01'));
+        $assessments = $service->calculate($property, now: Carbon::parse('2015-06-01 12:00:00'));
 
         // Unfloored value would be 10 000 * 1.0 / 1000 = 10.00 — net/total must be floored to 50.00.
         // (total_value stays the raw gross sum by design; the floor shows up in total.)
@@ -2192,7 +2192,7 @@ class TreasuryCalculationTest extends TenantTestCase
 
         $this->expectException(PropertyTaxCalculationException::class);
 
-        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2015-06-01'));
+        app(PropertyTaxCalculationContextResolver::class)->resolve($record, now: Carbon::parse('2015-06-01 12:00:00'));
     }
 
     /**
@@ -2231,7 +2231,7 @@ class TreasuryCalculationTest extends TenantTestCase
         $concept->rates()->create(['value' => 8, 'divisor' => 1000]);
 
         $resolver = app(PropertyTaxCalculationContextResolver::class);
-        $resolver->resolve($record, now: Carbon::parse('2026-06-01'));
+        $resolver->resolve($record, now: Carbon::parse('2026-06-01 12:00:00'));
 
         $this->assertSame(8.0, (float) $record->fresh()->rate_per_mille);
     }
@@ -2331,7 +2331,7 @@ class TreasuryCalculationTest extends TenantTestCase
             incentiveDiscount: $incentive_discount,
             interestDiscount: $interest_discount,
             interestCalculator: $interest_calculator,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
             to: null,
         );
     }

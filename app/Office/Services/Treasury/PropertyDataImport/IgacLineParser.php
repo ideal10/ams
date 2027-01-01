@@ -2,6 +2,7 @@
 
 namespace App\Office\Services\Treasury\PropertyDataImport;
 
+use App\Office\Support\LocalDate;
 use Illuminate\Support\Carbon;
 
 /**
@@ -52,7 +53,7 @@ class IgacLineParser
 
         $date = Carbon::hasFormat(mb_substr($line, 321, 8), 'dmY')
             ? Carbon::createFromFormat('dmY', mb_substr($line, 321, 8))->startOfDay()
-            : Carbon::now()->startOfDay();
+            : Carbon::parse(LocalDate::today());
 
         $payload = null;
 

@@ -2,8 +2,9 @@
 
 namespace Database\Factories\Office\Models\Treasury;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
 use App\Office\Models\Treasury\PropertyOwner;
+use App\Office\Support\LocalDate;
+use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
  * @extends Factory<PropertyOwner>
@@ -20,7 +21,7 @@ class PropertyOwnerFactory extends Factory
     public function definition(): array
     {
         return [
-            'fiscal_year' => $this->faker->numberBetween(2000, now()->year),
+            'fiscal_year' => $this->faker->numberBetween(2000, LocalDate::at()->year),
             'name' => $this->faker->name(),
             'identification_type' => $this->faker->randomElement(['cc', 'ce', 'nit']),
             'identification_number' => $this->faker->numerify('##########'),

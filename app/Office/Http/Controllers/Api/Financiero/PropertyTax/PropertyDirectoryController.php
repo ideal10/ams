@@ -130,8 +130,8 @@ class PropertyDirectoryController extends Controller
         return response()->json([
             'property' => $this->presenter->property($property),
             'records' => $records->map(fn (PropertyRecord $record) => $this->presenter->recordYear($record) + [
-                'created_at' => $record->created_at?->toDateTimeString(),
-                'deleted_at' => $record->deleted_at?->toDateTimeString(),
+                'created_at' => $this->presenter->recordedAt($record),
+                'deleted_at' => $this->presenter->timestamp($record->deleted_at),
             ])->values(),
             'owners' => $property->owners->sortByDesc('fiscal_year')->sortBy('order')->groupBy('fiscal_year')
                 ->sortKeysDesc()
@@ -149,8 +149,8 @@ class PropertyDirectoryController extends Controller
                 'consecutive' => $line->mutation->consecutive,
                 'operation' => $line->operation->value,
                 'fiscal_year' => $line->fiscal_year,
-                'applied_at' => $line->mutation->applied_at?->toDateTimeString(),
-                'annulled_at' => $line->mutation->annulled_at?->toDateTimeString(),
+                'applied_at' => $this->presenter->timestamp($line->mutation->applied_at),
+                'annulled_at' => $this->presenter->timestamp($line->mutation->annulled_at),
             ])->values(),
             'settlements' => Forgiveness::with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get()
                 ->concat(Exemption::with(['property', 'property.records', 'assessments.details', 'assessments.record'])->where('property_id', $property->id)->get())

@@ -4,6 +4,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\AccountStatement;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,7 +55,7 @@ class AccountStatementController extends Controller
         }
 
         if ($validated['created_today'] ?? false) {
-            $query->whereDate('created_at', now()->toDateString());
+            $query->whereBetween('created_at', LocalDate::range(LocalDate::today(), LocalDate::today()));
         }
 
         return response()->json(

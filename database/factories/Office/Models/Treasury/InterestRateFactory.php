@@ -3,6 +3,7 @@
 namespace Database\Factories\Office\Models\Treasury;
 
 use App\Office\Models\Treasury\InterestRate;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,8 +21,8 @@ class InterestRateFactory extends Factory
     public function definition(): array
     {
         return [
-            'applies_in_year' => now()->year,
-            'applies_in_month' => now()->month,
+            'applies_in_year' => LocalDate::at()->year,
+            'applies_in_month' => LocalDate::at()->month,
             'late_rate' => $this->faker->randomFloat(2, 0, 25),
             'current_rate' => $this->faker->randomFloat(2, 0, 25),
         ];

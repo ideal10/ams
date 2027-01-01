@@ -27,6 +27,7 @@
 @php
     use App\Office\Helpers\Treasury\TreasurySignatureHelper;
     use App\Office\Services\Financiero\PropertyTax\YearAmounts;
+    use App\Office\Support\LocalDate;
     use App\Office\Support\Money\MoneyFactory;
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
@@ -48,7 +49,7 @@
     $municipality = tenant()->name.($departmentName !== '' ? ' ('.$departmentName.')' : '');
     $municipalityLowercased = preg_replace('/^Municipio\b/u', 'municipio', $municipality);
 
-    $issuedAt = $invoice->created_at->copy()->setTimezone('America/Bogota');
+    $issuedAt = LocalDate::at($invoice->created_at);
 
     $whole = static fn (?\Money\Money $money): int => (int) MoneyFactory::toWholeUnitDecimalString($money ?? MoneyFactory::zero());
     $formatted = static fn (int $amount): string => number_format($amount);

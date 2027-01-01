@@ -7,6 +7,7 @@ import EmptyState from '@/office/components/state/EmptyState.vue';
 import LoadingState from '@/office/components/state/LoadingState.vue';
 import PendingWorkList from '@/office/components/dashboard/PendingWorkList.vue';
 import NavigationSearchBox from '@/office/components/navbars/NavigationSearchBox.vue';
+import { formatTimestamp } from '@/office/formatting/dates';
 import type { NavigationModuleSummary, PendingWorkCounter } from '@/office/types/Navigation';
 
 interface RecentActivity {
@@ -33,7 +34,7 @@ const eventLabels: Record<string, string> = {
 };
 
 function formatDate(value: string | null): string {
-    return value ? new Date(value).toLocaleString('es-CO') : '';
+    return value ? formatTimestamp(value, 'es-CO') : '';
 }
 </script>
 

@@ -11,6 +11,7 @@ use App\Office\Models\Treasury\Ledger\Transaction;
 use App\Office\Models\Treasury\PropertyTax\Agreement;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Models\Treasury\PropertyTax\PaymentReceipt;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,7 @@ class LedgerOutbox
      * transaction commits. Records nothing while the tenant has the ledger
      * off (`TenantFeature::TreasuryLedger`).
      *
+     * @param  CarbonInterface|null  $occurredOn  the calendar day it happened, where the entity is (an instant goes through LocalDate::at()); today when null
      * @param  FinancieroPosting|null  $posting  linked to the ledger transaction once it exists
      * @param  list<array{fiscal_year: int, concept: string, amount: int|float|string}>|null  $allocation
      */
@@ -66,7 +68,7 @@ class LedgerOutbox
             'source_type' => $source->getMorphClass(),
             'source_id' => $source->getKey(),
             'posting_id' => $posting?->id,
-            'occurred_on' => ($occurredOn ?? now())->toDateString(),
+            'occurred_on' => ($occurredOn ?? LocalDate::at())->toDateString(),
             'created_by' => $createdBy ?? auth('office')->id(),
             'allocation' => $allocation,
         ]);

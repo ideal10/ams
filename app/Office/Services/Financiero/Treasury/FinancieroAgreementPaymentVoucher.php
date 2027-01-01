@@ -9,6 +9,7 @@ use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\AgreementPaymentVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\AgreementPaymentVoucherReversal;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Money\Money;
 
@@ -42,9 +43,9 @@ class FinancieroAgreementPaymentVoucher
             bookingCycle: $bookingCycle,
             agreementConsecutive: (int) $agreement->consecutive,
             cadastralCode: $property?->cadastral_code,
-            payerIdentification: $property?->owners()->mainAsOf(! empty($settledYears) ? max($settledYears) : now()->year)->first()?->identification_number,
+            payerIdentification: $property?->owners()->mainAsOf(! empty($settledYears) ? max($settledYears) : LocalDate::at()->year)->first()?->identification_number,
             amount: MoneyFactory::toWholeUnitDecimalString($payment->amount),
-            paidOn: ($payment->paid_on ?? $payment->created_at)->format('Y-m-d'),
+            paidOn: $payment->paid_on?->format('Y-m-d') ?? LocalDate::of($payment->created_at),
             concept: $payment->concept ?? "Abono Nro. {$payment->consecutive} del acuerdo de pago predial Nro. {$agreement->consecutive}",
             paymentMethod: $payment->payment_method ?? 'bank',
             debitAccount: $payment->bank_account ?? EntitySetting::current()->bank_account,

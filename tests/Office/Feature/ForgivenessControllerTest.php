@@ -40,7 +40,7 @@ class ForgivenessControllerTest extends TenantTestCase
         // Written for the ledger and the posting log; `TenantFeaturesOffTest` covers them off.
         $this->enableTenantFeatures();
 
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         Storage::fake('local');
         Http::fake(fn () => $this->financieroUnreachable
             ? Http::response(null, 500)

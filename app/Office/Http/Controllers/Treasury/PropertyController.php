@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyOwner;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use App\Traits\HandlesSoftDeletes;
 use Illuminate\Http\JsonResponse;
@@ -125,7 +126,7 @@ class PropertyController extends Controller
     {
         $invoices = InvoiceSeries::allForProperty($property, withAnnulled: true);
         $latestRecord = $property->latest_record;
-        $mainOwner = $property->owners()->mainAsOf(now()->year)->first();
+        $mainOwner = $property->owners()->mainAsOf(LocalDate::at()->year)->first();
 
         return Pdf::view('pdf.treasury.property-tax.PropertyHistory', [
             'property' => $property,

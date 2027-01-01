@@ -5,6 +5,7 @@ namespace App\Office\Http\Controllers\Api\Financiero\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\PropertyTax\AgreementPayment;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,8 +65,7 @@ class AgreementPaymentReadController extends Controller
                 ->whereBetween('paid_on', [$validated['paid_from'], $validated['paid_to']])
                 ->orWhere(fn (Builder $query) => $query
                     ->whereNull('paid_on')
-                    ->whereDate('created_at', '>=', $validated['paid_from'])
-                    ->whereDate('created_at', '<=', $validated['paid_to'])))
+                    ->whereBetween('created_at', LocalDate::range($validated['paid_from'], $validated['paid_to']))))
             ->orderBy('consecutive')
             ->get();
 

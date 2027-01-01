@@ -8,6 +8,7 @@ use App\Office\Exports\Treasury\MassPersuasiveInvoiceExport;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -81,7 +82,7 @@ class GenerateMassPersuasiveInvoices implements ShouldBeUnique, ShouldQueue
         $batch->update(['state' => 'processing', 'total_count' => $total, 'processed_count' => 0, 'log_entries' => []]);
 
         $filterYears = ($batch->from_year || $batch->to_year)
-            ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? now()->year))
+            ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? LocalDate::at()->year))
             : null;
 
         $folder = 'private/persuasive-invoices/'.$batch->id;

@@ -4,6 +4,7 @@ namespace App\Office\Calculators\Treasury\PropertyTax;
 
 use App\Office\Exceptions\Treasury\PropertyTaxCalculationException;
 use App\Office\Models\Treasury\InterestRate;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\CarbonInterface;
 use Money\Money;
@@ -27,15 +28,17 @@ class LateInterestCalculator
     public static function fromDates(CarbonInterface $from, ?CarbonInterface $to = null): self
     {
         $to ??= now();
+        // The month whose rate applies is the one it is where the entity is.
+        $day = LocalDate::at($to);
 
         $interest_rate = InterestRate::query()
-            ->forDate($to)
+            ->forDate($day)
             ->first();
 
         if ($interest_rate === null) {
             throw new PropertyTaxCalculationException(
                 'exceptions.office.treasury.no_applicable_interest_rate',
-                ['year' => $to->year, 'month' => $to->month]
+                ['year' => $day->year, 'month' => $day->month]
             );
         }
 

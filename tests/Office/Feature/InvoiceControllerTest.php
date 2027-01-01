@@ -42,7 +42,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_download_returns_pdf_for_invoice_with_assessment_data(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -64,7 +64,7 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')->get(route(
@@ -84,7 +84,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_download_retroactively_fills_in_a_missing_barcode(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -106,7 +106,7 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $this->assertNull($invoice->barcode_string);
@@ -130,7 +130,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_global_index_renders_with_property_owner_and_record_data(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '123456789'])
@@ -151,7 +151,7 @@ class InvoiceControllerTest extends TenantTestCase
         app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')
@@ -173,7 +173,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_show_includes_property_tax_lookups_for_assessment_detail_tooltips(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -194,7 +194,7 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')->get(route(
@@ -214,7 +214,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_show_includes_the_property_registration_data_and_current_owners(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2025, 'name' => 'Dueño Antiguo'])
@@ -332,7 +332,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_generated_invoice_keeps_the_applied_caps_on_its_details(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -353,7 +353,7 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $detail = $invoice->assessments()->first()->details()->first();
@@ -367,7 +367,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_saved_detail_without_a_concept_rate_still_reports_the_minimum_value_applied(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2025])
@@ -388,7 +388,7 @@ class InvoiceControllerTest extends TenantTestCase
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $detail = $invoice->assessments()->first()->details()->first();
@@ -399,7 +399,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_store_requires_at_least_one_selected_year(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
 
@@ -412,7 +412,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_store_generates_the_invoice_for_the_selected_years(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
 
@@ -425,7 +425,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_store_ignores_years_that_were_not_selected(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
 
@@ -438,7 +438,7 @@ class InvoiceControllerTest extends TenantTestCase
 
     public function test_store_reports_the_pending_invoice_that_overlaps_the_selected_years(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
         $url = route('office.treasury.properties.invoices.store', $property);
@@ -460,7 +460,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_create_sends_the_assessments_as_one_unpaginated_list(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
 
@@ -480,7 +480,7 @@ class InvoiceControllerTest extends TenantTestCase
      */
     public function test_create_sends_the_assessments_newest_fiscal_year_first(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])

@@ -11,6 +11,7 @@ use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\DocumentLedger;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
 use App\Office\Services\Treasury\PaymentReconciliationService;
+use App\Office\Support\LocalDate;
 use App\Traits\HasConsecutive;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -101,7 +102,7 @@ class PaymentReceipt extends Model
             $posting = app(FinancieroPostingRecorder::class)->external($receipt, ['financiero_receipt_number' => $financieroReceiptNumber], message: $message);
 
             if (DocumentLedger::supports($payable)) {
-                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $receipt, $collectedOn ?? $receipt->created_at, $officeUserId, $posting, $allocation);
+                app(LedgerOutbox::class)->record(LedgerEventKind::PAYMENT, $receipt, $collectedOn ?? LocalDate::at($receipt->created_at), $officeUserId, $posting, $allocation);
             }
 
             return $receipt;

@@ -15,6 +15,7 @@ use App\Office\Services\Treasury\EcollectElectronicPaymentService;
 use App\Office\Services\Treasury\ElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
 use App\Office\Services\Treasury\WompiElectronicPaymentService;
+use App\Office\Support\LocalDate;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\JsonResponse;
@@ -36,8 +37,8 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         ]);
 
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => LocalDate::at()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => LocalDate::at()->year, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -65,7 +66,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $invoice = $invoice_service->generateAndPersistInvoiceForProperty(
             property: $property,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $payment = ElectronicPayment::fromPayable($invoice, [
@@ -102,8 +103,8 @@ class ElectronicPaymentServiceTest extends TenantTestCase
         Http::fake();
 
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => LocalDate::at()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => LocalDate::at()->year, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -131,7 +132,7 @@ class ElectronicPaymentServiceTest extends TenantTestCase
 
         $invoice = $invoice_service->generateAndPersistInvoiceForProperty(
             property: $property,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $payment = ElectronicPayment::fromPayable($invoice, ['currency' => 'COP']);

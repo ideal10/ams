@@ -8,6 +8,7 @@ use App\Office\Enums\Treasury\TransactionStatus;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Treasury\ElectronicPaymentPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -39,8 +40,8 @@ class ElectronicPaymentController extends Controller
             ->search($filters['search'] ?? null)
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($filters['kind'] ?? null, fn (Builder $query, string $kind) => ElectronicPaymentKind::from($kind)->constrain($query))
-            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('created_at', '>=', $from->startOfDay()))
-            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('created_at', '<=', $to->endOfDay()))
+            ->when($request->date('from'), fn (Builder $query, $from) => $query->where('created_at', '>=', LocalDate::startOfDay($from->toDateString())))
+            ->when($request->date('to'), fn (Builder $query, $to) => $query->where('created_at', '<=', LocalDate::endOfDay($to->toDateString())))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(25)

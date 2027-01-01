@@ -5,7 +5,7 @@ namespace App\Office\Http\Controllers\Treasury\PropertyTax;
 use App\Http\Controllers\Controller;
 use App\Office\Models\Treasury\Property;
 use App\Office\Services\Treasury\PropertyTaxCalculationInspector;
-use Carbon\Carbon;
+use App\Office\Support\LocalDate;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -52,8 +52,8 @@ class CalculationDebugController extends Controller
             interest_enabled: $request->boolean('interest_enabled', true),
             incentive_discount_enabled: $request->boolean('incentive_discount_enabled', true),
             interest_discount_enabled: $request->boolean('interest_discount_enabled', true),
-            to: isset($validated['to']) ? Carbon::parse($validated['to']) : null,
-            now: isset($validated['now']) ? Carbon::parse($validated['now']) : null,
+            to: isset($validated['to']) ? LocalDate::parse($validated['to']) : null,
+            now: isset($validated['now']) ? LocalDate::parse($validated['now']) : null,
             years: isset($validated['years']) ? array_map('intval', $validated['years']) : null,
         );
 

@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Office\Jobs\Treasury\GenerateMassPersuasiveInvoices;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoiceGeneration;
-use Carbon\Carbon;
+use App\Office\Support\LocalDate;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Stancl\Tenancy\Concerns\HasATenantArgument;
@@ -48,7 +48,7 @@ class CreatePersuasiveInvoiceGeneration extends Command
 
         if ($this->option('now')) {
             try {
-                $now = Carbon::parse($this->option('now'));
+                $now = LocalDate::parse($this->option('now'));
             } catch (\Throwable) {
                 $this->error("Invalid --now value: '{$this->option('now')}'.");
 

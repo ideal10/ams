@@ -15,6 +15,7 @@ use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Carbon\Carbon;
 use Database\Factories\Office\Models\OfficeUserFactory;
@@ -417,7 +418,7 @@ class DocumentPdfRenderingTest extends TenantTestCase
             $concept->rates()->create(['value' => $type === 'property' ? 8 : 1.5, 'divisor' => 1000]);
         }
 
-        foreach (range(min($years), (int) now()->year) as $year) {
+        foreach (range(min($years), (int) LocalDate::at()->year) as $year) {
             foreach (range(1, 12) as $month) {
                 InterestRate::firstOrCreate(
                     ['applies_in_year' => $year, 'applies_in_month' => $month],

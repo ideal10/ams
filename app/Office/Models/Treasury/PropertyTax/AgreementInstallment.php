@@ -39,7 +39,7 @@ class AgreementInstallment extends Model
     protected function casts(): array
     {
         return [
-            'due_date' => 'date',
+            'due_date' => 'date:Y-m-d',
             'paid_at' => 'datetime',
             'amount' => MoneyCast::class,
         ];

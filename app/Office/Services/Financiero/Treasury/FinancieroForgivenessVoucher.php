@@ -7,6 +7,7 @@ use App\Office\Services\Financiero\Bridge\BridgeException;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucher;
 use App\Office\Services\Financiero\Bridge\Messages\ForgivenessVoucherReversal;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 
 /**
@@ -35,8 +36,8 @@ class FinancieroForgivenessVoucher
             forgivenessConsecutive: (int) $forgiveness->consecutive,
             bookingCycle: $bookingCycle,
             cadastralCode: $property?->cadastral_code,
-            ownerIdentification: $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : now()->year)->first()?->identification_number,
-            date: $forgiveness->created_at->format('Y-m-d'),
+            ownerIdentification: $property?->owners()->mainAsOf(! empty($forgiveness->years) ? max($forgiveness->years) : LocalDate::at()->year)->first()?->identification_number,
+            date: LocalDate::of($forgiveness->created_at),
             amount: $amount,
             assessments: $assessments,
             userDocument: $userDocument,

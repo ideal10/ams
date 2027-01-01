@@ -5,6 +5,7 @@ namespace App\Office\Support\Treasury\PropertyTax;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,7 +76,7 @@ class InvoiceSeries
                 ->notAnnulled()
                 ->where(fn (Builder $query) => $query
                     ->whereNull('due_date')
-                    ->orWhere('due_date', '>=', $now->copy()->startOfDay())
+                    ->orWhere('due_date', '>=', LocalDate::startOfDay(LocalDate::of($now)))
                     ->orWhere(fn (Builder $open) => $open->withOpenElectronicPayment()))
                 ->get())
             ->sortByDesc(fn (Invoice|AuthorizedInvoice $invoice) => [$invoice->created_at?->getTimestamp() ?? 0, $invoice->consecutive])
@@ -104,7 +105,7 @@ class InvoiceSeries
         return array_map(fn (string $model) => $model::query()
             ->notAnnulled()
             ->whereNull('paid_at')
-            ->whereDate('due_date', '<', today())
+            ->where('due_date', '<', LocalDate::startOfDay())
             ->whereDoesntHave('electronicPayments', fn (Builder $payments) => $payments
                 ->whereIn('status', $model::openPaymentStatuses())
                 ->where('updated_at', '>=', now()->subHours($openPaymentGraceHours))),

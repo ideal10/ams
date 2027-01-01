@@ -27,6 +27,7 @@ use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\Financiero\FinancieroPostingRecorder;
 use App\Office\Services\Treasury\Ledger\LedgerOutbox;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
@@ -697,7 +698,7 @@ class PropertyTaxDocumentGenerationService
                 ]);
             }
 
-            app(LedgerOutbox::class)->record(LedgerEventKind::CHARGE, $agreement, $agreement->agreed_at);
+            app(LedgerOutbox::class)->record(LedgerEventKind::CHARGE, $agreement, LocalDate::at($agreement->agreed_at));
 
             return $agreement;
         });
@@ -903,7 +904,7 @@ class PropertyTaxDocumentGenerationService
      */
     public function hasRecordForCurrentVigencia(Property $property, ?CarbonInterface $now = null): bool
     {
-        return $property->records()->where('fiscal_year', ($now ?? Carbon::now())->year)->exists();
+        return $property->records()->where('fiscal_year', LocalDate::at($now)->year)->exists();
     }
 
     /**
@@ -922,7 +923,7 @@ class PropertyTaxDocumentGenerationService
         if (! $this->hasRecordForCurrentVigencia($property, $now)) {
             throw new PropertyTaxCalculationException(
                 'exceptions.office.treasury.property_tax.clearance_without_current_vigencia',
-                ['year' => $now->year],
+                ['year' => LocalDate::at($now)->year],
             );
         }
 
@@ -939,7 +940,7 @@ class PropertyTaxDocumentGenerationService
             return ClearanceCertificate::create([
                 'property_id' => $property->id,
                 'consecutive' => ClearanceCertificate::nextConsecutive(),
-                'valid_until' => $now->copy()->endOfYear(),
+                'valid_until' => LocalDate::endOfDay(LocalDate::at($now)->year.'-12-31'),
                 'purpose' => $attrs['purpose'] ?? null,
                 'cash_receipt_number' => $attrs['cash_receipt_number'] ?? null,
                 'created_by' => request()?->user()?->id,
@@ -984,7 +985,7 @@ class PropertyTaxDocumentGenerationService
             'property' => $property,
             'clearanceCertificate' => $clearanceCertificate,
             'latest_record' => $property->latest_record,
-            'main_owner' => $property->owners()->mainAsOf(($clearanceCertificate->created_at ?? now())->year)->first(),
+            'main_owner' => $property->owners()->mainAsOf(LocalDate::at($clearanceCertificate->created_at)->year)->first(),
             'owners' => $this->activeOwnersForProperty($property),
             'processed_by_name' => $clearanceCertificate->creator?->name,
             'signer_name' => $documentSettings->clearance_signer_name,

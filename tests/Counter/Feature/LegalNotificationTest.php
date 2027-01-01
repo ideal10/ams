@@ -139,7 +139,7 @@ class LegalNotificationTest extends TenantTestCase
      */
     public function test_download_returns_pdf_for_persuasive_invoice_with_assessment_data(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true])
@@ -162,7 +162,7 @@ class LegalNotificationTest extends TenantTestCase
             property: $property,
             consecutive: 1,
             batch: $generation,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->get(route('counter.legal-notifications.download', $invoice, false));

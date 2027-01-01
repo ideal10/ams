@@ -21,7 +21,7 @@ class PropertyRecordSettlementTest extends TenantTestCase
     {
         parent::setUp();
 
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
     }
 
     private function settler(Property $property): Forgiveness

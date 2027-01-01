@@ -13,6 +13,7 @@ use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\ConceptCap;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Models\Treasury\PropertyType;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -145,7 +146,7 @@ class ConceptCapController extends Controller
         $appliesBacklog = (bool) ($validated['applies_backlog'] ?? false);
 
         $type = $concept_cap->type;
-        $currentYear = (int) now()->year;
+        $currentYear = LocalDate::at()->year;
 
         $concept = new Concept([
             'type' => 'debug',

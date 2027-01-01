@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLineOwner;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -159,8 +160,10 @@ class PropertyMutationValidator
             $issues[] = $error('invalid_cadastral_code');
         }
 
-        if ($line->fiscal_year < self::MIN_FISCAL_YEAR || $line->fiscal_year > $now->year) {
-            $issues[] = $error('fiscal_year_out_of_range', ['min' => self::MIN_FISCAL_YEAR, 'max' => $now->year]);
+        $currentYear = LocalDate::at($now)->year;
+
+        if ($line->fiscal_year < self::MIN_FISCAL_YEAR || $line->fiscal_year > $currentYear) {
+            $issues[] = $error('fiscal_year_out_of_range', ['min' => self::MIN_FISCAL_YEAR, 'max' => $currentYear]);
         }
 
         $property = Property::withTrashed()->firstWhere('cadastral_code', $line->cadastral_code);
@@ -228,11 +231,11 @@ class PropertyMutationValidator
         }
 
         if ($currentRecord->paid_at !== null) {
-            $issues[] = $warning('record_paid', ['date' => $currentRecord->paid_at->toDateString()]);
+            $issues[] = $warning('record_paid', ['date' => LocalDate::of($currentRecord->paid_at)]);
         }
 
         if ($currentRecord->settled_at !== null) {
-            $issues[] = $warning('record_settled', ['date' => $currentRecord->settled_at->toDateString()]);
+            $issues[] = $warning('record_settled', ['date' => LocalDate::of($currentRecord->settled_at)]);
         }
 
         $pendingInvoice = $this->documentService->findPendingInvoiceOverlappingYears($property, [$line->fiscal_year], $now);

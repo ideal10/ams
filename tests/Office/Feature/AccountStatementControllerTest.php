@@ -38,7 +38,7 @@ class AccountStatementControllerTest extends TenantTestCase
      */
     public function test_download_returns_pdf_for_account_statement_with_assessment_data(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -60,7 +60,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')->get(route(
@@ -75,7 +75,7 @@ class AccountStatementControllerTest extends TenantTestCase
 
     public function test_download_renders_a_page_for_a_property_without_debt(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -85,7 +85,7 @@ class AccountStatementControllerTest extends TenantTestCase
         /** @var AccountStatement $accountStatement */
         $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $this->assertSame([], $accountStatement->years);
@@ -110,7 +110,7 @@ class AccountStatementControllerTest extends TenantTestCase
 
     public function test_download_renders_one_table_row_per_owner_paired_with_their_own_id(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '111'])
@@ -124,7 +124,7 @@ class AccountStatementControllerTest extends TenantTestCase
         /** @var AccountStatement $accountStatement */
         $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $html = view('pdf.treasury.property-tax.AccountStatement', [
@@ -146,7 +146,7 @@ class AccountStatementControllerTest extends TenantTestCase
 
     public function test_index_renders_with_account_statements(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -167,7 +167,7 @@ class AccountStatementControllerTest extends TenantTestCase
         app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')
@@ -183,7 +183,7 @@ class AccountStatementControllerTest extends TenantTestCase
 
     public function test_global_index_renders_with_property_data_and_computed_total(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026, 'is_main' => true, 'name' => 'Juan Pérez', 'identification_number' => '123456789'])
@@ -205,7 +205,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $expectedTotal = $accountStatement->assessments->reduce(
@@ -233,7 +233,7 @@ class AccountStatementControllerTest extends TenantTestCase
      */
     public function test_show_includes_property_tax_lookups_for_assessment_detail_tooltips(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])
@@ -255,7 +255,7 @@ class AccountStatementControllerTest extends TenantTestCase
         $accountStatement = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistAccountStatementForProperty(
             property: $property,
             interest_enabled: false,
-            now: Carbon::parse('2026-02-01'),
+            now: Carbon::parse('2026-02-01 12:00:00'),
         );
 
         $response = $this->actingAs($this->user, 'office')->get(route(
@@ -280,7 +280,7 @@ class AccountStatementControllerTest extends TenantTestCase
      */
     public function test_create_sends_the_assessments_as_one_unpaginated_list(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = $this->makeBillableProperty2026();
 
@@ -300,7 +300,7 @@ class AccountStatementControllerTest extends TenantTestCase
      */
     public function test_create_sends_the_assessments_newest_fiscal_year_first(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $property = PropertyFactory::new()
             ->hasOwners(1, fn () => ['fiscal_year' => 2026])

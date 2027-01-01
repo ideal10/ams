@@ -18,7 +18,7 @@ class MassAccountStatementExportTest extends TenantTestCase
 {
     private function setupGenerationWithStatements(): MassAccountStatementGeneration
     {
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
 
         $statute = Statute::create(['name' => 'Test statute', 'applies_from_year' => 2026]);
         $concept = Concept::create([

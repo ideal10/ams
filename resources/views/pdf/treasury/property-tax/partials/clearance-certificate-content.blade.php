@@ -35,7 +35,7 @@
         hectáreas, {{ $latest_record?->square_meters }} metros y {{ $latest_record?->built_area }}
         m2 construidos, avalúo de ${{ number_format(MoneyFactory::toWholeUnitDecimalString($latest_record?->appraisal_value ?? MoneyFactory::zero()), 0, ',', '.') }},
         se halla a PAZ Y SALVO con el Tesoro Municipal por concepto de IMPUESTO PREDIAL hasta el
-        {{ $clearanceCertificate->valid_until?->locale('es')->isoFormat('D \d\e MMMM \d\e YYYY') }}.
+        {{ DocumentDate::long($clearanceCertificate->valid_until) }}.
         No se genera cobro por valorización para la vigencia actual ni vigencias anteriores.
     </p>
 

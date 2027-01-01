@@ -3,6 +3,7 @@
 namespace Database\Factories\Office\Models\Treasury;
 
 use App\Office\Models\Treasury\PropertyRecord;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,7 +23,7 @@ class PropertyRecordFactory extends Factory
         $square_meters = $this->faker->randomNumber(3);
 
         return [
-            'fiscal_year' => $this->faker->numberBetween(2000, now()->year),
+            'fiscal_year' => $this->faker->numberBetween(2000, LocalDate::at()->year),
             'address' => $this->faker->address,
             'appraisal_value' => $this->faker->randomFloat(2, max: 999_999_999),
             'stratum' => $this->faker->numberBetween(1, 6),

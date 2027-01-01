@@ -54,7 +54,7 @@ class Transaction extends Model
         return [
             'kind' => TransactionKind::class,
             'amount' => MoneyCast::class,
-            'occurred_on' => 'date',
+            'occurred_on' => 'date:Y-m-d',
         ];
     }
 

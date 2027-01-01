@@ -8,6 +8,7 @@ use App\Office\Jobs\Treasury\ProcessFinancieroPosting;
 use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\PropertyTax\AuthorizedInvoice;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
+use App\Office\Support\LocalDate;
 use Database\Factories\TenantFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
@@ -38,10 +39,11 @@ class AnnulExpiredInvoicesTest extends TenantTestCase
 
     public function test_invoice_due_today_is_still_payable_all_day(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-10-07 00:30:00'));
+        // 23:30 in Bogotá on October 7th, which is already the 8th in UTC.
+        Carbon::setTestNow(Carbon::parse('2026-10-08 04:30:00'));
 
-        $dueToday = $this->invoice(Carbon::parse('2026-10-07 00:00:00'));
-        $dueYesterday = $this->invoice(Carbon::parse('2026-10-06 23:59:59'));
+        $dueToday = $this->invoice(Carbon::instance(LocalDate::endOfDay('2026-10-07')));
+        $dueYesterday = $this->invoice(Carbon::instance(LocalDate::endOfDay('2026-10-06')));
 
         $this->annul();
 

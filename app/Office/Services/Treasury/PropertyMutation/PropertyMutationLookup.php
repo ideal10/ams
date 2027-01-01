@@ -7,6 +7,7 @@ use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
 use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Support\Collection;
 
@@ -75,8 +76,8 @@ class PropertyMutationLookup
             'property_type_id' => $record->property_type_id,
             'economic_destination_code' => $record->economic_destination_code,
             'economic_destination_id' => $record->economic_destination_id,
-            'paid_at' => $record->paid_at?->toDateString(),
-            'settled_at' => $record->settled_at?->toDateString(),
+            'paid_at' => $record->paid_at === null ? null : LocalDate::of($record->paid_at),
+            'settled_at' => $record->settled_at === null ? null : LocalDate::of($record->settled_at),
         ];
     }
 

@@ -11,6 +11,7 @@ use App\Office\Models\Treasury\PropertyTax\Concept;
 use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Tests\TenantTestCase;
 
@@ -19,8 +20,8 @@ class InvoicePendingOverlapTest extends TenantTestCase
     protected function makeBillableProperty(): Property
     {
         $property = PropertyFactory::new()
-            ->hasOwners(1, fn () => ['fiscal_year' => now()->year])
-            ->hasRecords(1, fn () => ['fiscal_year' => now()->year, 'appraisal_value' => 10000])
+            ->hasOwners(1, fn () => ['fiscal_year' => LocalDate::at()->year])
+            ->hasRecords(1, fn () => ['fiscal_year' => LocalDate::at()->year, 'appraisal_value' => 10000])
             ->create();
 
         $statute = Statute::create([
@@ -177,7 +178,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
             'property_id' => $property->id,
             'consecutive' => 40,
             'amount' => 1000,
-            'years' => [now()->year],
+            'years' => [LocalDate::at()->year],
             'due_date' => now()->addDays(10),
         ]);
 
@@ -196,7 +197,7 @@ class InvoicePendingOverlapTest extends TenantTestCase
             'property_id' => $property->id,
             'consecutive' => 40,
             'amount' => 1000,
-            'years' => [now()->year],
+            'years' => [LocalDate::at()->year],
             'due_date' => now()->subDays(2),
         ]);
 

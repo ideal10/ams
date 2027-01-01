@@ -12,6 +12,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Services\Financiero\PropertyTax\BridgePresenter;
 use App\Office\Services\Financiero\PropertyTax\YearAmounts;
 use App\Office\Services\Treasury\PropertyTaxCalculationService;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use App\Office\Support\Treasury\PropertyTax\InvoiceSeries;
 use Carbon\CarbonInterface;
@@ -102,7 +103,7 @@ class PropertyDebtController extends Controller
      */
     private function debt(Property $property, CarbonInterface $asOf): array
     {
-        $base = ['property' => $this->presenter->property($property), 'as_of' => $asOf->toDateString()];
+        $base = ['property' => $this->presenter->property($property), 'as_of' => LocalDate::of($asOf)];
 
         try {
             $assessments = $this->calculation_service->calculate(property: $property, now: $asOf);
@@ -140,6 +141,6 @@ class PropertyDebtController extends Controller
      */
     private function asOf(array $validated): CarbonInterface
     {
-        return isset($validated['as_of']) ? Carbon::parse($validated['as_of'])->endOfDay() : Carbon::now();
+        return isset($validated['as_of']) ? LocalDate::endOfDay($validated['as_of']) : Carbon::now();
     }
 }

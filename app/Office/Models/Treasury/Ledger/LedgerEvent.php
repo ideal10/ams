@@ -44,7 +44,7 @@ class LedgerEvent extends Model
     {
         return [
             'kind' => LedgerEventKind::class,
-            'occurred_on' => 'date',
+            'occurred_on' => 'date:Y-m-d',
             'allocation' => 'array',
             'recorded_at' => 'datetime',
         ];

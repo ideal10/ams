@@ -16,6 +16,7 @@ use App\Office\Models\Treasury\PropertyTax\Invoice;
 use App\Office\Models\Treasury\PropertyTax\Statute;
 use App\Office\Services\Treasury\EcollectElectronicPaymentService;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Database\Factories\Office\Models\Treasury\PropertyFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -48,8 +49,8 @@ class ElectronicPaymentTest extends TenantTestCase
         $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create([
-            'applies_in_year' => now()->year,
-            'applies_in_month' => now()->month,
+            'applies_in_year' => LocalDate::at()->year,
+            'applies_in_month' => LocalDate::at()->month,
             'late_rate' => 1,
             'current_rate' => 1,
         ]);
@@ -282,8 +283,8 @@ class ElectronicPaymentTest extends TenantTestCase
         $concept->rates()->create(['value' => 10, 'divisor' => 1000]);
 
         InterestRate::create([
-            'applies_in_year' => now()->year,
-            'applies_in_month' => now()->month,
+            'applies_in_year' => LocalDate::at()->year,
+            'applies_in_month' => LocalDate::at()->month,
             'late_rate' => 1,
             'current_rate' => 1,
         ]);

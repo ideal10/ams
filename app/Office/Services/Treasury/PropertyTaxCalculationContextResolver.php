@@ -11,8 +11,8 @@ use App\Office\Models\Treasury\PropertyTax\ConceptRate;
 use App\Office\Models\Treasury\PropertyTax\IncentiveDiscount;
 use App\Office\Models\Treasury\PropertyTax\InterestDiscount;
 use App\Office\Models\Treasury\PropertyTax\Statute;
+use App\Office\Support\LocalDate;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 // TODO: Reimplement `getDueDate()`
@@ -59,8 +59,10 @@ class PropertyTaxCalculationContextResolver
     ): CalculationContext {
         $now ??= now();
         $to ??= $now;
-        $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $now);
-        $statute = $this->resolveStatute($record, $now);
+        // Which fiscal year and month it is, is decided where the entity is.
+        $today = LocalDate::at($now);
+        $incentive_discount_enabled = $incentive_discount_enabled && $this->isCurrentFiscalYear($record, $today);
+        $statute = $this->resolveStatute($record, $today);
         $property_concept = $this->resolvePropertyConcept($record, $statute);
         $incentive_discount_enabled = $incentive_discount_enabled &&
             ! $this->hasPriorDebtBlockingIncentiveDiscount($record, $statute);
@@ -71,9 +73,9 @@ class PropertyTaxCalculationContextResolver
             if (
                 $interest_enabled &&
                 $statute->interest_start_month !== null &&
-                $this->isCurrentFiscalYear($record, $now)
+                $this->isCurrentFiscalYear($record, $today)
             ) {
-                $interest_enabled = $now->month >= $statute->interest_start_month;
+                $interest_enabled = $today->month >= $statute->interest_start_month;
             }
         }
 
@@ -84,7 +86,7 @@ class PropertyTaxCalculationContextResolver
             $statute->interest_start_year === null &&
             $interest_enabled &&
             $incentive_discount_enabled &&
-            $this->resolveIncentiveDiscount($record, $now) !== null
+            $this->resolveIncentiveDiscount($record, $today) !== null
         ) {
             $interest_enabled = false;
         }
@@ -104,7 +106,7 @@ class PropertyTaxCalculationContextResolver
         // or duplicate the one we resolve next.
         $concepts = array_values(array_filter($concepts, fn (Concept $c) => $c->type !== 'property'));
 
-        $property_rate = $this->resolvePropertyRate($property_concept, $record, $now);
+        $property_rate = $this->resolvePropertyRate($property_concept, $record, $today);
 
         $concepts[] = $property_concept->withResolvedRate($property_rate);
 
@@ -113,7 +115,7 @@ class PropertyTaxCalculationContextResolver
         $interest_discount = null;
 
         if ($incentive_discount_enabled) {
-            $incentive_discount = $this->resolveIncentiveDiscount($record, $now);
+            $incentive_discount = $this->resolveIncentiveDiscount($record, $today);
         }
 
         if ($interest_enabled) {
@@ -121,7 +123,7 @@ class PropertyTaxCalculationContextResolver
         }
 
         if ($interest_discount_enabled) {
-            $interest_discount = $this->resolveInterestDiscount($now);
+            $interest_discount = $this->resolveInterestDiscount($today);
         }
 
         return new CalculationContext(
@@ -362,15 +364,13 @@ class PropertyTaxCalculationContextResolver
             ->exists();
     }
 
+    /**
+     * The instant late interest starts to run: the first day of its month where
+     * the entity is, so the days of delay change at its midnight.
+     */
     protected function getInterestStartDate(PropertyRecord $record, Statute $statute): CarbonInterface
     {
-        $date = (new Carbon)->setYear((int) $record->fiscal_year)->startOfYear();
-
-        if ($statute->interest_start_month) {
-            $date->setMonth((int) $statute->interest_start_month)->startOfMonth();
-        }
-
-        return $date;
+        return LocalDate::startOfDay(sprintf('%04d-%02d-01', $record->fiscal_year, $statute->interest_start_month ?: 1));
     }
 
     protected function conceptApplies(ConceptRate $concept_rate, PropertyRecord $record): bool

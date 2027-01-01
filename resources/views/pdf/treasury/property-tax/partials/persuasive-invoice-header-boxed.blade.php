@@ -19,7 +19,7 @@
         </td>
         <td class="header-invoice-cell">
             <p class="fw-bold fs-2 m-0">FACTURA DE LIQUIDACIÓN</p>
-            <p class="fw-bold fs-2 m-0">OFICIAL No. {{ $invoice->consecutive }} - {{ $invoice->created_at->year }}</p>
+            <p class="fw-bold fs-2 m-0">OFICIAL No. {{ $invoice->consecutive }} - {{ \App\Office\Support\LocalDate::at($invoice->created_at)->year }}</p>
         </td>
     </tr>
 </table>

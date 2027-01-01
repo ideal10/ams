@@ -10,6 +10,7 @@ use App\Office\Models\Treasury\PropertyOwner;
 use App\Office\Models\Treasury\PropertyRecord;
 use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
 use App\Office\Models\Treasury\PropertyTax\PersuasiveInvoice;
+use App\Office\Support\LocalDate;
 use App\Office\Support\Money\MoneyFactory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -138,14 +139,14 @@ class DocumentSettingController extends Controller
             'registration_number' => '000-00000',
         ]);
         $record = (new PropertyRecord)->forceFill([
-            'fiscal_year' => now()->year,
+            'fiscal_year' => LocalDate::at()->year,
             'address' => 'CALLE 1 # 1-01 (EJEMPLO)',
             'hectares' => 0,
             'square_meters' => 120,
             'built_area' => 90,
         ]);
         $owner = (new PropertyOwner)->forceFill([
-            'fiscal_year' => now()->year,
+            'fiscal_year' => LocalDate::at()->year,
             'name' => 'CONTRIBUYENTE DE EJEMPLO',
             'identification_number' => '0000000000',
             'is_main' => true,
@@ -153,7 +154,7 @@ class DocumentSettingController extends Controller
         $invoice = (new PersuasiveInvoice)->forceFill([
             'consecutive' => 0,
             'amount' => MoneyFactory::fromDecimalString('1250000'),
-            'years' => [now()->year],
+            'years' => [LocalDate::at()->year],
             'due_date' => now(),
             'created_at' => now(),
         ])

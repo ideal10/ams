@@ -18,7 +18,9 @@
     use App\Office\Helpers\Treasury\TreasuryLogoHelper;
     use App\Office\Helpers\Treasury\TreasurySignatureHelper;
     use App\Office\Models\Treasury\PropertyTax\DocumentSetting;
+    use App\Office\Support\LocalDate;
     use App\Office\Support\Money\MoneyFactory;
+    use App\Services\Pdf\DocumentDate;
     use Illuminate\Support\Number;
 
     $resolvedLatestRecord = $latest_record ?? $property->latest_record;
@@ -30,9 +32,10 @@
 
     $grandTotal = (int) MoneyFactory::toWholeUnitDecimalString($invoice->amount);
     $debtInWords = Number::spell($grandTotal, locale: 'es').' pesos';
-    $formalDate = 'a los '.Number::spell($invoice->created_at->day, locale: 'es')
-        .' ('.$invoice->created_at->day.') días de '.$invoice->created_at->locale('es')->translatedFormat('F')
-        .' del ('.$invoice->created_at->year.')';
+    $issuedAt = LocalDate::at($invoice->created_at);
+    $formalDate = 'a los '.Number::spell($issuedAt->day, locale: 'es')
+        .' ('.$issuedAt->day.') días de '.$issuedAt->locale('es')->translatedFormat('F')
+        .' del ('.$issuedAt->year.')';
 
     $tenantLogoDataUri = TreasuryLogoHelper::base64ForTenant();
     $signatureDataUri = TreasurySignatureHelper::base64ForTenant();
@@ -114,7 +117,7 @@
             <td class="fs-1 text-center">{{ $resolvedLatestRecord?->hectares ?? 0 }}</td>
             <td class="fs-1 text-center">{{ $resolvedLatestRecord?->square_meters ?? 0 }}</td>
             <td class="fs-1 text-center">{{ $resolvedLatestRecord?->built_area ?? 0 }} m²</td>
-            <td class="fs-1 text-center">{{ $invoice->created_at?->copy()->setTimezone('America/Bogota')->format('d/m/Y') }}</td>
+            <td class="fs-1 text-center">{{ DocumentDate::format($invoice->created_at) }}</td>
         </tr>
     </table>
 

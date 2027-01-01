@@ -42,7 +42,7 @@ class AmountsPreviewTest extends TenantTestCase
     {
         parent::setUp();
 
-        Carbon::setTestNow(Carbon::parse('2026-02-01'));
+        Carbon::setTestNow(Carbon::parse('2026-02-01 12:00:00'));
         Storage::fake();
         Queue::fake();
         $this->enableTenantFeatures();

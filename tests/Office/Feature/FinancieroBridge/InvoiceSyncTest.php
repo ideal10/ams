@@ -243,7 +243,7 @@ class InvoiceSyncTest extends TenantTestCase
 
     public function test_an_invoice_and_its_copy_are_created_together(): void
     {
-        $this->travelTo('2026-02-01');
+        $this->travelTo('2026-02-01 12:00:00');
         $property = $this->makeBillablePropertyForYears([2024, 2025, 2026]);
         $invoice = app(PropertyTaxDocumentGenerationService::class)->generateAndPersistInvoiceForProperty($property);
         $this->assertSame("invoice:{$invoice->consecutive}:sync:1", FinancieroPosting::sole()->idempotency_key);

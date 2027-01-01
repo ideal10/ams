@@ -129,6 +129,17 @@ class AgreementInstallmentTest extends TenantTestCase
         Http::assertSent(fn ($request) => $request['tercero'] === '900555111');
     }
 
+    public function test_an_installment_due_today_is_payable_until_bogotas_midnight(): void
+    {
+        // 23:30 in Bogotá on December 13th, already the 14th in UTC.
+        $this->travelTo('2026-12-14 04:30:00');
+        $this->fakeFinanciero([$this->installment()]);
+
+        $data = $this->queryGateway(['Reference2' => self::BARCODE_FIELD]);
+
+        $this->assertSame(['2026-12-13T23:59:59'], $data['RecordsArray'][0]['MaxDateArray']);
+    }
+
     public function test_a_past_or_missing_due_date_is_payable_until_the_end_of_the_year(): void
     {
         $this->travelTo('2026-11-17 10:00:00');

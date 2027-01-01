@@ -7,6 +7,7 @@ import FormSection from '@/office/components/forms/FormSection.vue';
 import { UiAlert, UiCheckbox, UiDateInput, UiInput, UiMoneyInput, UiSelect } from '@ideal10/stylebook';
 import { store } from '@/actions/App/Office/Http/Controllers/Treasury/PropertyTax/AgreementPaymentController';
 import { formatDate } from '@/office/formatting';
+import { today } from '@/office/formatting/dates';
 import { formatCurrency } from '@/shared/formatting/numbers';
 import type { Property } from '@/office/types/treasury/Property';
 import type { PropertyTaxAgreement } from '@/office/types/treasury/PropertyTaxAgreement';
@@ -48,7 +49,7 @@ const form = useForm({
     installments: [] as Array<{ id: string; amount: number | null }>,
     payment_method: 'bank' as 'bank' | 'cash',
     bank_account: defaultBankAccount ?? '',
-    paid_on: new Date().toLocaleDateString('en-CA'),
+    paid_on: today(),
     concept: '',
 });
 

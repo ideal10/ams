@@ -8,6 +8,7 @@ use App\Office\Exports\Treasury\MassAccountStatementExport;
 use App\Office\Models\Treasury\Property;
 use App\Office\Models\Treasury\PropertyTax\MassAccountStatementGeneration;
 use App\Office\Services\Treasury\PropertyTaxDocumentGenerationService;
+use App\Office\Support\LocalDate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -72,7 +73,7 @@ class GenerateMassAccountStatements implements ShouldBeUnique, ShouldQueue
         $batch->update(['state' => 'processing', 'total_count' => $total, 'processed_count' => 0, 'log_entries' => []]);
 
         $filterYears = ($batch->from_year || $batch->to_year)
-            ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? now()->year))
+            ? range((int) ($batch->from_year ?? 2000), (int) ($batch->to_year ?? LocalDate::at()->year))
             : null;
 
         $log = [];

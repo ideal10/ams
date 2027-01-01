@@ -5,6 +5,7 @@ namespace Database\Factories\Office\Models\Treasury\PropertyMutation;
 use App\Enums\IdType;
 use App\Office\Enums\Treasury\PropertyMutationOperation;
 use App\Office\Models\Treasury\PropertyMutation\PropertyMutationLine;
+use App\Office\Support\LocalDate;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -26,7 +27,7 @@ class PropertyMutationLineFactory extends Factory
             'position' => 1,
             'operation' => PropertyMutationOperation::INSCRIBE,
             'cadastral_code' => $this->faker->numerify('#########################'),
-            'fiscal_year' => now()->year,
+            'fiscal_year' => LocalDate::at()->year,
             'address' => $this->faker->streetAddress(),
             'appraisal_value' => '20000.00',
             'hectares' => 0,

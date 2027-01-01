@@ -5,6 +5,7 @@ import { UiBadge, UiFilters, UiInput, UiSelect } from '@ideal10/stylebook';
 import Layout from '@/office/layouts/Default.vue';
 import ResourceTable from '@/office/components/tables/ResourceTable.vue';
 import { index } from '@/actions/App/Office/Http/Controllers/Audit/ActivityLogController';
+import { formatTimestamp } from '@/office/formatting/dates';
 import type { ActivityLogFilters, ActivityLogOptions, ActivityRow } from '@/office/types/AuditLog';
 import type { LengthAwarePaginator } from '@/shared/types/Pagination';
 
@@ -55,7 +56,7 @@ function show(value: unknown): string {
 }
 
 function formatDate(value: string | null): string {
-    return value ? new Date(value).toLocaleString('es-CO') : '';
+    return value ? formatTimestamp(value, 'es-CO') : '';
 }
 </script>
 

@@ -4,6 +4,7 @@ namespace Tests\Office\Feature\Api\Financiero;
 
 use App\Office\Models\Treasury\PropertyTax\Exemption;
 use App\Office\Models\Treasury\PropertyTax\Forgiveness;
+use App\Office\Support\LocalDate;
 use Illuminate\Support\Carbon;
 use Tests\Office\Feature\Api\Financiero\Concerns\MakesFinancieroFixtures;
 use Tests\TenantTestCase;
@@ -46,7 +47,7 @@ class SettlementReadControllerTest extends TenantTestCase
         Exemption::forceCreate(['property_id' => $invoice->property_id, 'kind' => 'exoneration', 'consecutive' => 1]);
         Exemption::forceCreate(['property_id' => $invoice->property_id, 'kind' => 'exemption', 'consecutive' => 1]);
 
-        $this->getJson(route('office.api.financiero.property-tax.settlements.index', ['kind' => 'exoneration', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))
+        $this->getJson(route('office.api.financiero.property-tax.settlements.index', ['kind' => 'exoneration', 'from' => LocalDate::today(), 'to' => LocalDate::today()]))
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.kind', 'exoneration');
