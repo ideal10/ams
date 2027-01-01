@@ -91,6 +91,16 @@ class EntityAccessTest extends EntityAccessTestCase
         $this->assertCount(3, $this->signInAs($this->account)->get($this->issuer('/'))->viewData('rows'));
     }
 
+    public function test_without_entities_to_choose_the_page_does_not_send_anybody_to_a_list(): void
+    {
+        $this->signInAs($this->account);
+        $this->get($this->issuer('/'))->assertSee('Elija su entidad en la lista.');
+
+        OAuthClient::query()->where('entity_id', $this->entity->getKey())->delete();
+
+        $this->get($this->issuer('/'))->assertDontSee('Elija su entidad en la lista.')->assertSee('Todavía no hay entidades para elegir');
+    }
+
     public function test_the_page_of_an_entity_is_the_same_whether_or_not_the_number_is_there(): void
     {
         $this->signInAs($this->account);

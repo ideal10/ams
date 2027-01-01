@@ -16,7 +16,7 @@
     <h2 class="text-2xl font-extrabold">{{ __('Sus entidades') }}</h2>
 
     @if ($rows->isEmpty())
-        <p class="mt-1.5 text-sm leading-relaxed text-slate-500">{{ __('No encontramos entidades con su número de identificación. Elija su entidad en la lista.') }}</p>
+        <p class="mt-1.5 text-sm leading-relaxed text-slate-500">{{ __('No encontramos entidades con su número de identificación.') }} {{ $open->isEmpty() ? __('Todavía no hay entidades para elegir: use su usuario y contraseña de siempre en Financiero.') : __('Elija su entidad en la lista.') }}</p>
     @else
         <p class="mt-1.5 text-sm leading-relaxed text-slate-500">
             {{ $account->is_support ? __('La cuenta de soporte entra a todas.') : __('Verifique cada una, una sola vez, con su usuario y contraseña de Financiero.') }}

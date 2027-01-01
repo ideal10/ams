@@ -135,7 +135,7 @@ function submitRefusal(): void {
 
                 <div class="card !p-4">
                     <form class="flex flex-wrap gap-3" @submit.prevent="find">
-                        <input v-model="search" type="search" maxlength="100" class="field-input min-w-0 flex-1 !py-2.5" :aria-label="__('Buscar entre los usuarios de la entidad')" :placeholder="__('Buscar entre los usuarios de la entidad…')">
+                        <input v-model="search" type="search" maxlength="100" class="field-input !w-auto min-w-0 flex-[1_1_14rem] !py-2.5" :aria-label="__('Buscar entre los usuarios de la entidad')" :placeholder="__('Buscar entre los usuarios de la entidad…')">
                         <button type="submit" class="btn-secondary !px-4 !py-2">{{ __('Buscar') }}</button>
                         <button v-if="isOpen && can('identity-access.update')" type="button" class="btn-secondary !px-4 !py-2" :disabled="refreshing" @click="update">{{ refreshing ? __('Actualizando…') : __('Actualizar usuarios') }}</button>
                     </form>
@@ -179,7 +179,7 @@ function submitRefusal(): void {
                 </label>
                 <div class="mt-6 flex justify-end gap-3">
                     <button type="button" class="btn-secondary !px-4 !py-2" @click="chosen = null">{{ __('Cancelar') }}</button>
-                    <button type="submit" class="btn-primary !px-4 !py-2" :disabled="approval.processing || (chosen.differs.number && !approval.confirmed)">{{ __('Aprobar') }}</button>
+                    <button type="submit" class="btn-primary !px-4 !py-2 disabled:pointer-events-none disabled:opacity-50" :disabled="approval.processing || (chosen.differs.number && !approval.confirmed)">{{ __('Aprobar') }}</button>
                 </div>
             </form>
         </Modal>

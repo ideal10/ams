@@ -37,7 +37,8 @@ class IdentityPasswordRecoveryTest extends IdentityIssuerTestCase
             ->assertRedirect(route('identity.password.sent'));
 
         Notification::assertSentTo($account, IdentityResetPassword::class);
-        $this->get($this->issuer('password/sent'))->assertOk()->assertSee('Revise su correo');
+        // The same page for every address: it promises the mail only if the address is right.
+        $this->get($this->issuer('password/sent'))->assertOk()->assertSee('Revise su correo')->assertSee('Si el correo está bien escrito, le llegará un enlace');
     }
 
     public function test_an_account_with_a_password_gets_the_link_without_writing_it(): void
