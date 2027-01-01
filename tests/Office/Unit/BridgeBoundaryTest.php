@@ -43,6 +43,8 @@ class BridgeBoundaryTest extends TestCase
                 // The payment gateways.
                 'app/Office/Services/Treasury/EcollectElectronicPaymentService.php',
                 'app/Office/Services/Treasury/WompiElectronicPaymentService.php',
+                // Who signs in, asked centrally with the sign-in client's secret: an entity without a tenant has no bridge.
+                'app/Services/Identity/FinancieroUserApi.php',
                 // The Site's own render process.
                 'app/Site/Support/SiteSsrGateway.php',
             ]],
