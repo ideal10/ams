@@ -5,6 +5,7 @@ namespace Tests\Office\Feature;
 use App\Http\Middleware\InitializeTenancyByAllowedSubdomain;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Stancl\Tenancy\Exceptions\NotASubdomainException;
 use Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -73,6 +74,21 @@ class MultipleCentralDomainsTest extends TestCase
         $this->expectException(TenantCouldNotBeIdentifiedOnDomainException::class);
 
         $this->runSubdomainMiddleware('acme.ideal-10.com');
+    }
+
+    public function test_an_address_of_no_entity_answers_404_and_is_not_reported(): void
+    {
+        config(['app.debug' => false, 'tenancy.subdomain_tenancy_domains' => null]);
+        Exceptions::fake();
+
+        foreach (['acme.webams.co', 'a.b.webams.co'] as $host) {
+            foreach (['/', '/office/login'] as $path) {
+                $this->get("http://{$host}{$path}")->assertNotFound();
+            }
+            $this->getJson("http://{$host}/office/login")->assertNotFound()->assertJsonMissingPath('exception');
+        }
+
+        Exceptions::assertNothingReported();
     }
 
     private function runSubdomainMiddleware(string $host): void

@@ -12,6 +12,7 @@ use App\Http\Middleware\SetTenantDefaultParameter;
 use App\Listeners\FailRunningJobOnFatalError;
 use App\Office\Http\Middleware\HandleInertiaRequests as OfficeHandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,7 +20,10 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Exceptions\NotASubdomainException;
+use Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Before the framework registers its own shutdown function.
 FailRunningJobOnFatalError::reserveMemory();
@@ -180,6 +184,9 @@ return Application::configure(basePath: dirname(__DIR__))
         }
     )
     ->withExceptions(function (Exceptions $exceptions) {
+        // An address of no entity is a page that does not exist, not a failure of ours.
+        $exceptions->dontReport([TenantCouldNotBeIdentifiedOnDomainException::class, NotASubdomainException::class]);
+
         $exceptions->report(function (Throwable $e) {
             if ($e instanceof TranslatableException) {
                 return;
@@ -218,5 +225,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response($e->getMessage(), 500);
         });
+
+        $exceptions->render(fn (TenantCouldNotBeIdentifiedOnDomainException|NotASubdomainException $e, Request $request) => app(ExceptionHandler::class)
+            ->render($request, new NotFoundHttpException(previous: $e)));
     })
     ->create();
