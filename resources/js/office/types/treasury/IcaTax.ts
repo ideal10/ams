@@ -90,4 +90,6 @@ export interface IcaPaymentSlipRow {
     total: string;
     expires_on: string;
     paid_at: string | null;
+    /** Whether staff recorded its payment, and may undo it. */
+    can_undo_payment: boolean;
 }

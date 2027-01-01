@@ -61,6 +61,7 @@ class FinancieroPostingRecorder
         if ($posting->status === FinancieroPostingStatus::SKIPPED) {
             $posting->update([
                 'status' => FinancieroPostingStatus::PENDING,
+                'transaction_id' => $transaction->id ?? $posting->transaction_id,
                 'next_attempt_at' => null,
                 'first_failed_at' => null,
                 'error_code' => null,
@@ -330,7 +331,7 @@ class FinancieroPostingRecorder
      */
     public function manual(Model $postable, string $purpose, array $reference = [], ?Transaction $transaction = null): FinancieroPosting
     {
-        $key = sprintf('%s:%s:%s:%s', $postable->getMorphClass(), $postable->getKey(), FinancieroPostingOperation::MANUAL_BOOKING->value, $purpose);
+        $key = self::key($postable->getMorphClass(), (string) $postable->getKey(), FinancieroPostingOperation::MANUAL_BOOKING, $purpose);
 
         return $this->firstOrCreate($postable, FinancieroPostingOperation::MANUAL_BOOKING, 0, [
             'status' => FinancieroPostingStatus::MANUAL_REQUIRED,
@@ -353,6 +354,16 @@ class FinancieroPostingRecorder
             ...($status === FinancieroPostingStatus::FAILED ? ['error_code' => 'data.unclassified', 'may_be_booked' => true] : []),
             ...$attributes,
         ]);
+    }
+
+    /**
+     * The idempotency key of a booking of the document.
+     *
+     * @param  int|string  $cycle  the booking cycle, or the purpose of a booking by hand
+     */
+    public static function key(string $postableType, string $postableId, FinancieroPostingOperation $operation, int|string $cycle): string
+    {
+        return "{$postableType}:{$postableId}:{$operation->value}:{$cycle}";
     }
 
     /**
@@ -464,7 +475,7 @@ class FinancieroPostingRecorder
      */
     private function firstOrCreate(Model $postable, FinancieroPostingOperation $operation, int $cycle, array $attributes, ?string $key = null): FinancieroPosting
     {
-        return $this->firstOrCreateByKey($key ?? sprintf('%s:%s:%s:%d', $postable->getMorphClass(), $postable->getKey(), $operation->value, $cycle), [
+        return $this->firstOrCreateByKey($key ?? self::key($postable->getMorphClass(), (string) $postable->getKey(), $operation, $cycle), [
             'type' => $this->type($postable, $operation),
             // A cash-desk receipt is told by Financiero, which booked it.
             'direction' => $postable instanceof PaymentReceipt ? FinancieroPosting::IN : FinancieroPosting::OUT,
@@ -499,14 +510,15 @@ class FinancieroPostingRecorder
     /**
      * The message's name in the contract. An electronic payment of an ICA
      * liquidation has its own voucher, and shares the reversal. What an ICA
-     * declaration books, corrects or voids is one message.
+     * declaration books, corrects or voids is one message, and so is the void
+     * of a payment slip's receipt.
      */
     private function type(Model $postable, FinancieroPostingOperation $operation): string
     {
         return match (true) {
             $postable instanceof PaymentReceipt => 'payment_receipt',
-            $postable instanceof Declaration => IcaTaxPosting::TYPE,
-            $postable instanceof PaymentSlip => IcaTaxPostingReceipt::TYPE,
+            $postable instanceof PaymentSlip && $operation === FinancieroPostingOperation::VOUCHER => IcaTaxPostingReceipt::TYPE,
+            $postable instanceof Declaration, $postable instanceof PaymentSlip => IcaTaxPosting::TYPE,
             $operation === FinancieroPostingOperation::VOUCHER
                 && $postable instanceof ElectronicPayment
                 && $postable->payable_type === (new IcaPayment)->getMorphClass() => IcaElectronicPaymentVoucher::TYPE,

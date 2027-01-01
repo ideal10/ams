@@ -110,6 +110,7 @@ return [
             'has_payments' => 'La declaración tiene pagos registrados; no se puede anular.',
             'nothing_to_pay' => 'La declaración no tiene saldo por pagar.',
             'slip_not_open' => 'El recibo :number no está vigente.',
+            'slip_payment_not_undoable' => 'El pago del recibo :number no se puede deshacer desde AMS: solo los que registró el personal, no los importados ni los pagados en línea.',
             'slip_amount_mismatch' => 'El valor pagado (:paid) no coincide con el del recibo :number (:expected).',
             'taxpayer_cancelled' => 'El contribuyente está cancelado en el registro de industria y comercio.',
             'period_required' => 'El formulario :form se presenta por período; indique el período.',

@@ -61,7 +61,8 @@ class FinancieroPostingUser
         return match (true) {
             $document === null => null,
             $document instanceof Declaration => OfficeUser::query()->find($posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL ? $document->voided_by : $document->filed_by),
-            $document instanceof PaymentSlip => OfficeUser::query()->find($document->created_by),
+            // Whoever recorded the payment, not whoever issued the slip; nobody when it was paid online.
+            $document instanceof PaymentSlip => OfficeUser::query()->find($posting->transaction?->created_by),
             $posting->operation === FinancieroPostingOperation::VOUCHER_REVERSAL => $this->whoWithdrew($document),
             $document instanceof AgreementPayment => $document->officeUser,
             $document instanceof Forgiveness, $document instanceof Exemption => $document->creator,

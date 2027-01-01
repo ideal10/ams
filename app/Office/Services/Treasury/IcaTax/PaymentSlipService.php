@@ -9,7 +9,9 @@ use App\Office\Enums\Treasury\IcaTax\InterestMode;
 use App\Office\Enums\Treasury\IcaTax\PaymentSlipStatus;
 use App\Office\Enums\Treasury\Ledger\LedgerCategory;
 use App\Office\Enums\Treasury\Ledger\LedgerConcept;
+use App\Office\Enums\Treasury\Ledger\TransactionKind;
 use App\Office\Exceptions\Treasury\IcaTax\IcaTaxRefused;
+use App\Office\Models\Treasury\ElectronicPayment;
 use App\Office\Models\Treasury\IcaTax\Concept;
 use App\Office\Models\Treasury\IcaTax\Declaration;
 use App\Office\Models\Treasury\IcaTax\PaymentSlip;
@@ -36,6 +38,7 @@ use Money\Money;
  * Paying a slip charges its extra interest, records the payment in the
  * ledger with the slip's split, and queues the Financiero receipt posting.
  * The discount declared at filing stands; slips do not work it out again.
+ * Undoing the payment undoes all three, and the slip may be paid again.
  */
 class PaymentSlipService
 {
@@ -163,6 +166,54 @@ class PaymentSlipService
     }
 
     /**
+    /**
+     * Undoes a payment staff recorded by mistake: its ledger movements are
+     * reversed and its receipt annulled in Financiero. The slip is open again,
+     * unless its declaration was replaced or has another slip open, when it is
+     * voided. An imported payment or an online one is not undone here: AMS did
+     * not book the first, and the gateway has the money of the second.
+     */
+    public function undoPayment(PaymentSlip $slip, ?string $userId = null): PaymentSlip
+    {
+        IcaFilingService::assertAvailable();
+        $userId ??= auth('office')->id();
+
+        return DB::transaction(function () use ($slip, $userId): PaymentSlip {
+            $declaration = Declaration::query()->whereKey($slip->declaration_id)->lockForUpdate()->firstOrFail();
+            $slip = PaymentSlip::query()->whereKey($slip->id)->lockForUpdate()->firstOrFail();
+
+            if (! $this->canUndoPayment($slip)) {
+                throw new IcaTaxRefused('exceptions.office.ica_tax.slip_payment_not_undoable', ['number' => $slip->number ?? '—']);
+            }
+
+            foreach ([TransactionKind::PAYMENT, TransactionKind::CHARGE] as $kind) {
+                $this->ledger->reverseLatest($slip, $kind, createdBy: $userId);
+            }
+
+            $isOpen = $declaration->in_force_key !== null && $declaration->paymentSlips()->where('status', PaymentSlipStatus::OPEN)->doesntExist();
+            $slip->update([
+                'status' => $isOpen ? PaymentSlipStatus::OPEN : PaymentSlipStatus::VOIDED,
+                'voided_at' => $isOpen ? null : now(),
+                'paid_at' => null,
+                'payment_reference' => null,
+            ]);
+            $this->postings->withdraw($slip);
+
+            return $slip;
+        });
+    }
+
+    /**
+     * Whether staff recorded the payment of the slip, and may undo it.
+     */
+    public function canUndoPayment(PaymentSlip $slip): bool
+    {
+        return $slip->status === PaymentSlipStatus::PAID
+            && $slip->number !== null
+            && $slip->legacy_receipt_id === null
+            && ElectronicPayment::query()->where('external_reference', EcollectIcaSlipLookup::externalReference($slip))->doesntExist();
+    }
+
      * The ledger transactions of the declaration's versions and their slips.
      *
      * @return Builder<Transaction>

@@ -113,7 +113,7 @@ class IcaDeclarationController extends Controller
         return response()->json($this->result($result));
     }
 
-    public function show(Declaration $declaration): Response
+    public function show(Declaration $declaration, PaymentSlipService $slips): Response
     {
         $declaration->load(['taxpayer.party', 'lines', 'activities', 'sanctions', 'paymentSlips', 'filer', 'replaces', 'replacement', 'withholdingDetails']);
         $input = DeclarationInput::fromArray($declaration->inputs ?? []);
@@ -173,10 +173,11 @@ class IcaDeclarationController extends Controller
                     'expires_on' => $slip->expires_on->toDateString(),
                     'paid_at' => $slip->paid_at?->toDateString(),
                 ]),
+                    'can_undo_payment' => $slips->canUndoPayment($slip),
             ],
             'outstanding' => $declaration->in_force_key === null
                 ? null
-                : MoneyFactory::toDecimalString(array_reduce(app(PaymentSlipService::class)->outstanding($declaration), fn ($carry, $entry) => $carry->add($entry->amount), MoneyFactory::zero())),
+                : MoneyFactory::toDecimalString(array_reduce($slips->outstanding($declaration), fn ($carry, $entry) => $carry->add($entry->amount), MoneyFactory::zero())),
         ]);
     }
 

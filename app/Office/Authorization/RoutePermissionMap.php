@@ -114,6 +114,7 @@ class RoutePermissionMap
                 $t.'ica_declarations.annul' => Permission::IcaDeclarationsAnnul,
                 $t.'ica_payment_slips.store' => Permission::IcaPaymentSlipsCreate,
                 $t.'ica_payment_slips.register_payment' => Permission::IcaPaymentSlipsRegisterPayment,
+                $t.'ica_payment_slips.undo_payment' => Permission::IcaPaymentSlipsRegisterPayment,
                 $t.'ica_declarations.download' => Permission::IcaDeclarationsView,
                 $t.'ica_payment_slips.download' => Permission::IcaDeclarationsView,
             ],

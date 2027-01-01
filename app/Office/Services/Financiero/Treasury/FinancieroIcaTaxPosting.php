@@ -13,8 +13,8 @@ use Money\Money;
 
 /**
  * Builds the messages that book what AMS's ICA does in Financiero's
- * Contabilidad: a declaration's accrual, a correction's adjustment, a void and
- * a slip's receipt. Amounts go per Financiero concept code. Financiero refuses
+ * Contabilidad: a declaration's accrual, a correction's adjustment, a slip's
+ * receipt, and the void of any of them. Amounts go per Financiero concept code. Financiero refuses
  * entries that do not balance or fall in a closed period.
  */
 class FinancieroIcaTaxPosting
@@ -41,7 +41,7 @@ class FinancieroIcaTaxPosting
         return new IcaTaxPosting(
             postingKey: $postingKey,
             operation: $replaced === null ? IcaTaxPosting::ACCRUAL : IcaTaxPosting::ADJUSTMENT,
-            date: ($declaration->filed_on ?? now())->toDateString(),
+            date: $declaration->filed_on->toDateString(),
             tercero: $declaration->taxpayer_identification,
             declaration: $this->identify($declaration),
             replacesNumber: $replaced?->number,
@@ -54,18 +54,24 @@ class FinancieroIcaTaxPosting
     }
 
     /**
-     * @param  string|null  $reversesPostingKey  the key of the posting that booked the declaration
+     * Undoes what a declaration booked, or the receipt of a slip, whose budget
+     * lines Financiero keeps.
+     *
+     * @param  string  $reversesPostingKey  the key of the posting it undoes
+     * @param  string  $date  the day it was undone, as `Y-m-d`
      */
-    public function void(Declaration $declaration, string $postingKey, ?string $reversesPostingKey, ?string $userDocument = null): IcaTaxPostingVoid
+    public function void(Declaration|PaymentSlip $document, string $postingKey, string $reversesPostingKey, string $date, ?string $userDocument = null): IcaTaxPostingVoid
     {
+        $declaration = $document instanceof PaymentSlip ? $document->declaration : $document;
+
         return new IcaTaxPostingVoid(
             postingKey: $postingKey,
             operation: 'void',
-            date: ($declaration->voided_at ?? now())->toDateString(),
+            date: $date,
             tercero: $declaration->taxpayer_identification,
             declaration: $this->identify($declaration),
             reversesPostingKey: $reversesPostingKey,
-            reason: $declaration->void_reason,
+            reason: $document instanceof PaymentSlip ? null : $document->void_reason,
             userDocument: $userDocument,
         );
     }
@@ -77,7 +83,8 @@ class FinancieroIcaTaxPosting
         return new IcaTaxPostingReceipt(
             postingKey: $postingKey,
             operation: 'receipt',
-            date: ($slip->paid_at ?? now())->toDateString(),
+            // The day it was paid, which the column keeps with no hour.
+            date: $slip->paid_at->toDateString(),
             tercero: $declaration->taxpayer_identification,
             declaration: $this->identify($declaration),
             slip: ['number' => $slip->number, 'installment' => $slip->installment],

@@ -125,6 +125,7 @@ Route::name('treasury.')->prefix('treasury')
 
             Route::post('ica_declarations/{declaration}/payment_slips', [Treasury\IcaTax\IcaPaymentSlipController::class, 'store'])->name('ica_payment_slips.store');
             Route::post('ica_payment_slips/{paymentSlip}/payment', [Treasury\IcaTax\IcaPaymentSlipController::class, 'registerPayment'])->name('ica_payment_slips.register_payment');
+            Route::post('ica_payment_slips/{paymentSlip}/undo_payment', [Treasury\IcaTax\IcaPaymentSlipController::class, 'undoPayment'])->name('ica_payment_slips.undo_payment');
             Route::get('ica_declarations/{declaration}/pdf', [Treasury\IcaTax\IcaDeclarationController::class, 'download'])->name('ica_declarations.download');
             Route::get('ica_payment_slips/{paymentSlip}/pdf', [Treasury\IcaTax\IcaPaymentSlipController::class, 'download'])->name('ica_payment_slips.download');
 

@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Payment slips of a filed ICA declaration, and the payment staff record
- * from the bank's report.
+ * from the bank's report, or undo.
  */
 class IcaPaymentSlipController extends Controller
 {
@@ -44,6 +44,13 @@ class IcaPaymentSlipController extends Controller
     }
 
     public function download(Request $request, PaymentSlip $paymentSlip): HttpResponse
+    public function undoPayment(Request $request, PaymentSlip $paymentSlip): RedirectResponse
+    {
+        $slip = $this->slips->undoPayment($paymentSlip, $request->user('office')?->id);
+
+        return back()->with('office.success', "Pago del recibo n.° {$slip->number} deshecho: el recibo quedó ".mb_strtolower($slip->status->label()).'.');
+    }
+
     {
         abort_if($paymentSlip->number === null, 404);
 

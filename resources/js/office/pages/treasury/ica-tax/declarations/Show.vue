@@ -7,7 +7,7 @@ import ActionBarLink from '@/shared/components/ActionBarLink.vue';
 import ConfirmAction from '@/office/components/actions/ConfirmAction.vue';
 import { usePermissions } from '@/office/composables/usePermissions';
 import { annul, correct, download, edit, file, index, show } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaDeclarationController';
-import { download as downloadSlip, registerPayment, store as issueSlip } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPaymentSlipController';
+import { download as downloadSlip, registerPayment, store as issueSlip, undoPayment } from '@/actions/App/Office/Http/Controllers/Treasury/IcaTax/IcaPaymentSlipController';
 import { formatCurrency as formatNumericCurrency } from '@/shared/formatting/numbers';
 
 /** Amounts arrive as decimal strings from the server. */
@@ -166,6 +166,13 @@ const slipColumns: UiColumn[] = [
                         <span class="inline-flex items-center gap-1">
                             <UiButton v-if="row.number" as="a" size="sm" :href="downloadSlip.url(row.id)" target="_blank" rel="noopener">PDF</UiButton>
                             <UiButton v-if="row.status === 'open' && can('treasury.ica_payment_slips.register_payment')" size="sm" @click="startPayment(row)">Registrar pago</UiButton>
+                            <ConfirmAction
+                                v-if="row.can_undo_payment"
+                                label="Deshacer pago"
+                                permission="treasury.ica_payment_slips.register_payment"
+                                :message="`El pago del recibo ${row.number} se reversa en la cuenta del contribuyente y su recibo de caja se anula en Financiero. ¿Deshacerlo?`"
+                                @confirm="router.post(undoPayment.url(row.id))"
+                            ></ConfirmAction>
                         </span>
                     </template>
                 </UiTable>
