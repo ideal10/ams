@@ -52,7 +52,8 @@ class BridgeBoundaryTest extends TestCase
                 // TRANSITIONAL: the open years of a Financiero that cannot say them.
                 'app/Office/Http/Controllers/HumanResources/PayrollSheetController.php',
             ]],
-            'calls that are not messages' => ['/(\bclient|FinancieroApiClient::class\))->(get|post)\(/', []],
+            // Under whatever name the client was given.
+            'calls that are not messages' => ['/FinancieroApiClient\s+\$(\w+)(?=.*(\$|->)\1->(get|post)\()|(\bclient|FinancieroApiClient::class\))->(get|post)\(/s', []],
         ];
     }
 }
