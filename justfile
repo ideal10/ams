@@ -78,6 +78,11 @@ test *args:
 test-all *args:
     {{test_lock}} {{sail}} test --parallel --compact {{args}}
 
+# Run AMS against the real Financiero of the submodule, both on throwaway
+# databases (docs/financiero-bridge.md), e.g. `just test-bridge --filter=Desk`
+test-bridge *args:
+    {{test_lock}} {{sail}} test --compact tests/Bridge {{args}}
+
 # Format PHP with Pint (only dirty files)
 pint:
     {{sail}} pint --dirty --format agent
