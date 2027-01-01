@@ -7,8 +7,10 @@ import { store } from '@/actions/App/Office/Http/Controllers/HumanResources/Payr
 import { monthList } from '@/office/formatting';
 import payrollSheetsRoutes from '@/routes/office/payroll_sheets';
 
-const { fiscalYears, format } = defineProps<{
+const { fiscalYears, openYearsError, format } = defineProps<{
     fiscalYears: Array<{ value: number; name: number }>;
+    /** Why the open years are not known; nothing can be saved then. */
+    openYearsError: string | null;
     format: string;
 }>();
 
@@ -29,7 +31,9 @@ function submit() {
 </script>
 
 <template>
-    <FormPage create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url" title="Cargar Planilla de Nómina" :form="form" @submit="submit">
+    <FormPage create-route="office.payroll_sheets.create" :create-href="payrollSheetsRoutes.create().url" :back-href="payrollSheetsRoutes.index().url" title="Cargar Planilla de Nómina" :form="form" :submit-disabled="openYearsError !== null" @submit="submit">
+        <UiAlert v-if="openYearsError" tone="danger">{{ openYearsError }}</UiAlert>
+
         <UiAlert tone="info">
             <strong>Operador de planilla configurado: {{ format }}</strong>
         </UiAlert>

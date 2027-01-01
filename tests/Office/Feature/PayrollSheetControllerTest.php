@@ -5,10 +5,13 @@ namespace Tests\Office\Feature;
 use App\Office\Models\HumanResources\PayrollSheet;
 use App\Office\Models\OfficeUser;
 use Database\Factories\Office\Models\OfficeUserFactory;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TenantTestCase;
 
 class PayrollSheetControllerTest extends TenantTestCase
@@ -150,7 +153,71 @@ class PayrollSheetControllerTest extends TenantTestCase
         $response = $this->actingAs($this->user, 'office')
             ->delete(route('office.payroll_sheets.destroy', $payrollSheet));
 
-        $response->assertSessionHasErrors(['delete']);
+        $response->assertSessionHas('office.error', 'No se puede anular la planilla: la nómina de ese mes ya está aprobada.');
         $this->assertNotSoftDeleted($payrollSheet);
+    }
+
+    public function test_create_asks_financiero_for_the_open_years_once_it_can_say(): void
+    {
+        $this->financieroSpeaks(capabilities: ['open_years']);
+        $this->answers('/open-years', ['ok' => true, 'outcome' => 'listed', 'years' => [2026, 2025]]);
+
+        $this->actingAs($this->user, 'office')->get(route('office.payroll_sheets.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('fiscalYears', [['value' => 2026, 'name' => 2026], ['value' => 2025, 'name' => 2025]])
+                ->where('openYearsError', null));
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    #[DataProvider('noAnswers')]
+    public function test_create_opens_without_years_when_financiero_does_not_say(array $body, int $status): void
+    {
+        $this->financieroSpeaks(capabilities: ['open_years']);
+        $this->answers('/open-years', $body, $status);
+
+        $this->actingAs($this->user, 'office')->get(route('office.payroll_sheets.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('fiscalYears', [])
+                ->where('openYearsError', 'No se pudieron consultar las vigencias abiertas en Financiero.'));
+    }
+
+    /** Financiero made the payroll, so it says whether the sheet was used; when it does not, nobody knows. */
+    public function test_destroy_asks_financiero_whether_the_month_is_approved(): void
+    {
+        $this->financieroSpeaks(capabilities: ['payroll_approvals']);
+        $sheet = PayrollSheet::create(['filename' => 'p.xlsx', 'path' => 'p.xlsx', 'fiscal_year' => 2026, 'month' => 12, 'operator' => 'SOI', 'office_user_id' => $this->user->id]);
+        $destroy = fn () => $this->actingAs($this->user, 'office')->delete(route('office.payroll_sheets.destroy', $sheet));
+
+        $this->answers('/payroll-approvals', ['ok' => true, 'outcome' => 'listed', 'approved' => true, 'payrolls' => []]);
+        $destroy()->assertSessionHas('office.error', 'No se puede anular la planilla: la nómina de ese mes ya está aprobada.');
+        $this->answers('/payroll-approvals', ['ok' => false], 503);
+        $destroy()->assertSessionHas('office.error', 'Financiero no responde. No se puede confirmar si la nómina de ese mes ya está aprobada; intente de nuevo.');
+        $this->assertNotSoftDeleted($sheet);
+
+        $this->answers('/payroll-approvals', ['ok' => true, 'outcome' => 'listed', 'approved' => false, 'payrolls' => []]);
+        $destroy()->assertSessionHas('office.success');
+        $this->assertSoftDeleted($sheet);
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/payroll-approvals') && $request->data() == ['fiscal_year' => 2026, 'month' => 12]);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, int}>
+     */
+    public static function noAnswers(): array
+    {
+        return ['an error' => [['ok' => false], 500], 'something else' => [['ok' => true], 200]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function answers(string $path, array $body, int $status = 200): void
+    {
+        Http::swap(new Factory);
+        Http::fake(["*{$path}*" => Http::response($body, $status), '*' => Http::response(['ok' => true])]);
     }
 }
